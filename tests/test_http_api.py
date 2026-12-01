@@ -696,3 +696,40 @@ class TestEndpoints:
             response = client.get("/speakers")
         assert response.status_code == 200
         assert response.json()["speakers"] == ["Kitchen", "Bedroom"]
+
+    def test_player_name_connection_refused_returns_error_result(self, client):
+        from unittest.mock import PropertyMock
+
+        device = MagicMock()
+        type(device).player_name = PropertyMock(
+            side_effect=ConnectionRefusedError(111, "Connection refused")
+        )
+        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
+            response = client.get("/Kitchen/ungroup")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["exit_code"] == 1
+        assert data["speaker"] == "Kitchen"
+        assert "Connection refused" in data["error_msg"]
+
+    def test_get_speaker_connection_refused_returns_error_result(self, client):
+        with patch(
+            "soco_cli.http_api.get_speaker",
+            side_effect=ConnectionRefusedError(111, "Connection refused"),
+        ):
+            response = client.get("/Kitchen/ungroup")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["exit_code"] == 1
+        assert data["speaker"] == "Kitchen"
+        assert "Connection refused" in data["error_msg"]
+
+    def test_substitute_speaker_ips_handles_connection_refused(self):
+        from unittest.mock import PropertyMock
+
+        device = MagicMock()
+        type(device).player_name = PropertyMock(
+            side_effect=ConnectionRefusedError(111, "Connection refused")
+        )
+        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
+            assert http_api._substitute_speaker_ips("Kitchen play") == "Kitchen play"

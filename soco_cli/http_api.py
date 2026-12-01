@@ -120,16 +120,21 @@ sc_app = FastAPI(
 def command_core(
     speaker: str, action: str, *args: str, use_local: bool = False
 ) -> Dict:
-    device, error_msg = get_speaker(speaker, use_local_speaker_list=use_local)
+    try:
+        device, error_msg = get_speaker(speaker, use_local_speaker_list=use_local)
+    except Exception as e:
+        device = None
+        error_msg = str(e)
+
     if device:
-        speaker = device.player_name
-        if not action.startswith(ASYNC_PREFIX):
-            exit_code, result, error_msg = sc_run(
-                device, action, *args, use_local_speaker_list=use_local
-            )
-        else:
-            action = action.replace(ASYNC_PREFIX, "")
-            try:
+        try:
+            speaker = device.player_name
+            if not action.startswith(ASYNC_PREFIX):
+                exit_code, result, error_msg = sc_run(
+                    device, action, *args, use_local_speaker_list=use_local
+                )
+            else:
+                action = action.replace(ASYNC_PREFIX, "")
                 address = speaker_address(device)
                 ASYNC_OPS.stop_async_process(address)
                 proc = Popen(["sonos", address, action, *args])
@@ -137,10 +142,10 @@ def command_core(
                 exit_code = 0
                 error_msg = ""
                 result = ""
-            except Exception as e:
-                exit_code = 1
-                error_msg = str(e)
-                result = ""
+        except Exception as e:
+            exit_code = 1
+            error_msg = str(e)
+            result = ""
     else:
         exit_code = 1
         result = ""
@@ -743,17 +748,20 @@ def _substitute_speaker_ips(macro: str, use_local: bool = False) -> str:
     elements = shlex.split(macro)
     new_macro_list = []
     for element in elements:
-        device, error_msg = get_speaker(element, use_local_speaker_list=use_local)
-        if device is not None and device.player_name == element:
-            new_macro_list.append(speaker_address(device))
-            print(
-                PREFIX_MACRO
-                + "Substituting speaker name '{}' by IP address '{}'".format(
-                    device.player_name, speaker_address(device)
+        try:
+            device, error_msg = get_speaker(element, use_local_speaker_list=use_local)
+            if device is not None and device.player_name == element:
+                new_macro_list.append(speaker_address(device))
+                print(
+                    PREFIX_MACRO
+                    + "Substituting speaker name '{}' by IP address '{}'".format(
+                        device.player_name, speaker_address(device)
+                    )
                 )
-            )
-        else:
-            new_macro_list.append(_quote_if_contains_space(element))
+                continue
+        except Exception:
+            pass
+        new_macro_list.append(_quote_if_contains_space(element))
     return " ".join(new_macro_list)
 
 
