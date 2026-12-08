@@ -122,19 +122,9 @@ sc_app = FastAPI(
 def command_core(
     speaker: str, action: str, *args: str, use_local: bool = False
 ) -> Dict:
-    # Both the lookup and 'player_name' can query the speaker over the
-    # network. If the speaker can't be reached, return an error result rather
-    # than letting the exception become an HTTP 500. The speaker name is then
-    # kept as given in the request.
-    try:
-        device, error_msg = get_speaker(speaker, use_local_speaker_list=use_local)
-        if device:
-            speaker = device.player_name
-    except Exception as e:
-        device = None
-        error_msg = "Error: {}".format(e)
-
+    device, error_msg = get_speaker(speaker, use_local_speaker_list=use_local)
     if device:
+        speaker = device.player_name
         if not action.startswith(ASYNC_PREFIX):
             exit_code, result, error_msg = sc_run(
                 device, action, *args, use_local_speaker_list=use_local
@@ -759,19 +749,13 @@ def _substitute_speaker_ips(macro: str, use_local: bool = False) -> str:
     elements = shlex.split(macro)
     new_macro_list = []
     for element in elements:
-        # If the speaker can't be reached, leave the element as it is
-        try:
-            device, error_msg = get_speaker(element, use_local_speaker_list=use_local)
-            name = device.player_name if device is not None else None
-        except Exception:
-            device, name = None, None
-        if device is not None and name == element:
-            address = speaker_address(device)
-            new_macro_list.append(address)
+        device, error_msg = get_speaker(element, use_local_speaker_list=use_local)
+        if device is not None and device.player_name == element:
+            new_macro_list.append(speaker_address(device))
             print(
                 PREFIX_MACRO
                 + "Substituting speaker name '{}' by IP address '{}'".format(
-                    name, address
+                    device.player_name, speaker_address(device)
                 )
             )
         else:

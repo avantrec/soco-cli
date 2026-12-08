@@ -8,7 +8,7 @@ TestClient. No live Sonos network or running server required.
 import os
 import tempfile
 from subprocess import CalledProcessError
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +20,6 @@ from soco_cli.http_api import (
     _lookup_macro,
     _process_macro,
     _quote_if_contains_space,
-    _substitute_speaker_ips,
     _substitute_variables,
     command_core,
     sc_app,
@@ -545,64 +544,6 @@ class TestCommandCore:
         out = capsys.readouterr().out
         assert '"Living Room"' in out
 
-    def _make_unreachable_device(self):
-        device = self._make_device()
-        type(device).player_name = PropertyMock(
-            side_effect=ConnectionRefusedError(111, "Connection refused")
-        )
-        return device
-
-    def test_unreachable_speaker_returns_exit_code_1(self):
-        device = self._make_unreachable_device()
-        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
-            with patch("soco_cli.http_api.sc_run") as mock_run:
-                result = command_core("Kitchen", "ungroup")
-        mock_run.assert_not_called()
-        assert result["exit_code"] == 1
-        assert result["speaker"] == "Kitchen"
-        assert result["result"] == ""
-        assert "Connection refused" in result["error_msg"]
-
-    def test_speaker_lookup_exception_returns_exit_code_1(self):
-        with patch(
-            "soco_cli.http_api.get_speaker",
-            side_effect=ConnectionRefusedError(111, "Connection refused"),
-        ):
-            with patch("soco_cli.http_api.sc_run") as mock_run:
-                result = command_core("Kitchen", "ungroup")
-        mock_run.assert_not_called()
-        assert result["exit_code"] == 1
-        assert result["speaker"] == "Kitchen"
-        assert "Connection refused" in result["error_msg"]
-
-    def test_unreachable_speaker_log_line(self, capsys):
-        device = self._make_unreachable_device()
-        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
-            command_core("Kitchen", "ungroup")
-        out = capsys.readouterr().out
-        assert "Command = 'sonos Kitchen ungroup', exit code = 1 [" in out
-
-
-class TestSubstituteSpeakerIps:
-    def test_reachable_speaker_is_substituted(self):
-        device = TestCommandCore()._make_device(name="Kitchen", ip="192.168.0.10")
-        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
-            assert _substitute_speaker_ips("Kitchen volume 30") == (
-                "192.168.0.10 volume 30"
-            )
-
-    def test_unreachable_speaker_is_left_as_is(self):
-        device = TestCommandCore()._make_unreachable_device()
-        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
-            assert _substitute_speaker_ips("Kitchen volume 30") == "Kitchen volume 30"
-
-    def test_lookup_exception_leaves_element_as_is(self):
-        with patch(
-            "soco_cli.http_api.get_speaker",
-            side_effect=ConnectionRefusedError(111, "Connection refused"),
-        ):
-            assert _substitute_speaker_ips("Kitchen volume 30") == "Kitchen volume 30"
-
 
 # ===========================================================================
 # FastAPI endpoints
@@ -746,15 +687,6 @@ class TestEndpoints:
         with patch("soco_cli.http_api.kill"):
             client.get("/cancel_async")
         assert http_api.ASYNC_OPS.active_async_ops == {}
-
-    def test_unreachable_speaker_endpoint_returns_200(self, client):
-        device = TestCommandCore()._make_unreachable_device()
-        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
-            response = client.get("/Kitchen/ungroup")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["exit_code"] == 1
-        assert "Connection refused" in data["error_msg"]
 
     def test_speakers_endpoint(self, client):
         with patch(
