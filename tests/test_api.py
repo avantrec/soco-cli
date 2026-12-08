@@ -7,6 +7,7 @@ thread pool, so concurrent calls must not lose or mix up each other's output.
 No live Sonos network is required: the speaker and the action are mocked.
 """
 
+import copy
 import logging
 import os
 import signal
@@ -534,3 +535,14 @@ def test_http_server_warnings_stay_out_of_error_msg(tmp_path):
     )
     assert completed.returncode == 0, completed.stderr
     assert repr((0, "ok", "")) in completed.stdout.splitlines()
+
+
+def test_proxy_copy_does_not_recurse():
+    """A proxy made without __init__() (as copy.copy() does) must raise
+    AttributeError for its missing private attributes, not recurse."""
+    proxy = _ThreadLocalStream("stdout", sys.__stdout__)
+    copied = copy.copy(proxy)
+    assert copied._stream is proxy._stream
+    bare = _ThreadLocalStream.__new__(_ThreadLocalStream)
+    with pytest.raises(AttributeError):
+        bare.encoding

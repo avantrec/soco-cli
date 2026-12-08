@@ -67,6 +67,12 @@ class _ThreadLocalStream:
         self._target().flush()
 
     def __getattr__(self, name: str) -> Any:
+        # Only called for attributes not found on the proxy. Don't forward
+        # private names: on an instance made without __init__() (e.g., by
+        # copy.copy()), '_name' and '_stream' are missing, and forwarding
+        # them would recurse without end.
+        if name.startswith("_"):
+            raise AttributeError(name)
         return getattr(self._target(), name)
 
 
