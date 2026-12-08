@@ -25,7 +25,15 @@ jobs:
       - name: Create environment and install dependencies
         run: |
           uv venv --python ${{ matrix.python-version }}
-          uv pip install --python .venv -r requirements-dev.txt -e .
+          if [ "${{ matrix.python-version }}" = "3.8" ]; then
+            # Building the package needs setuptools >= 77 (for the SPDX
+            # license expression), which needs Python >= 3.9. On 3.8, install
+            # the dependencies only: the tests import soco_cli from the source
+            # tree.
+            uv pip install --python .venv -r requirements-dev.txt -r requirements.txt
+          else
+            uv pip install --python .venv -r requirements-dev.txt -e .
+          fi
 
       - name: Run tests
         # test_cli.py needs real Sonos speakers on the local network
