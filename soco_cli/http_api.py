@@ -7,6 +7,7 @@ if version_info.major == 3 and version_info.minor < 7:
     exit(1)
 
 import argparse
+import logging
 import pprint
 import shlex
 import sys
@@ -569,6 +570,13 @@ def args_processor() -> None:
 def main() -> None:
     args_processor()
     print(PREFIX + "Starting " + INFO)
+
+    # The server doesn't configure logging. Give the root logger a handler now,
+    # so that logging doesn't create a default stderr handler during the first
+    # speaker lookup, while stderr is captured: that handler would keep the
+    # capture proxy, and warnings logged during later commands would go into
+    # their 'error_msg'.
+    logging.getLogger().addHandler(logging.NullHandler())
 
     # Load local macros
     _load_macros(MACROS, filename=MACRO_FILE)

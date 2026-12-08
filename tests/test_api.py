@@ -482,3 +482,55 @@ def test_default_log_handler_is_not_bound_to_capture():
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.strip() == repr((0, "ok", ""))
     assert "WARNING:root:diagnostic" in completed.stderr
+
+
+_HTTP_SERVER_LOG_HANDLER_SCRIPT = """
+import logging
+import sys
+from unittest.mock import MagicMock, patch
+from soco import SoCo
+from soco_cli import http_api
+
+speaker = MagicMock(spec=SoCo)
+speaker.player_name = "Kitchen"
+
+def lookup(speaker_name, use_local_speaker_list=False):
+    # The startup lookup logs while stderr is captured
+    logging.info("lookup")
+    return None
+
+def action(speaker, action, args, use_local_speaker_list=False):
+    print("ok")
+    logging.warning("diagnostic")
+    return True
+
+def serve(*args, **kwargs):
+    print(repr(http_api.sc_run(speaker, "warn")))
+
+sys.argv = ["sonos-http-api-server", "--macros", sys.argv[1]]
+with patch("soco_cli.api._get_soco_object", side_effect=lookup), patch(
+    "soco_cli.http_api.get_all_speaker_names", return_value=[]
+), patch("soco_cli.api.process_action", side_effect=action), patch(
+    "soco_cli.http_api.uvicorn.run", side_effect=serve
+):
+    http_api.main()
+"""
+
+
+def test_http_server_warnings_stay_out_of_error_msg(tmp_path):
+    """The HTTP server doesn't configure logging, and its startup lookup logs
+    while stderr is captured. Warnings logged during later commands must not
+    go into their error_msg."""
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _HTTP_SERVER_LOG_HANDLER_SCRIPT,
+            str(tmp_path / "macros.txt"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert repr((0, "ok", "")) in completed.stdout.splitlines()
