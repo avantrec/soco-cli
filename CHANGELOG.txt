@@ -1,4 +1,8 @@
-v0.4.93   -
+v0.4.93   - HTTP API server: fix lost or mixed-up results when requests run
+            at the same time; output is now captured per thread
+          - Python API: while 'run_command()' or 'get_soco_object()' is
+            running on any thread, 'sys.stdout' and 'sys.stderr' are proxy
+            objects; the original streams are put back afterwards
 v0.4.92   - Fix check of the last output line in the Python API's
             'run_command()' (no change in behaviour)
           - Add 'speech_enhance_level' action (alias 'speech_level') for Ultra
