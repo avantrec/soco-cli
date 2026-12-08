@@ -349,15 +349,13 @@ class Speakers:
                 visible = "Visible"
             else:
                 visible = "Hidden"
-            households[device.household_id].append(
-                (
-                    device.speaker_name,
-                    speaker_address(device),
-                    device.model_name.replace("Sonos ", ""),
-                    visible,
-                    device.display_version,
-                )
-            )
+            households[device.household_id].append((
+                device.speaker_name,
+                speaker_address(device),
+                device.model_name.replace("Sonos ", ""),
+                visible,
+                device.display_version,
+            ))
             num_devices += 1
 
         headers = [

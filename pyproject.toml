@@ -1,5 +1,5 @@
 [build-system]
-    requires = [ "setuptools>=61.2",]
+    requires = [ "setuptools>=77.0.3",]
     build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,10 +7,11 @@
     description = "Sonos command line control utility, based on SoCo"
     classifiers = [
         "Programming Language :: Python :: 3",
-        "License :: OSI Approved :: Apache Software License",
         "Operating System :: OS Independent",
         "Development Status :: 4 - Beta"
     ]
+    license = "Apache-2.0"
+    license-files = ["LICENSE"]
     requires-python = ">=3.5"
     dynamic = ["version", "dependencies"]
 
