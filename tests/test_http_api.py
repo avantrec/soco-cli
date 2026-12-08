@@ -55,14 +55,12 @@ def client():
 def loaded_macros():
     """Populate MACROS with a small set of test macros."""
     http_api.MACROS.clear()
-    http_api.MACROS.update(
-        {
-            "__": "%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12",
-            "vol": "Kitchen volume %1",
-            "morning": "Kitchen play_favourite Radio4 : Bedroom group Kitchen",
-            "two_rooms": "%1 volume %2 : %3 volume %4",
-        }
-    )
+    http_api.MACROS.update({
+        "__": "%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12",
+        "vol": "Kitchen volume %1",
+        "morning": "Kitchen play_favourite Radio4 : Bedroom group Kitchen",
+        "two_rooms": "%1 volume %2 : %3 volume %4",
+    })
     return http_api.MACROS
 
 
