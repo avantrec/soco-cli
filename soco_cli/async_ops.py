@@ -1,18 +1,8 @@
 """Tracking of running async processes, shared by the HTTP API and MCP servers."""
 
-import sys
 from os import kill
 from signal import SIGINT
 from typing import Optional
-
-
-def _kill(pid: int, sig: int) -> None:
-    # Resolve 'kill' through soco_cli.http_api when that module is loaded, so that
-    # patching soco_cli.http_api.kill (as the HTTP API tests do) keeps working
-    # after ActiveAsyncOps moved here.
-    http_api = sys.modules.get("soco_cli.http_api")
-    kill_func = getattr(http_api, "kill", kill) if http_api is not None else kill
-    kill_func(pid, sig)
 
 
 class ActiveAsyncOps:
@@ -48,7 +38,7 @@ class ActiveAsyncOps:
         if pid is None:
             return None
         try:
-            _kill(pid, SIGINT)
+            kill(pid, SIGINT)
             self.remove_async_pid(speaker_ip)
         except ProcessLookupError:
             # Process already dead; clean up the stale PID
@@ -65,7 +55,7 @@ class ActiveAsyncOps:
         count = 0
         for pid in list(self._all_pids):
             try:
-                _kill(pid, SIGINT)
+                kill(pid, SIGINT)
                 count += 1
             except (ProcessLookupError, Exception):
                 pass

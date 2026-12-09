@@ -6,8 +6,11 @@ Never writes to stdout: with the stdio transport it carries the protocol.
 import shlex
 import subprocess
 import sys
+import threading
 from typing import Any, Dict, List, Optional
 
+from soco_cli import api, utils
+from soco_cli.action_processor import get_playlist
 from soco_cli.api import get_soco_object, run_command
 from soco_cli.async_ops import ActiveAsyncOps
 from soco_cli.speakers import speaker_address
@@ -16,6 +19,10 @@ try:
     from mcp.server.mcpserver.exceptions import ToolError
 except ImportError:  # pragma: no cover - depends on the environment
     ToolError = RuntimeError  # type: ignore
+
+# Tools run on worker threads: serialise changes to the background processes
+# (ActiveAsyncOps has no lock of its own), so that stop-then-start is atomic
+BACKGROUND_LOCK = threading.Lock()
 
 
 def run_action(
@@ -44,6 +51,30 @@ def run_action(
         "result": result,
         "error_msg": error_msg,
     }
+
+
+def local_speaker_list() -> Any:
+    """Return the local speaker list (as used by '-l'), loading or discovering it if needed."""
+    api._setup_local_speaker_list()
+    return utils.local_speaker_list()
+
+
+def local_speakers() -> List[Any]:
+    """Return SoCo objects for the speakers in the local speaker list."""
+    return local_speaker_list().get_all_speakers() or []
+
+
+def playlist_exists(speaker: str, name: str, library: bool, use_local: bool) -> bool:
+    """Return whether a Sonos (or library) playlist matches 'name', as the queueing actions match it."""
+    try:
+        device, error_msg = get_soco_object(speaker, use_local_speaker_list=use_local)
+        if device is None:
+            raise ToolError(error_msg or "Speaker '{}' not found".format(speaker))
+        return get_playlist(device, name, library=library) is not None
+    except ToolError:
+        raise
+    except Exception as e:
+        raise ToolError("Error: {}".format(e))
 
 
 def resolve_address(speaker: str, use_local: bool) -> str:
@@ -109,19 +140,20 @@ def run_background(
     argv: List[str], key: Optional[str], ops: ActiveAsyncOps
 ) -> Dict[str, Any]:
     """Start a command line in the background and track its PID."""
-    if key is not None:
-        ops.stop_async_process(key)
-    try:
-        proc = subprocess.Popen(
-            argv,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception as e:
-        raise ToolError("Error: {}".format(e))
-    if key is not None:
-        ops.add_async_pid(key, proc.pid)
-    else:
-        ops.add_pid(proc.pid)
+    with BACKGROUND_LOCK:
+        if key is not None:
+            ops.stop_async_process(key)
+        try:
+            proc = subprocess.Popen(
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as e:
+            raise ToolError("Error: {}".format(e))
+        if key is not None:
+            ops.add_async_pid(key, proc.pid)
+        else:
+            ops.add_pid(proc.pid)
     return {"command": _display(argv), "pid": proc.pid}

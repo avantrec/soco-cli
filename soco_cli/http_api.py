@@ -10,11 +10,11 @@ import argparse
 import logging
 import shlex
 import sys
-from os import kill, scandir  # noqa: F401  (kill: patched by tests)
+from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import uvicorn  # type: ignore
 from fastapi import FastAPI

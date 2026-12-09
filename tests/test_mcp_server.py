@@ -298,7 +298,7 @@ def _background_setup(monkeypatch, fake_run, pids):
     popen = MagicMock(side_effect=[SimpleNamespace(pid=p) for p in pids])
     monkeypatch.setattr(mcp_runner.subprocess, "Popen", popen)
     kill = MagicMock()
-    monkeypatch.setattr("soco_cli.async_ops._kill", kill)
+    monkeypatch.setattr("soco_cli.async_ops.kill", kill)
     return ops, popen, kill
 
 
@@ -521,7 +521,22 @@ def actions(fake):
     return [c.args[1] for c in fake.call_args_list]
 
 
-def test_play_playlist_clears_then_queues_then_plays_even_without_flag(fake_run):
+@pytest.fixture
+def playlists(monkeypatch):
+    """Fake playlist lookup: records (device, name, library) and finds 'Pilates' only."""
+    calls = []
+
+    def fake(device, name, library=False):
+        calls.append((device.player_name, name, library))
+        return SimpleNamespace(title="Pilates") if name == "Pilates" else None
+
+    monkeypatch.setattr(mcp_runner, "get_playlist", fake)
+    return calls
+
+
+def test_play_playlist_clears_then_queues_then_plays_even_without_flag(
+    fake_run, playlists
+):
     call(
         build_server(ServerConfig()),
         "play_playlist",
@@ -535,13 +550,45 @@ def test_play_playlist_clears_then_queues_then_plays_even_without_flag(fake_run)
     assert fake_run.call_args.args[2:] == ("1",)
 
 
-def test_play_playlist_library_flag(fake_run):
+def test_play_playlist_library_flag(fake_run, playlists):
     call(
         build_server(ServerConfig()),
         "play_playlist",
         {"speaker": "Kitchen", "name": "Pilates", "library": True},
     )
     assert actions(fake_run)[1] == "add_library_playlist_to_queue"
+    assert playlists == [("Kitchen", "Pilates", True)]
+
+
+def test_play_playlist_unknown_name_leaves_queue_alone(fake_run, playlists):
+    # The add step would fail ('Playlist not found'): the queue must not be cleared
+    fake_run.side_effect = lambda dev, action, *a, **k: (
+        (1, "", "Error: Playlist 'Pilatez' not found")
+        if action == "add_playlist_to_queue"
+        else (0, "", "")
+    )
+    res = call_raw(
+        build_server(ServerConfig()),
+        "play_playlist",
+        {"speaker": "Kitchen", "name": "Pilatez"},
+    )
+    assert res.is_error and "'Pilatez' not found" in res.content[0].text
+    assert "clear_queue" not in actions(fake_run)
+    assert actions(fake_run) == []
+
+
+def test_play_playlist_lookup_error_is_tool_error(fake_run, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("unreachable")
+
+    monkeypatch.setattr(mcp_runner, "get_playlist", boom)
+    res = call_raw(
+        build_server(ServerConfig()),
+        "play_playlist",
+        {"speaker": "Kitchen", "name": "Pilates"},
+    )
+    assert res.is_error and "unreachable" in res.content[0].text
+    assert actions(fake_run) == []
 
 
 def test_set_volume_routes(fake_run):
@@ -737,3 +784,229 @@ def test_set_volume_change_is_bounded(fake_run):
     assert call_raw(s, "set_volume", {"speaker": "K", "change": 101}).is_error
     assert call_raw(s, "set_volume", {"speaker": "K", "change": -101}).is_error
     assert not call_raw(s, "set_volume", {"speaker": "K", "change": -100}).is_error
+
+
+# Final review fixes
+
+
+def test_run_background_refuses_separator_in_args(monkeypatch, fake_run):
+    # ':' in args would make the sonos CLI run a second (destructive) command
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [101])
+    for allow in (False, True):
+        res = call_raw(
+            build_server(ServerConfig(allow_destructive=allow), ops),
+            "run_background",
+            {
+                "speaker": "Kitchen",
+                "action": "wait_stop",
+                "args": [":", "Kitchen", "clear_queue"],
+            },
+        )
+        assert res.is_error and "run_sequence" in res.content[0].text
+    popen.assert_not_called()
+
+
+def test_run_background_checks_whole_command_line(monkeypatch, fake_run):
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [101])
+    seen = []
+
+    def fake_check(tokens, allow_destructive):
+        seen.append((list(tokens), allow_destructive))
+
+    monkeypatch.setattr("soco_cli.mcp_safety.check_command_line", fake_check)
+    call(
+        build_server(ServerConfig(), ops),
+        "run_background",
+        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]},
+    )
+    assert seen == [(["192.168.0.10", "wait_stopped_for", "10s"], False)]
+
+
+def test_run_background_holds_lock_while_starting(monkeypatch, fake_run):
+    ops = ActiveAsyncOps()
+    held = []
+
+    def popen(*a, **k):
+        held.append(mcp_runner.BACKGROUND_LOCK.locked())
+        return SimpleNamespace(pid=101)
+
+    monkeypatch.setattr(mcp_runner.subprocess, "Popen", popen)
+    call(
+        build_server(ServerConfig(), ops),
+        "run_background",
+        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]},
+    )
+    assert held == [True]
+    assert not mcp_runner.BACKGROUND_LOCK.locked()
+
+
+class FakeSpeakerList(object):
+    def __init__(self, speakers):
+        self.speakers = speakers
+        self.calls = []
+
+    def get_all_speakers(self):
+        return list(self.speakers) or None
+
+    def discover(self):
+        self.calls.append("discover")
+        self.speakers.append(SimpleNamespace(player_name="New"))
+
+    def save(self):
+        self.calls.append("save")
+        return True
+
+
+def _speaker(name, visible=True, coordinator=True):
+    return SimpleNamespace(
+        player_name=name,
+        ip_address="10.0.0.1",
+        is_visible=visible,
+        is_coordinator=coordinator,
+        household_id="H",
+        group=SimpleNamespace(coordinator=SimpleNamespace(player_name=name)),
+        get_speaker_info=lambda: {"model_name": "One"},
+    )
+
+
+@pytest.fixture
+def local_list(monkeypatch):
+    from soco_cli import api, utils
+
+    fake = FakeSpeakerList([_speaker("Kitchen")])
+    monkeypatch.setattr(api, "speaker_list_set", True)
+    monkeypatch.setattr(utils, "speaker_list", fake)
+
+    def no_discovery(*a, **k):
+        raise AssertionError("discovery/cache must not be used with -l")
+
+    monkeypatch.setattr(mcp_server, "get_all_speakers", no_discovery)
+    monkeypatch.setattr(mcp_everyday, "get_all_speakers", no_discovery)
+    monkeypatch.setattr(api, "rescan_speakers", no_discovery)
+    monkeypatch.setattr(api, "rediscover_speakers", no_discovery)
+    return fake
+
+
+def test_local_list_speakers_and_rediscover(local_list):
+    server = build_server(ServerConfig(use_local=True))
+    rows = call(server, "list_speakers")
+    assert [r["name"] for r in rows] == ["Kitchen"]
+    assert call(server, "rediscover_speakers") == {"speakers_found": 2}
+    assert local_list.calls == ["discover", "save"]
+
+
+def test_local_everyday_tools_use_local_list(local_list, fake_run):
+    server = build_server(ServerConfig(use_local=True))
+    call(server, "list_favourites")
+    assert fake_run.call_args.args[0].player_name == "Kitchen"
+    rows = call(server, "now_playing")
+    assert rows[0]["speaker"] == "Kitchen"
+
+
+def test_local_empty_list_has_no_speakers(local_list):
+    local_list.speakers = []
+    res = call_raw(build_server(ServerConfig(use_local=True)), "list_favourites")
+    assert res.is_error and "No speakers found" in res.content[0].text
+    assert call(build_server(ServerConfig(use_local=True)), "list_speakers") == []
+
+
+def test_setup_local_speakers_uses_subnets_and_marks_list_set(monkeypatch):
+    from soco_cli import api, speakers, utils
+
+    created = []
+
+    class FakeSpeakers(object):
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+            self.calls = []
+            created.append(self)
+
+        def set_subnets_no_check(self, subnets):
+            self.calls.append(("subnets", subnets))
+
+        def load(self):
+            self.calls.append("load")
+            return False
+
+        def discover(self):
+            self.calls.append("discover")
+
+        def save(self):
+            self.calls.append("save")
+
+    monkeypatch.setattr(speakers, "Speakers", FakeSpeakers)
+    monkeypatch.setattr(api, "speaker_list_set", False)
+    monkeypatch.setattr(utils, "speaker_list", None)
+    mcp_server._setup_local_speakers(
+        ServerConfig(use_local=True, subnets=["192.168.0.0/24"])
+    )
+    (made,) = created
+    assert made.calls == [("subnets", ["192.168.0.0/24"]), "load", "discover", "save"]
+    assert utils.local_speaker_list() is made
+    assert api.speaker_list_set is True
+    # The api module's lazy set-up must keep the subnet-configured list
+    api._setup_local_speaker_list()
+    assert utils.local_speaker_list() is made and len(created) == 1
+
+
+def test_first_speaker_prefers_visible_coordinator(fake_run, monkeypatch):
+    class Unreachable(object):
+        player_name = "Gone"
+
+        @property
+        def is_visible(self):
+            raise OSError("timeout")
+
+    sub = _speaker("Sub", visible=False)
+    member = _speaker("Bath", coordinator=False)
+    lounge = _speaker("Lounge")
+    devices = {}
+
+    def lookup(name, **k):
+        devices[name] = SimpleNamespace(player_name=name, ip_address="1")
+        return devices[name], ""
+
+    monkeypatch.setattr(mcp_runner, "get_soco_object", lookup)
+    server = build_server(ServerConfig())
+    for speakers, expected in (
+        ([Unreachable(), sub, member, lounge], "Lounge"),
+        ([sub, member], "Bath"),
+        ([Unreachable(), sub], "Gone"),
+    ):
+        monkeypatch.setattr(
+            mcp_everyday, "get_all_speakers", lambda use_scan=False, s=speakers: s
+        )
+        call(server, "list_favourites")
+        assert fake_run.call_args.args[0].player_name == expected
+
+
+def _main_with_fake_server(monkeypatch, argv):
+    from soco_cli import utils
+
+    ran = []
+    monkeypatch.setattr(utils, "API", False)
+    monkeypatch.setattr(
+        mcp_server,
+        "build_server",
+        lambda config, ops: SimpleNamespace(run=lambda *a, **k: ran.append(a)),
+    )
+    monkeypatch.setattr(mcp_server.atexit, "register", lambda fn: None)
+    monkeypatch.setattr(mcp_server.logging, "basicConfig", lambda **k: None)
+    mcp_server.main(argv)
+    return ran
+
+
+def test_main_sets_api_mode_before_serving(monkeypatch):
+    from soco_cli import utils
+
+    ran = _main_with_fake_server(monkeypatch, [])
+    assert ran == [("stdio",)] and utils.API is True
+
+
+def test_log_level_is_validated(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as e:
+        mcp_server._parse_args(["--log-level", "bogus"])
+    assert e.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+    assert mcp_server._parse_args(["--log-level", "debug"]).log_level == "DEBUG"
+    assert mcp_server._parse_args([]).log_level == "WARNING"

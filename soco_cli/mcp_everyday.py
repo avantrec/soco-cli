@@ -43,15 +43,38 @@ SEARCH_ACTIONS = {
 def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     """Register the everyday tools; 'tool' is mcp_server._tool."""
 
-    def run(speaker: str, action: str, *args: str) -> Dict[str, Any]:
+    def check_speaker(speaker: str) -> None:
         if speaker.strip().lower() == "_all_":
             raise ToolError(ALL_SPEAKERS_MSG)
+
+    def run(speaker: str, action: str, *args: str) -> Dict[str, Any]:
+        check_speaker(speaker)
         return mcp_runner.run_action(speaker, action, list(args), config.use_local)
 
+    def all_speakers() -> List[Any]:
+        if config.use_local:
+            return mcp_runner.local_speakers()
+        return get_all_speakers()
+
     def first_speaker() -> str:
-        speakers = get_all_speakers(use_scan=config.use_local)
+        """A speaker to run household-wide queries on: preferably a visible coordinator."""
+        speakers = all_speakers()
         if not speakers:
             raise ToolError("No speakers found")
+
+        def visible_coordinator(s: Any) -> bool:
+            return bool(s.is_visible and s.is_coordinator)
+
+        def visible(s: Any) -> bool:
+            return bool(s.is_visible)
+
+        for wanted in (visible_coordinator, visible):
+            for s in speakers:
+                try:
+                    if wanted(s):
+                        return s.player_name
+                except Exception:  # e.g. an unreachable speaker
+                    continue
         return speakers[0].player_name
 
     def snapshot(speaker: str) -> Dict[str, Any]:
@@ -71,7 +94,7 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         if speaker is not None:
             return snapshot(speaker)
         rows = []  # type: List[Dict[str, Any]]
-        for s in get_all_speakers(use_scan=config.use_local):
+        for s in all_speakers():
             try:
                 if not s.is_coordinator:
                     continue
@@ -142,6 +165,14 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         """Play a Sonos playlist (or a music library playlist with library=True) by name. This replaces the
         speaker's queue. Wraps clear_queue, add_playlist_to_queue / add_library_playlist_to_queue and
         play_from_queue."""
+        check_speaker(speaker)
+        # Check the playlist exists before clearing the queue
+        if not mcp_runner.playlist_exists(speaker, name, library, config.use_local):
+            raise ToolError(
+                "{} '{}' not found; the queue wasn't changed".format(
+                    "Library playlist" if library else "Playlist", name
+                )
+            )
         run(speaker, "clear_queue")
         run(
             speaker,

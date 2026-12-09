@@ -1362,12 +1362,12 @@ The server then listens on **127.0.0.1** (localhost only), port **8001**, at the
 - **`--host <host>`**: HTTP transport only: the address to bind to. Default: `127.0.0.1`.
 - **`--port <port>`**: HTTP transport only: the port to listen on. Default: `8001`.
 - **`--path <path>`**: HTTP transport only: the URL path. Default: `/mcp`.
-- **`--use-local-speaker-list, -l`**: Use the local speaker cache instead of speaker discovery (see [Cached Discovery](#cached-discovery)).
+- **`--use-local-speaker-list, -l`**: Use the local speaker cache instead of speaker discovery (see [Cached Discovery](#cached-discovery)). All tools use it, and `rediscover_speakers` rediscovers the speakers and saves the cache.
 - **`--subnets <subnets_list>`**: With `-l` only: a comma separated list (without spaces) of the networks or IP addresses to search when the speaker cache is created or refreshed. Ignored (with a message) if `-l` is not used.
 - **`--macros <file>`**: The macro definition file. Default: `macros.txt` in the SoCo-CLI [configuration directory](#configuration-directory).
 - **`--allow-destructive`**: Allow actions that change stored settings (see below). Default: not allowed.
 - **`--read-only`**: Only register the read-only tools (see below).
-- **`--log-level <level>`**: Logging level, written to `stderr`. Default: `WARNING`.
+- **`--log-level <level>`**: Logging level, written to `stderr`: one of `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` (in any case). Default: `WARNING`.
 - **`--version`**: Print the SoCo-CLI version and exit.
 
 ### Safety: Actions that Change Stored Settings
@@ -1381,9 +1381,9 @@ AI assistants make mistakes, so by default the server won't let them change your
 - System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex` and `end_session`.
 - Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
 
-The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros.
+The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros, and `run_background` doesn't accept the `:` separator in its arguments (use `run_sequence` for multi-step commands).
 
-The everyday tools are exempt from this rule, since each does one well-defined thing. Note, however, that `play_playlist` replaces the contents of the queue, and `play_from_library` adds to it.
+The everyday tools are exempt from this rule, since each does one well-defined thing. Note, however, that `play_playlist` replaces the contents of the queue (it checks that the playlist exists first, and leaves the queue alone if it doesn't), and `play_from_library` adds to it.
 
 Use `--allow-destructive` only if you want the assistant to be able to make these changes. Use `--read-only` for a server that registers only the read-only tools (marked in the table below), which can look at your system but not change it.
 

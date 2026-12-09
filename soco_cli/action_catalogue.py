@@ -7,7 +7,9 @@ scripts/gen_action_catalogue.py.
 import json
 import os
 from collections import namedtuple
-from typing import Dict, List, Optional, Set
+
+# Dict is used only in a type comment, which flake8 does not see
+from typing import Dict, List, Optional, Set  # noqa: F401
 
 ActionEntry = namedtuple(
     "ActionEntry",

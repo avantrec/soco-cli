@@ -93,7 +93,7 @@ class TestActiveAsyncOps:
     def test_stop_sends_sigint_and_removes(self):
         ops = ActiveAsyncOps()
         ops.add_async_pid("192.168.0.1", 9999)
-        with patch("soco_cli.http_api.kill") as mock_kill:
+        with patch("soco_cli.async_ops.kill") as mock_kill:
             from signal import SIGINT
 
             pid = ops.stop_async_process("192.168.0.1")
@@ -108,7 +108,7 @@ class TestActiveAsyncOps:
     def test_stop_already_dead_process_cleans_up_pid(self):
         ops = ActiveAsyncOps()
         ops.add_async_pid("192.168.0.1", 9999)
-        with patch("soco_cli.http_api.kill", side_effect=ProcessLookupError):
+        with patch("soco_cli.async_ops.kill", side_effect=ProcessLookupError):
             pid = ops.stop_async_process("192.168.0.1")
         assert pid == 9999
         assert ops.get_async_pid("192.168.0.1") is None
@@ -116,7 +116,7 @@ class TestActiveAsyncOps:
     def test_stop_unkillable_process_leaves_pid_tracked(self):
         ops = ActiveAsyncOps()
         ops.add_async_pid("192.168.0.1", 9999)
-        with patch("soco_cli.http_api.kill", side_effect=PermissionError):
+        with patch("soco_cli.async_ops.kill", side_effect=PermissionError):
             result = ops.stop_async_process("192.168.0.1")
         assert result is None
         assert ops.get_async_pid("192.168.0.1") == 9999
@@ -157,7 +157,7 @@ class TestActiveAsyncOps:
         ops = ActiveAsyncOps()
         ops.add_async_pid("192.168.0.1", 100)
         ops.add_pid(200)
-        with patch("soco_cli.http_api.kill") as mock_kill:
+        with patch("soco_cli.async_ops.kill") as mock_kill:
             from signal import SIGINT
 
             count = ops.stop_all_processes()
@@ -171,7 +171,7 @@ class TestActiveAsyncOps:
     def test_stop_all_skips_dead_processes(self):
         ops = ActiveAsyncOps()
         ops.add_pid(300)
-        with patch("soco_cli.http_api.kill", side_effect=ProcessLookupError):
+        with patch("soco_cli.async_ops.kill", side_effect=ProcessLookupError):
             count = ops.stop_all_processes()
         assert count == 0
         assert ops._all_pids == set()
@@ -727,7 +727,7 @@ class TestEndpoints:
     def test_cancel_async_kills_tracked_processes(self, client):
         http_api.ASYNC_OPS.add_pid(1001)
         http_api.ASYNC_OPS.add_pid(1002)
-        with patch("soco_cli.http_api.kill") as mock_kill:
+        with patch("soco_cli.async_ops.kill") as mock_kill:
             response = client.get("/cancel_async")
         assert response.status_code == 200
         assert response.json()["cancelled"] == 2
@@ -736,7 +736,7 @@ class TestEndpoints:
 
     def test_cancel_async_clears_keyed_ops(self, client):
         http_api.ASYNC_OPS.add_async_pid("192.168.0.1", 2001)
-        with patch("soco_cli.http_api.kill"):
+        with patch("soco_cli.async_ops.kill"):
             client.get("/cancel_async")
         assert http_api.ASYNC_OPS.active_async_ops == {}
 

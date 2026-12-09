@@ -14,11 +14,14 @@ import os
 import re
 import shlex
 import sys
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from soco_cli import __version__, api
 from soco_cli.api import get_all_speakers
 from soco_cli.config_dir import get_config_dir
+
+if TYPE_CHECKING:  # pragma: no cover
+    from soco_cli.async_ops import ActiveAsyncOps
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -28,6 +31,8 @@ try:
     MCP_AVAILABLE = True
 except ImportError:  # pragma: no cover - depends on the environment
     MCP_AVAILABLE = False
+
+LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 INSTALL_HINT = "The MCP server requires Python 3.10+ and the 'mcp' extra: pip install 'soco-cli[mcp]'"
 
@@ -112,14 +117,23 @@ def _how_to_run(entry: Any) -> str:
     return "run_action"
 
 
+def _all_speakers(config: ServerConfig) -> List[Any]:
+    """The speakers on the network: from the local speaker list with '-l', otherwise from discovery."""
+    from soco_cli import mcp_runner
+
+    if config.use_local:
+        return mcp_runner.local_speakers()
+    return get_all_speakers()
+
+
 def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
-    from soco_cli import action_catalogue
+    from soco_cli import action_catalogue, mcp_runner
 
     @_tool(server, config, read_only=True, destructive=False)
     def list_speakers() -> List[Dict[str, Any]]:
         """List the Sonos speakers on the network, with model, group coordinator and household."""
         rows = []
-        for speaker in get_all_speakers(use_scan=config.use_local):
+        for speaker in _all_speakers(config):
             row = {  # type: Dict[str, Any]
                 "name": speaker.player_name,
                 "ip_address": speaker.ip_address,
@@ -143,12 +157,15 @@ def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
         """Refresh the list of speakers (run if speakers were added, renamed or are missing)."""
         try:
             if config.use_local:
-                api.rescan_speakers()
+                # As the HTTP API server does: rediscover and save the local list
+                speaker_list = mcp_runner.local_speaker_list()
+                speaker_list.discover()
+                speaker_list.save()
             else:
                 api.rediscover_speakers()
         except Exception as e:
             raise ToolError("Speaker discovery failed: {}".format(e))
-        return {"speakers_found": len(get_all_speakers(use_scan=config.use_local))}
+        return {"speakers_found": len(_all_speakers(config))}
 
     @_tool(server, config, read_only=True, destructive=False)
     def list_actions(category: Optional[str] = None) -> Dict[str, Any]:
@@ -246,18 +263,27 @@ def _register_general(
             )
         if not entry.blocking:
             raise ToolError("'{}' doesn't block; use run_action".format(entry.name))
-        check_action(action, args, config.allow_destructive)
+        if ":" in args:
+            raise ToolError(
+                "':' (the command separator) isn't allowed in args; use run_sequence"
+            )
         address = mcp_runner.resolve_address(speaker, config.use_local)
-        argv = mcp_runner.sonos_argv([address, action] + args, config.use_local)
+        tokens = [address, action] + args
+        # Check the whole command line, as the sonos CLI will run it
+        check_command_line(tokens, config.allow_destructive)
+        argv = mcp_runner.sonos_argv(tokens, config.use_local)
         return mcp_runner.run_background(argv, address, ops)
 
     @_tool(server, config, read_only=False, destructive=False)
     def stop_background(speaker: Optional[str] = None) -> Dict[str, Any]:
         """Stop the background command for a speaker, or all background commands if no speaker is given."""
         if speaker is None:
-            return {"stopped": ops.stop_all_processes()}
+            with mcp_runner.BACKGROUND_LOCK:
+                return {"stopped": ops.stop_all_processes()}
         address = mcp_runner.resolve_address(speaker, config.use_local)
-        return {"stopped": 0 if ops.stop_async_process(address) is None else 1}
+        with mcp_runner.BACKGROUND_LOCK:
+            stopped = ops.stop_async_process(address)
+        return {"stopped": 0 if stopped is None else 1}
 
     def run_tokens(
         tokens: List[str], timeout_s: int, background: bool
@@ -357,6 +383,8 @@ def _setup_local_speakers(config: ServerConfig) -> None:
         speaker_list.discover()
         speaker_list.save()
     api.set_speaker_list(speaker_list)
+    # Stop api._setup_local_speaker_list() replacing this list on first use
+    api.speaker_list_set = True
 
 
 def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
@@ -391,7 +419,11 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         "--read-only", action="store_true", help="Only expose read-only tools"
     )
     parser.add_argument(
-        "--log-level", default="WARNING", help="Logging level (logs go to stderr)"
+        "--log-level",
+        default="WARNING",
+        type=str.upper,
+        choices=LOG_LEVELS,
+        help="Logging level (logs go to stderr)",
     )
     parser.add_argument(
         "--version", action="store_true", help="Print the version and exit"
@@ -409,7 +441,11 @@ def main(argv: Optional[List[str]] = None) -> None:
         print(INSTALL_HINT, file=sys.stderr)
         sys.exit(1)
 
-    logging.basicConfig(level=args.log_level.upper(), stream=sys.stderr)
+    logging.basicConfig(level=args.log_level, stream=sys.stderr)
+    # API mode: errors are reported, not handled by exiting the process
+    from soco_cli.utils import set_api
+
+    set_api()
 
     config = ServerConfig(
         use_local=args.use_local_speaker_list,
