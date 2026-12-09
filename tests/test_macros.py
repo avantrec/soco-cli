@@ -29,3 +29,81 @@ def test_http_api_reexports_shared_names():
     assert http_api._substitute_variables(
         "a %1", ("b",)
     ) == macros.substitute_variables("a %1", ("b",))
+
+
+# substitute_speaker_ips
+
+
+def _fake_lookup(devices):
+    """A get_speaker stand-in: exact-or-partial name lookups against 'devices'."""
+    calls = []
+
+    def get_speaker(name, use_local_speaker_list=False):
+        calls.append((name, use_local_speaker_list))
+        for d in devices:
+            if name.lower() in d.player_name.lower():
+                return d, ""
+        return None, "not found"
+
+    return get_speaker, calls
+
+
+def _device(name, ip, port=1400):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(player_name=name, ip_address=ip, port=port)
+
+
+def test_substitute_speaker_ips_replaces_exact_names_and_logs():
+    from soco_cli.macros import substitute_speaker_ips
+
+    get_speaker, calls = _fake_lookup([_device("Living Room", "192.168.0.10")])
+    lines = []
+    out = substitute_speaker_ips(
+        '"Living Room" volume 30', log=lines.append, get_speaker=get_speaker
+    )
+    assert out == "192.168.0.10 volume 30"
+    assert any("Substituting speaker name 'Living Room'" in line for line in lines)
+
+
+def test_substitute_speaker_ips_keeps_partial_matches_and_unknowns_quoted():
+    from soco_cli.macros import substitute_speaker_ips
+
+    # 'Living' only partially matches 'Living Room', so it isn't substituted
+    get_speaker, _ = _fake_lookup([_device("Living Room", "192.168.0.10")])
+    out = substitute_speaker_ips(
+        'Living play_fav "Radio 4"', log=lambda s: None, get_speaker=get_speaker
+    )
+    assert out == 'Living play_fav "Radio 4"'
+
+
+def test_substitute_speaker_ips_keeps_non_default_port():
+    from soco_cli.macros import substitute_speaker_ips
+
+    get_speaker, _ = _fake_lookup([_device("Amp", "192.168.0.20", port=1500)])
+    out = substitute_speaker_ips(
+        "Amp pause", log=lambda s: None, get_speaker=get_speaker
+    )
+    assert out == "192.168.0.20:1500 pause"
+
+
+def test_substitute_speaker_ips_lookup_errors_leave_element_unchanged():
+    from soco_cli.macros import substitute_speaker_ips
+
+    def get_speaker(name, use_local_speaker_list=False):
+        raise OSError("network down")
+
+    out = substitute_speaker_ips(
+        "Kitchen pause", log=lambda s: None, get_speaker=get_speaker
+    )
+    assert out == "Kitchen pause"
+
+
+def test_substitute_speaker_ips_passes_use_local_and_defaults_to_api(monkeypatch):
+    from soco_cli import api
+    from soco_cli.macros import substitute_speaker_ips
+
+    get_speaker, calls = _fake_lookup([])
+    monkeypatch.setattr(api, "get_soco_object", get_speaker)
+    substitute_speaker_ips("Kitchen pause", use_local=True, log=lambda s: None)
+    assert calls == [("Kitchen", True), ("pause", True)]

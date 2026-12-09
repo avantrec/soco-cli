@@ -1416,7 +1416,7 @@ Tools marked "read-only" are the only ones registered when using `--read-only`.
 | `party_mode` | Group all speakers with the given speaker. |
 | `sleep_timer` | Get, set or cancel a sleep timer. |
 | `run_action` | Run any single action on a speaker (subject to the safety rule). |
-| `run_background` | Start a blocking action, e.g. `wait_stopped_for`, in the background. |
+| `run_background` | Start a blocking action, e.g. `wait_stopped_for`, in the background. A command that fails straight away (e.g. bad arguments) is reported as an error. |
 | `stop_background` | Stop the background command for a speaker, or all of them. |
 | `run_sequence` | Run a SoCo-CLI command line, with steps separated by `:`. |
 | `list_macros` | (read-only) List the macros in the macro file. |

@@ -26,12 +26,21 @@ BACKGROUND_LOCK = threading.Lock()
 
 
 def run_action(
-    speaker: str, action: str, args: List[str], use_local: bool
+    speaker: Any, action: str, args: List[str], use_local: bool
 ) -> Dict[str, Any]:
-    """Run one action on one speaker; raise ToolError if it fails."""
+    """Run one action on one speaker; raise ToolError if it fails.
+
+    'speaker' is a speaker name or IP address, or a SoCo object (which skips
+    the lookup).
+    """
     # Both the lookup and the run can raise (e.g. an unreachable speaker)
     try:
-        device, error_msg = get_soco_object(speaker, use_local_speaker_list=use_local)
+        if isinstance(speaker, str):
+            device, error_msg = get_soco_object(
+                speaker, use_local_speaker_list=use_local
+            )
+        else:
+            device, error_msg = speaker, ""
         if device is not None:
             speaker = device.player_name
             exit_code, result, error_msg = run_command(
@@ -136,10 +145,31 @@ def run_foreground(argv: List[str], timeout_s: float) -> Dict[str, Any]:
     }
 
 
+def _drain(stream: Any, tail: List[str], keep: int = 4096) -> None:
+    """Read 'stream' to EOF, keeping about the last 'keep' characters in 'tail'."""
+    try:
+        for line in stream:
+            tail.append(line)
+            while len(tail) > 1 and sum(len(t) for t in tail) > keep:
+                tail.pop(0)
+    except Exception:
+        pass
+
+
+# How long to watch a background command for an immediate failure (bad
+# arguments, speaker not found) before reporting it as started
+BACKGROUND_STARTUP_CHECK_S = 1.0
+
+
 def run_background(
     argv: List[str], key: Optional[str], ops: ActiveAsyncOps
 ) -> Dict[str, Any]:
-    """Start a command line in the background and track its PID."""
+    """Start a command line in the background and track its PID.
+
+    A command that fails within BACKGROUND_STARTUP_CHECK_S is reported as a
+    ToolError; one that finishes successfully in that time is reported as
+    finished.
+    """
     with BACKGROUND_LOCK:
         if key is not None:
             ops.stop_async_process(key)
@@ -148,7 +178,8 @@ def run_background(
                 argv,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
             )
         except Exception as e:
             raise ToolError("Error: {}".format(e))
@@ -156,4 +187,27 @@ def run_background(
             ops.add_async_pid(key, proc.pid)
         else:
             ops.add_pid(proc.pid)
-    return {"command": _display(argv), "pid": proc.pid}
+
+    command = _display(argv)
+    # Drain stderr on a daemon thread for the life of the process (keeping only
+    # the tail), so the pipe can never fill up and block the command
+    tail = []  # type: List[str]
+    reader = threading.Thread(target=_drain, args=(proc.stderr, tail), daemon=True)
+    reader.start()
+    try:
+        proc.wait(timeout=BACKGROUND_STARTUP_CHECK_S)
+    except subprocess.TimeoutExpired:
+        return {"command": command, "pid": proc.pid, "running": True}
+
+    # It has already finished
+    reader.join(timeout=1.0)
+    error = "".join(tail)
+    with BACKGROUND_LOCK:
+        if key is not None and ops.get_async_pid(key) == proc.pid:
+            ops.remove_async_pid(key)
+    if proc.returncode != 0:
+        raise ToolError(
+            (error or "").strip()
+            or "Error: '{}' exited with code {}".format(command, proc.returncode)
+        )
+    return {"command": command, "pid": proc.pid, "running": False}

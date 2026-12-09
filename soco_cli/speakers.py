@@ -4,6 +4,7 @@ import ipaddress
 import logging
 import os
 import pickle
+import sys
 from collections import namedtuple
 
 import soco  # type: ignore
@@ -312,10 +313,13 @@ class Speakers:
                     return_speaker = create_soco(speaker.ip_address, speaker.port)
 
         if len(speaker_names) > 1:
+            # stderr, like the other speaker lookup errors (so that callers such
+            # as the Python API and the MCP server report it)
             print(
                 "Speaker name '{}' is ambiguous within {}".format(
                     speaker_name, speaker_names
-                )
+                ),
+                file=sys.stderr,
             )
             return None
 

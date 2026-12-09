@@ -5,6 +5,7 @@ protocol. These tools are exempt from the destructive-action refusal check.
 """
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union
 
 from soco_cli import mcp_runner
@@ -77,13 +78,36 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
                     continue
         return speakers[0].player_name
 
-    def snapshot(speaker: str) -> Dict[str, Any]:
-        info = {"speaker": speaker}  # type: Dict[str, Any]
+    def snapshot(speaker: Any) -> Dict[str, Any]:
+        """Track, playback state and volume for a speaker name or SoCo object."""
+        if isinstance(speaker, str):
+            check_speaker(speaker)
+            # Look the speaker up once, not once per action
+            try:
+                device, error_msg = mcp_runner.get_soco_object(
+                    speaker, use_local_speaker_list=config.use_local
+                )
+            except Exception as e:
+                raise ToolError("Error: {}".format(e))
+            if device is None:
+                raise ToolError(error_msg or "Speaker '{}' not found".format(speaker))
+            speaker = device
+        info = {}  # type: Dict[str, Any]
         for key in ("track", "playback", "volume"):
-            result = run(speaker, key)
+            result = mcp_runner.run_action(speaker, key, [], config.use_local)
             info["speaker"] = result["speaker"]
             info[key] = result["result"]
         return info
+
+    def snapshot_or_error(device: Any) -> Dict[str, Any]:
+        try:
+            return snapshot(device)
+        except Exception as e:
+            try:
+                name = device.player_name
+            except Exception:
+                name = getattr(device, "ip_address", "?")
+            return {"speaker": name, "error": str(e) or type(e).__name__}
 
     @tool(server, config, read_only=True, destructive=False)
     def now_playing(
@@ -93,17 +117,23 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         given. Wraps the track, playback and volume actions."""
         if speaker is not None:
             return snapshot(speaker)
+        coordinators = []  # type: List[Any]
         rows = []  # type: List[Dict[str, Any]]
         for s in all_speakers():
             try:
-                if not s.is_coordinator:
-                    continue
-                rows.append(snapshot(s.player_name))
-            except Exception as e:
-                rows.append(
-                    {"speaker": s.player_name, "error": str(e) or type(e).__name__}
-                )
-        return rows
+                if s.is_coordinator:
+                    coordinators.append(s)
+            except Exception as e:  # e.g. an unreachable speaker
+                rows.append({
+                    "speaker": getattr(s, "ip_address", "?"),
+                    "error": str(e) or type(e).__name__,
+                })
+        if not coordinators:
+            return rows
+        # Query the groups in parallel, using the SoCo objects directly (no
+        # per-action speaker lookups); results keep the speaker order
+        with ThreadPoolExecutor(max_workers=min(8, len(coordinators))) as pool:
+            return list(pool.map(snapshot_or_error, coordinators)) + rows
 
     @tool(server, config, read_only=False, destructive=False)
     def playback(

@@ -1866,3 +1866,20 @@ class TestProcessAction:
             process_action(speaker, "coord_action", [])
         called_speaker = mock_fn.call_args[0][0]
         assert called_speaker is speaker
+
+
+def test_wait_stopped_for_bad_duration_stops_after_reporting(monkeypatch, capsys):
+    # In API mode error_report() doesn't exit: the action must stop itself,
+    # not carry on with an undefined duration
+    from soco_cli import action_processor
+
+    monkeypatch.setattr(utils, "API", True)
+    wait = MagicMock()
+    monkeypatch.setattr(action_processor, "wait_stop_core", wait)
+    result = action_processor.wait_stopped_for_core(
+        MagicMock(), "wait_stopped_for", "bogus"
+    )
+    assert result is False
+    wait.assert_not_called()
+    err = capsys.readouterr().err
+    assert "takes parameter" in err and "duration" not in err

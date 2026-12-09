@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import shlex
+import signal
 import sys
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
@@ -431,6 +432,22 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _exit_on_sigterm(ops):
+    """On SIGTERM, stop the background commands, then exit.
+
+    A normal exit (sys.exit) isn't enough: shutdown would wait for the stdio
+    transport's thread that is blocked reading stdin, so exit immediately.
+    """
+
+    def handler(signum, frame):
+        try:
+            ops.stop_all_processes()
+        finally:
+            os._exit(128 + signum)
+
+    signal.signal(signal.SIGTERM, handler)
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     args = _parse_args(argv)
     if args.version:
@@ -466,6 +483,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     ops = ActiveAsyncOps()
     # MCPServer's lifespan is per session on some transports; use atexit instead
     atexit.register(ops.stop_all_processes)
+    _exit_on_sigterm(ops)
     server = build_server(config, ops)
     if args.transport == "http":
         server.run(

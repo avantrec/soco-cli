@@ -269,7 +269,8 @@ class TestFind:
         with patch("soco_cli.speakers.soco.SoCo", return_value=MagicMock()):
             result = s.find("Kitchen")
         assert result is None
-        assert "ambiguous" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert "ambiguous" in captured.err and captured.out == ""
 
 
 # ---------------------------------------------------------------------------
@@ -417,3 +418,21 @@ class TestMultiPortCache:
         spkrs._speakers = [_make_device("Zone 2", ip="10.0.0.5", port=1500)]
         spkrs.print()
         assert "10.0.0.5:1500" in capsys.readouterr().out
+
+
+def test_ambiguous_name_reaches_api_error_message(monkeypatch):
+    # The Python API (and so the MCP server) captures stderr into the error
+    # message: an ambiguous name must say so, not just "not found"
+    from soco_cli import api, utils
+
+    s = Speakers()
+    s._speakers = [
+        _make_device("Kitchen Front", ip="192.168.1.10"),
+        _make_device("Kitchen Back", ip="192.168.1.11"),
+    ]
+    monkeypatch.setattr(utils, "speaker_list", s)
+    monkeypatch.setattr(api, "speaker_list_set", True)
+    monkeypatch.setattr(api, "_check_for_speaker_cache", lambda: None)
+    with patch("soco_cli.speakers.soco.SoCo", return_value=MagicMock()):
+        device, error_msg = api.get_soco_object("Kitchen", use_local_speaker_list=True)
+    assert device is None and "ambiguous" in error_msg

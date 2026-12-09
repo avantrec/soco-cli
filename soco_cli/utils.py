@@ -11,6 +11,7 @@ try:
 except ImportError:
     pass
 import sys
+import threading
 from collections.abc import Sequence
 from platform import python_version
 from time import sleep
@@ -898,8 +899,10 @@ def playback_state(state):
         return "unknown"
 
 
-# Ensure that event subscriptions are cleared on CTRL-C
+# Ensure that event subscriptions are cleared on CTRL-C. Actions can run on
+# several threads at once (HTTP API server, MCP server), so guard the set.
 SUBS_LIST = set()
+SUBS_LOCK = threading.Lock()
 
 
 def _confirm_soco_cli_dir() -> bool:
@@ -911,24 +914,40 @@ def _confirm_soco_cli_dir() -> bool:
 
 def remember_event_sub(sub):
     logging.info("Adding event subscription record: '{}'".format(sub))
-    SUBS_LIST.add(sub)
+    with SUBS_LOCK:
+        SUBS_LIST.add(sub)
 
 
 def forget_event_sub(sub):
-    try:
-        logging.info("Removing event subscription record: '{}'".format(sub))
-        SUBS_LIST.remove(sub)
-    except KeyError:
-        pass
+    """Forget a subscription record; return whether it was remembered."""
+    logging.info("Removing event subscription record: '{}'".format(sub))
+    with SUBS_LOCK:
+        try:
+            SUBS_LIST.remove(sub)
+            return True
+        except KeyError:
+            return False
+
+
+def unsub_remembered_event_sub(sub):
+    """Unsubscribe from one subscription, if it's still remembered.
+
+    Use this (not unsub_all_remembered_event_subs()) to clean up after an
+    action: other threads may have subscriptions of their own.
+    """
+    if sub is not None and forget_event_sub(sub):
+        event_unsubscribe(sub)
 
 
 def unsub_all_remembered_event_subs():
-    for sub in SUBS_LIST:
+    with SUBS_LOCK:
+        subs = list(SUBS_LIST)
+        SUBS_LIST.clear()
+    for sub in subs:
         try:
             event_unsubscribe(sub)
         except Exception:
             break
-    SUBS_LIST.clear()
 
 
 def find_by_name(items, name):

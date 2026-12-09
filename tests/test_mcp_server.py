@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from types import SimpleNamespace
@@ -293,9 +294,23 @@ def test_run_sequence_timeout_is_capped(monkeypatch):
     assert fake.call_args[1]["timeout"] == 5
 
 
+class FakeProc(object):
+    """A Popen stand-in: still running after the startup check, unless 'returncode' is given."""
+
+    def __init__(self, pid, returncode=None, err=""):
+        self.pid = pid
+        self.returncode = returncode
+        self.stderr = io.StringIO(err)
+
+    def wait(self, timeout=None):
+        if self.returncode is None:
+            raise subprocess.TimeoutExpired("sonos", timeout)
+        return self.returncode
+
+
 def _background_setup(monkeypatch, fake_run, pids):
     ops = ActiveAsyncOps()
-    popen = MagicMock(side_effect=[SimpleNamespace(pid=p) for p in pids])
+    popen = MagicMock(side_effect=[FakeProc(p) for p in pids])
     monkeypatch.setattr(mcp_runner.subprocess, "Popen", popen)
     kill = MagicMock()
     monkeypatch.setattr("soco_cli.async_ops.kill", kill)
@@ -312,7 +327,7 @@ def test_second_background_for_same_speaker_stops_first(monkeypatch, fake_run):
     assert ops.get_async_pid("192.168.0.10") == 102
 
 
-def test_background_popen_uses_devnull(monkeypatch, fake_run):
+def test_background_popen_uses_devnull_and_captures_stderr(monkeypatch, fake_run):
     ops, popen, kill = _background_setup(monkeypatch, fake_run, [101])
     r = call(
         build_server(ServerConfig(), ops),
@@ -320,9 +335,49 @@ def test_background_popen_uses_devnull(monkeypatch, fake_run):
         {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]},
     )
     kw = popen.call_args[1]
-    assert kw["stdin"] == kw["stdout"] == kw["stderr"] == subprocess.DEVNULL
+    assert kw["stdin"] == kw["stdout"] == subprocess.DEVNULL
+    assert kw["stderr"] == subprocess.PIPE
     assert popen.call_args[0][0][-3:] == ["192.168.0.10", "wait_stopped_for", "10s"]
-    assert r["pid"] == 101
+    assert r["pid"] == 101 and r["running"] is True
+    assert ops.get_async_pid("192.168.0.10") == 101
+
+
+def test_background_immediate_failure_is_reported(monkeypatch, fake_run):
+    ops = ActiveAsyncOps()
+    proc = FakeProc(101, returncode=1, err="Error: action needs a duration\n")
+    monkeypatch.setattr(mcp_runner.subprocess, "Popen", MagicMock(return_value=proc))
+    res = call_raw(
+        build_server(ServerConfig(), ops),
+        "run_background",
+        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["bad"]},
+    )
+    assert res.is_error and "action needs a duration" in res.content[0].text
+    assert ops.get_async_pid("192.168.0.10") is None
+
+
+def test_background_immediate_success_is_reported_finished(monkeypatch, fake_run):
+    ops = ActiveAsyncOps()
+    proc = FakeProc(101, returncode=0)
+    monkeypatch.setattr(mcp_runner.subprocess, "Popen", MagicMock(return_value=proc))
+    r = call(
+        build_server(ServerConfig(), ops),
+        "run_background",
+        {"speaker": "Kitchen", "action": "wait_stop", "args": []},
+    )
+    assert r["running"] is False
+    assert ops.get_async_pid("192.168.0.10") is None
+
+
+def test_background_failure_without_stderr_names_exit_code(monkeypatch, fake_run):
+    ops = ActiveAsyncOps()
+    proc = FakeProc(101, returncode=3)
+    monkeypatch.setattr(mcp_runner.subprocess, "Popen", MagicMock(return_value=proc))
+    res = call_raw(
+        build_server(ServerConfig(), ops),
+        "run_sequence",
+        {"command_line": "wait 10s", "background": True},
+    )
+    assert res.is_error and "exited with code 3" in res.content[0].text
 
 
 def test_run_background_rejects_non_blocking(fake_run):
@@ -690,17 +745,14 @@ def test_now_playing_all_coordinators_with_inline_errors(fake_run, monkeypatch):
     )
 
     def fake(dev, action, *a, **k):
+        if dev is bad:
+            return (1, "", "Error: Den unreachable")
         return (0, action + "!", "")
 
     fake_run.side_effect = fake
-    # Make the lookup fail for Den
-    device = SimpleNamespace(player_name="Kitchen", ip_address="1")
+    lookups = []
     monkeypatch.setattr(
-        mcp_runner,
-        "get_soco_object",
-        lambda name, **k: (
-            (device, "") if name == "Kitchen" else (None, "Error: Den unreachable")
-        ),
+        mcp_runner, "get_soco_object", lambda *a, **k: lookups.append(a) or (None, "")
     )
     rows = call(build_server(ServerConfig()), "now_playing")
     assert rows[0] == {
@@ -711,6 +763,43 @@ def test_now_playing_all_coordinators_with_inline_errors(fake_run, monkeypatch):
     }
     assert rows[1] == {"speaker": "Den", "error": "Error: Den unreachable"}
     assert len(rows) == 2
+    # The SoCo objects are used directly: no per-action speaker lookups
+    assert lookups == []
+
+
+def test_now_playing_all_runs_groups_in_parallel(fake_run, monkeypatch):
+    import threading
+
+    names = ["A", "B", "C"]
+    speakers = [SimpleNamespace(player_name=n, is_coordinator=True) for n in names]
+    monkeypatch.setattr(
+        mcp_everyday, "get_all_speakers", lambda use_scan=False: speakers
+    )
+    barrier = threading.Barrier(len(names), timeout=5)
+    first_call = set()
+
+    def fake(dev, action, *a, **k):
+        # Each group's first action waits for all three: only passes if they run at once
+        if dev.player_name not in first_call:
+            first_call.add(dev.player_name)
+            barrier.wait()
+        return (0, "x", "")
+
+    fake_run.side_effect = fake
+    rows = call(build_server(ServerConfig()), "now_playing")
+    assert [r["speaker"] for r in rows] == names
+
+
+def test_now_playing_one_speaker_looks_up_once(fake_run, monkeypatch):
+    lookups = []
+    device = SimpleNamespace(player_name="Kitchen", ip_address="192.168.0.10")
+    monkeypatch.setattr(
+        mcp_runner,
+        "get_soco_object",
+        lambda *a, **k: lookups.append(a) or (device, ""),
+    )
+    call(build_server(ServerConfig()), "now_playing", {"speaker": "Kitchen"})
+    assert len(lookups) == 1
 
 
 def test_now_playing_one_speaker(fake_run):
@@ -828,7 +917,7 @@ def test_run_background_holds_lock_while_starting(monkeypatch, fake_run):
 
     def popen(*a, **k):
         held.append(mcp_runner.BACKGROUND_LOCK.locked())
-        return SimpleNamespace(pid=101)
+        return FakeProc(101)
 
     monkeypatch.setattr(mcp_runner.subprocess, "Popen", popen)
     call(
@@ -1010,3 +1099,36 @@ def test_log_level_is_validated(monkeypatch, capsys):
     assert "invalid choice" in capsys.readouterr().err
     assert mcp_server._parse_args(["--log-level", "debug"]).log_level == "DEBUG"
     assert mcp_server._parse_args([]).log_level == "WARNING"
+
+
+def test_sigterm_stops_background_commands_then_exits(monkeypatch):
+    import signal
+
+    installed = {}
+    monkeypatch.setattr(
+        mcp_server.signal, "signal", lambda sig, h: installed.update({sig: h})
+    )
+    exits = []
+    monkeypatch.setattr(mcp_server.os, "_exit", exits.append)
+    ops = MagicMock()
+    mcp_server._exit_on_sigterm(ops)
+    installed[signal.SIGTERM](signal.SIGTERM, None)
+    ops.stop_all_processes.assert_called_once_with()
+    assert exits == [128 + signal.SIGTERM]
+
+
+def test_sigterm_exits_even_if_cleanup_fails(monkeypatch):
+    import signal
+
+    installed = {}
+    monkeypatch.setattr(
+        mcp_server.signal, "signal", lambda sig, h: installed.update({sig: h})
+    )
+    exits = []
+    monkeypatch.setattr(mcp_server.os, "_exit", exits.append)
+    ops = MagicMock()
+    ops.stop_all_processes.side_effect = OSError("boom")
+    mcp_server._exit_on_sigterm(ops)
+    with pytest.raises(OSError):
+        installed[signal.SIGTERM](signal.SIGTERM, None)
+    assert exits == [128 + signal.SIGTERM]
