@@ -4,6 +4,7 @@ Never write to stdout in this module: with the stdio transport it carries the
 protocol. These tools are exempt from the destructive-action refusal check.
 """
 
+import threading
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union
 
 from soco_cli import mcp_runner
@@ -14,6 +15,11 @@ try:
     from pydantic import Field
 except ImportError:  # pragma: no cover - depends on the environment
     ToolError = RuntimeError  # type: ignore
+
+# The saved search is one shared file, so serialise search -> queue within this
+# process. Another process (the HTTP API server, or the CLI) searching at the
+# same moment can still overwrite it; that can't be prevented from here.
+_SEARCH_LOCK = threading.Lock()
 
 ALL_SPEAKERS_MSG = (
     "'_all_' isn't supported by this tool; use run_sequence "
@@ -89,7 +95,7 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     def set_volume(
         speaker: str,
         level: Optional[Annotated[int, Field(ge=0, le=100)]] = None,
-        change: Optional[int] = None,
+        change: Optional[Annotated[int, Field(ge=-100, le=100)]] = None,
         group: bool = False,
     ) -> Dict[str, Any]:
         """Get or set a speaker's volume: 'level' (0-100) sets it, 'change' (e.g. -5) adjusts it, neither reads it.
@@ -150,7 +156,8 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     ) -> Dict[str, Any]:
         """Search the music library for tracks, albums or artists (or all). Wraps search_library, search_tracks,
         search_albums and search_artists."""
-        return run(first_speaker(), SEARCH_ACTIONS[kind], query)
+        with _SEARCH_LOCK:
+            return run(first_speaker(), SEARCH_ACTIONS[kind], query)
 
     @tool(server, config, read_only=False, destructive=False)
     def play_from_library(
@@ -159,8 +166,14 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         """Search the music library, add the first match to the end of the queue and play it. Doesn't clear the
         queue. Wraps search_tracks / search_albums, queue_search_result_number and play_from_queue.
         """
-        run(speaker, "search_tracks" if kind == "track" else "search_albums", query)
-        queued = run(speaker, "queue_search_result_number", "1")
+        with _SEARCH_LOCK:
+            found = run(
+                speaker, "search_tracks" if kind == "track" else "search_albums", query
+            )
+            # A search with no matches leaves the previous saved search in place
+            if not str(found["result"]).strip():
+                raise ToolError("No matches for '{}'".format(query))
+            queued = run(speaker, "queue_search_result_number", "1")
         # queue_search_result_number prints the queue position of the first item added
         position = (
             str(queued["result"]).strip().splitlines()[-1].strip()

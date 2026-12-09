@@ -14,15 +14,11 @@ import os
 import re
 import shlex
 import sys
-from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from soco_cli import __version__, action_catalogue, api, macros, mcp_runner
+from soco_cli import __version__, api
 from soco_cli.api import get_all_speakers
-from soco_cli.async_ops import ActiveAsyncOps
 from soco_cli.config_dir import get_config_dir
-from soco_cli.mcp_everyday import register_everyday
-from soco_cli.mcp_safety import check_action, check_command_line
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -60,16 +56,31 @@ Actions that wait or block are run with run_background; multi-step sequences wit
 """
 
 
-@dataclass
-class ServerConfig:
-    use_local: bool = False
-    subnets: Optional[List[str]] = None
-    allow_destructive: bool = False
-    read_only: bool = False
-    macro_file: str = field(
-        default_factory=lambda: os.path.join(get_config_dir(), "macros.txt")
-    )
-    timeout_cap_s: int = 600
+class ServerConfig(object):
+    """Server settings (a plain class: this module must compile on old Pythons)."""
+
+    def __init__(
+        self,
+        use_local=False,
+        subnets=None,
+        allow_destructive=False,
+        read_only=False,
+        macro_file=None,
+        timeout_cap_s=600,
+    ):
+        self.use_local = use_local
+        self.subnets = subnets
+        self.allow_destructive = allow_destructive
+        self.read_only = read_only
+        self.macro_file = (
+            macro_file
+            if macro_file is not None
+            else os.path.join(get_config_dir(), "macros.txt")
+        )
+        self.timeout_cap_s = timeout_cap_s
+
+    def __repr__(self):
+        return "ServerConfig({})".format(self.__dict__)
 
 
 def _tool(
@@ -102,12 +113,14 @@ def _how_to_run(entry: Any) -> str:
 
 
 def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
+    from soco_cli import action_catalogue
+
     @_tool(server, config, read_only=True, destructive=False)
     def list_speakers() -> List[Dict[str, Any]]:
         """List the Sonos speakers on the network, with model, group coordinator and household."""
         rows = []
         for speaker in get_all_speakers(use_scan=config.use_local):
-            row: Dict[str, Any] = {
+            row = {  # type: Dict[str, Any]
                 "name": speaker.player_name,
                 "ip_address": speaker.ip_address,
             }
@@ -184,8 +197,12 @@ def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
 
 
 def _register_general(
-    server: "MCPServer", config: ServerConfig, ops: Optional[ActiveAsyncOps] = None
+    server: "MCPServer", config: ServerConfig, ops: "Optional[ActiveAsyncOps]" = None
 ) -> None:
+    from soco_cli import action_catalogue, macros, mcp_runner
+    from soco_cli.async_ops import ActiveAsyncOps
+    from soco_cli.mcp_safety import check_action, check_command_line
+
     if ops is None:
         ops = ActiveAsyncOps()
 
@@ -315,12 +332,14 @@ def _register_general(
 
 
 def build_server(
-    config: ServerConfig, ops: Optional[ActiveAsyncOps] = None
+    config: ServerConfig, ops: "Optional[ActiveAsyncOps]" = None
 ) -> "MCPServer":
     """Build the MCP server, registering tools as closures over 'config'.
 
     'ops' tracks background processes; the caller stops them at exit (see main()).
     """
+    from soco_cli.mcp_everyday import register_everyday
+
     server = MCPServer("soco-cli", instructions=INSTRUCTIONS, version=__version__)
     _register_discovery(server, config)
     register_everyday(server, config, _tool)
@@ -405,6 +424,8 @@ def main(argv: Optional[List[str]] = None) -> None:
         config.subnets = None
     if config.use_local and config.subnets:
         _setup_local_speakers(config)
+
+    from soco_cli.async_ops import ActiveAsyncOps
 
     ops = ActiveAsyncOps()
     # MCPServer's lifespan is per session on some transports; use atexit instead

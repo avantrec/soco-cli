@@ -374,7 +374,7 @@ def test_run_macro_refuses_destructive_expansion(tmp_path, monkeypatch):
     fake = MagicMock()
     monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
     monkeypatch.setattr(
-        "soco_cli.mcp_server.macros.substitute_speaker_ips",
+        "soco_cli.macros.substitute_speaker_ips",
         MagicMock(side_effect=AssertionError("no lookups")),
     )
     res = call_raw(
@@ -400,7 +400,7 @@ def test_run_macro_runs_expansion(tmp_path, monkeypatch):
     fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
     monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
     monkeypatch.setattr(
-        "soco_cli.mcp_server.macros.substitute_speaker_ips", lambda line, **k: line
+        "soco_cli.macros.substitute_speaker_ips", lambda line, **k: line
     )
     call(
         build_server(ServerConfig(macro_file=str(tmp_path / "m.txt"))),
@@ -687,3 +687,53 @@ def test_list_favourites_uses_first_speaker_and_errors_without_one(
     assert fake_run.call_args.args[1] == "favourite_radio_stations"
     call(s, "search_library", {"query": "abba", "kind": "albums"})
     assert fake_run.call_args.args[1:] == ("search_albums", "abba")
+
+
+def test_play_from_library_no_matches_queues_nothing(fake_run):
+    fake_run.return_value = (0, "", "")
+    res = call_raw(
+        build_server(ServerConfig()),
+        "play_from_library",
+        {"speaker": "Kitchen", "query": "Zzzz"},
+    )
+    assert res.is_error and "No matches for 'Zzzz'" in res.content[0].text
+    assert actions(fake_run) == ["search_tracks"]
+
+
+def test_play_from_library_holds_lock_across_search_and_queue(fake_run):
+    held = []
+
+    def fake(dev, action, *a, **k):
+        held.append((action, mcp_everyday._SEARCH_LOCK.locked()))
+        return (0, "5", "")
+
+    fake_run.side_effect = fake
+    call(
+        build_server(ServerConfig()),
+        "play_from_library",
+        {"speaker": "Kitchen", "query": "x"},
+    )
+    assert ("search_tracks", True) in held
+    assert ("queue_search_result_number", True) in held
+    assert not mcp_everyday._SEARCH_LOCK.locked()
+
+
+def test_search_library_holds_lock(fake_run, monkeypatch):
+    monkeypatch.setattr(
+        mcp_everyday,
+        "get_all_speakers",
+        lambda use_scan=False: [SimpleNamespace(player_name="Kitchen")],
+    )
+    states = []
+    fake_run.side_effect = lambda *a, **k: (
+        states.append(mcp_everyday._SEARCH_LOCK.locked()) or (0, "x", "")
+    )
+    call(build_server(ServerConfig()), "search_library", {"query": "x"})
+    assert states == [True]
+
+
+def test_set_volume_change_is_bounded(fake_run):
+    s = build_server(ServerConfig())
+    assert call_raw(s, "set_volume", {"speaker": "K", "change": 101}).is_error
+    assert call_raw(s, "set_volume", {"speaker": "K", "change": -101}).is_error
+    assert not call_raw(s, "set_volume", {"speaker": "K", "change": -100}).is_error
