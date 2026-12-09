@@ -18,6 +18,7 @@ from soco_cli.speakers import Speakers
 from soco_cli.utils import (
     configure_logging,
     create_speaker_cache,
+    ensure_speaker_cache,
     get_speaker,
     set_api,
     set_speaker_list,
@@ -296,28 +297,28 @@ def handle_sigint() -> None:
     signal(SIGINT, sig_handler)
 
 
-def rescan_speakers(timeout: float = None) -> None:
+def rescan_speakers(timeout: Optional[float] = None) -> None:
     """Run full network scan to find speakers."""
     _check_for_speaker_cache()
-    speaker_cache().scan(reset=True, scan_timeout_override=timeout)
+    ensure_speaker_cache().scan(reset=True, scan_timeout_override=timeout)
 
 
 def rediscover_speakers() -> None:
     """Run normal SoCo discovery to discover speakers."""
     _check_for_speaker_cache()
-    speaker_cache().discover(reset=True)
+    ensure_speaker_cache().discover(reset=True)
 
 
 def get_all_speakers(use_scan: bool = False) -> list:
     """Return all SoCo instances."""
     _check_for_speaker_cache()
-    return [s[0] for s in speaker_cache().get_all_speakers(use_scan=use_scan)]
+    return [s[0] for s in ensure_speaker_cache().get_all_speakers(use_scan=use_scan)]
 
 
 def get_all_speaker_names(use_scan: bool = False) -> list:
     """Return all speaker names."""
     _check_for_speaker_cache()
-    return speaker_cache().get_all_speaker_names(use_scan=use_scan)
+    return ensure_speaker_cache().get_all_speaker_names(use_scan=use_scan)
 
 
 def get_soco_object(
@@ -357,7 +358,9 @@ def get_soco_object(
     return speaker, error_msg
 
 
-def _get_soco_object(speaker_name: str, use_local_speaker_list: bool = False) -> SoCo:
+def _get_soco_object(
+    speaker_name: str, use_local_speaker_list: bool = False
+) -> Optional[SoCo]:
     """Internal helper version that doesn't redirect stderr."""
 
     if use_local_speaker_list:

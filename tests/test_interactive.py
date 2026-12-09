@@ -156,20 +156,25 @@ class TestGetSpeakerNames:
     def test_local_uses_local_speaker_list(self):
         mock_cache = MagicMock()
         mock_cache.get_all_speaker_names.return_value = ["Kitchen", "Bedroom"]
-        with patch("soco_cli.interactive.local_speaker_list", return_value=mock_cache):
+        with patch(
+            "soco_cli.interactive.require_local_speaker_list", return_value=mock_cache
+        ):
             result = _get_speaker_names(use_local_speaker_list=True)
         assert result == ["Kitchen", "Bedroom"]
 
     def test_non_local_uses_speaker_cache(self):
         mock_cache = MagicMock()
         mock_cache.get_all_speaker_names.return_value = ["Living Room", "Office"]
-        with patch("soco_cli.interactive.speaker_cache", return_value=mock_cache):
+        with patch(
+            "soco_cli.interactive.ensure_speaker_cache", return_value=mock_cache
+        ):
             result = _get_speaker_names(use_local_speaker_list=False)
         assert result == ["Living Room", "Office"]
 
     def test_exception_returns_empty_list(self, capsys):
         with patch(
-            "soco_cli.interactive.speaker_cache", side_effect=Exception("network error")
+            "soco_cli.interactive.ensure_speaker_cache",
+            side_effect=Exception("network error"),
         ):
             result = _get_speaker_names(use_local_speaker_list=False)
         assert result == []

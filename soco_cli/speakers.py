@@ -48,7 +48,8 @@ def parse_speaker_address(address):
     """Parse a speaker address of the form 'ip_address' or
     'ip_address:port'. Returns an (ip_address, port) tuple, or None if
     'address' is not a valid speaker address."""
-    ip_address, port = address, DEFAULT_PORT
+    ip_address = address
+    port = DEFAULT_PORT  # type: int
     if ":" in address:
         ip_address, port_str = address.rsplit(":", 1)
         try:
@@ -270,7 +271,7 @@ class Speakers:
         this host is attached."""
         self.clear()
         devices = None
-        if not (self._subnets_arg and len(self.subnets) == 0):
+        if not (self._subnets_arg and not self.subnets):
             devices = soco.discovery.scan_network(
                 include_invisible=True,
                 multi_household=True,

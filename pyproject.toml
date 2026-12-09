@@ -51,3 +51,8 @@
 
 [tool.setuptools.dynamic.dependencies]
     file = ["requirements.txt"]
+
+[tool.pyright]
+    include = ["soco_cli"]
+    pythonVersion = "3.8"
+    typeCheckingMode = "standard"

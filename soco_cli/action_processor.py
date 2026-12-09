@@ -57,10 +57,14 @@ from soco_cli.utils import (
 from soco_cli.wait_actions import process_wait
 
 try:
+    # pyright reports these as clashing with the fallback classes below
+    # isort: off
     from soco.exceptions import (  # type: ignore
-        FavoritesAlreadyAddedError,
-        FavoritesFullError,
+        FavoritesAlreadyAddedError,  # pyright: ignore[reportAssignmentType]
+        FavoritesFullError,  # pyright: ignore[reportAssignmentType]
     )
+
+    # isort: on
 except ImportError:  # SoCo < v0.32.0 (Python < 3.6)
 
     class FavoritesAlreadyAddedError(Exception):  # type: ignore
@@ -153,7 +157,7 @@ def print_tracks(tracks, speaker=None, single_track=False, track_number=None):
     is_playing = None
     if speaker:
         qp, is_playing = get_current_queue_position(speaker, tracks)
-    if single_track:
+    if single_track and track_number is not None:
         item_number = track_number
     else:
         item_number = 1
@@ -284,6 +288,7 @@ def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
     if len(queue) == 0:
         # print("Queue is empty")
         return True
+    track_number = None
     if len(args) == 1:
         try:
             track_number = int(args[0])
@@ -365,6 +370,7 @@ def relative_volume(speaker, action, args, soco_function, use_local_speaker_list
             raise ValueError
     except ValueError:
         parameter_type_error(action, "integer from -100 to 100")
+        return False
 
     logging.info("Adjusting relative volume by {}".format(vol))
     speaker.set_relative_volume(vol)
@@ -1414,6 +1420,7 @@ def remove_last_track_from_queue(
             count = int(args[0])
         except ValueError:
             parameter_type_error(action, "an integer > 1")
+            return False
         if not 1 <= count <= queue_size:
             error_report("parameter must be between 1 and {}".format(queue_size))
             return False
@@ -1752,7 +1759,7 @@ def balance(speaker, action, args, soco_function, use_local_speaker_list):
             if setting >= 0:
                 left = 100 - setting
                 right = 100
-            elif setting < 0:
+            else:
                 left = 100
                 right = 100 + setting
             setattr(speaker, soco_function, (left, right))
@@ -2669,6 +2676,8 @@ def groupstatus(speaker, action, args, soco_function, use_local_speaker_list):
             invisible_speakers = True
         if grouped_speaker.is_coordinator:
             coordinator = grouped_speaker
+    if coordinator is None:
+        coordinator = speaker.group.coordinator
 
     logging.info(
         "Visible = {}, Coordinator = {}, Speakers in Group = {}, Other Visible Speakers"
@@ -2921,6 +2930,9 @@ def play_sharelink(speaker, action, args, soco_function, use_local_speaker_list)
             error_report("Unable to play sharelink: {}".format(e))
             return False
 
+    if first_queue_position is None:
+        error_report("No sharelinks to play")
+        return False
     speaker.play_from_queue(first_queue_position - 1)
     return True
 

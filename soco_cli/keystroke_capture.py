@@ -6,12 +6,12 @@ from os import name as os_name
 if os_name == "nt":
     import msvcrt
 
+    termios = None
 else:
     try:
         import termios
-
     except ImportError:
-        pass
+        termios = None
 
 
 def get_keystroke() -> str:
@@ -23,7 +23,9 @@ def get_keystroke() -> str:
 
     # Unix
     else:
-        result = None
+        if termios is None:
+            raise RuntimeError("Single keystroke capture isn't available here")
+        result = ""
         fd = sys.stdin.fileno()
         oldterm = termios.tcgetattr(fd)
         newattr = termios.tcgetattr(fd)

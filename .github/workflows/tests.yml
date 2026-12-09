@@ -38,3 +38,22 @@ jobs:
       - name: Run tests
         # test_cli.py needs real Sonos speakers on the local network
         run: .venv/bin/python -m pytest tests --ignore=tests/test_cli.py -v
+
+  typecheck:
+    name: Pyright
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Create environment and install dependencies
+        # Python 3.12, with the 'mcp' extra, so that every module's imports resolve
+        run: |
+          uv venv --python 3.12
+          uv pip install --python .venv -r requirements-dev.txt -e '.[mcp]'
+
+      - name: Run pyright
+        # Settings are in pyproject.toml ([tool.pyright])
+        run: .venv/bin/pyright --pythonpath .venv/bin/python

@@ -1,6 +1,15 @@
 v0.5.1    - MCP server: exit cleanly on CTRL-C, including during startup
             (no traceback, and no hang when stdin isn't a terminal),
             stopping any background commands
+          - Fix crashes found by type checking, mostly when using the
+            Python API, HTTP API server or MCP server:
+            - 'relative_volume' and 'remove_last_track_from_queue' with an
+              invalid argument now report the error instead of crashing
+            - Looking up a speaker before the speaker cache exists now
+              creates it
+            - '_all_' with an empty local speaker list no longer crashes
+            - Shell history on systems without 'readline' (e.g. Windows)
+          - Type checking with pyright ('make pyright'), run in CI
 v0.5.0    - New MCP server ('sonos-mcp-server' / 'soco-mcp-server') for AI
             assistants, installed with 'pip install soco-cli[mcp]' (Python
             3.10+); 'stdio' (default) and HTTP transports

@@ -703,3 +703,26 @@ class TestGetSpeakerByAddress:
         with patch("soco_cli.speakers.soco.SoCo") as mock_soco:
             utils.get_speaker("10.0.0.5:1500", local=True)
         mock_soco.assert_called_once_with("10.0.0.5", 1500)
+
+
+class TestSetupOnFirstUse:
+    def test_get_speaker_creates_speaker_cache_if_needed(self, monkeypatch):
+        # get_speaker() used to fail with AttributeError on None if called
+        # before the speaker cache was created
+        monkeypatch.setattr(utils, "SPKR_CACHE", None)
+        created = MagicMock()
+        created.find.return_value = "a speaker"
+        monkeypatch.setattr(utils, "SpeakerCache", lambda **kw: created)
+        assert utils.get_speaker("Kitchen") == "a speaker"
+        assert utils.SPKR_CACHE is created
+
+    def test_local_speaker_list_required_message(self, monkeypatch):
+        monkeypatch.setattr(utils, "speaker_list", None)
+        with pytest.raises(RuntimeError, match="local speaker list"):
+            utils.get_speaker("Kitchen", local=True)
+
+    def test_readline_history_without_readline(self, monkeypatch):
+        # e.g. on Windows, where readline isn't available
+        monkeypatch.setattr(utils, "readline", None)
+        utils.save_readline_history()
+        utils.get_readline_history()

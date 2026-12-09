@@ -31,8 +31,9 @@ isort: $(SRC)
 
 format: isort black
 
-mypy: $(SRC) $(TESTS)
-	mypy $(SRC) $(TESTS)
+# Type check (configured in pyproject.toml); also run in CI
+pyright: $(SRC)
+	pyright
 
 pypi_upload: clean build
 	python -m twine upload --repository pypi dist/*
@@ -56,4 +57,4 @@ update:
 	pip install -U -r requirements.txt -r requirements-dev.txt
 
 no_op:
-	# Available targets are: build, clean, install, uninstall, black, pypi_upload, pypi_check, release, release_dry_run
+	# Available targets are: build, clean, install, uninstall, black, pypi_upload, pypi_check, release, release_dry_run, pyright

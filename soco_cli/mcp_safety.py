@@ -76,7 +76,7 @@ def refused_actions(tokens: List[str]) -> List[str]:
     return refused
 
 
-def _refusal(names: List[str]) -> ToolError:
+def _refusal(names: List[str]) -> Exception:
     return ToolError(
         "Refused: '{}' changes stored settings or content. "
         "Start the server with --allow-destructive to permit this.".format(

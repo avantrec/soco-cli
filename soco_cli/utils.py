@@ -8,8 +8,8 @@ import signal
 
 try:
     import readline
-except ImportError:
-    pass
+except ImportError:  # e.g. Windows
+    readline = None
 import sys
 import threading
 from collections.abc import Sequence
@@ -423,7 +423,8 @@ class RewindableList(Sequence):
     def __str__(self):
         return str(self._items)
 
-    def index(self):
+    def index(self):  # pyright: ignore[reportIncompatibleMethodOverride]
+        # The current position (not Sequence.index(value))
         return self._index
 
     def insert(self, index, element):
@@ -622,6 +623,21 @@ def speaker_cache():
     return SPKR_CACHE
 
 
+def ensure_speaker_cache():
+    """Return the global speaker cache, creating it if it hasn't been yet."""
+    if SPKR_CACHE is None:
+        create_speaker_cache()
+    assert SPKR_CACHE is not None
+    return SPKR_CACHE
+
+
+def require_local_speaker_list():
+    """Return the local speaker list; it must have been set up already."""
+    if speaker_list is None:
+        raise RuntimeError("The local speaker list hasn't been set up")
+    return speaker_list
+
+
 def local_speaker_list():
     """Return the global speaker list object"""
     return speaker_list
@@ -638,24 +654,25 @@ def get_speaker(name, local=False):
     # Use the local speaker list
     if local:
         logging.info("Using local speaker list")
-        return speaker_list.find(name)
+        return require_local_speaker_list().find(name)
 
     # Use discovery
     # Try various lookup methods in order of expense,
     # and cache results where possible
+    cache = ensure_speaker_cache()
     logging.info("Trying direct cache lookup")
-    speaker = SPKR_CACHE.find(name)
+    speaker = cache.find(name)
     if not speaker:
         logging.info("Trying indirect cache lookup")
-        speaker = SPKR_CACHE.find_indirect(name)
+        speaker = cache.find_indirect(name)
     if not speaker:
         logging.info("Trying standard discovery with network scan fallback")
-        SPKR_CACHE.discover()
-        speaker = SPKR_CACHE.find(name)
+        cache.discover()
+        speaker = cache.find(name)
     if not speaker:
         logging.info("Trying network scan discovery")
-        SPKR_CACHE.scan()
-        speaker = SPKR_CACHE.find(name)
+        cache.scan()
+        speaker = cache.find(name)
     if speaker:
         logging.info("Successful speaker discovery")
     else:
@@ -692,8 +709,8 @@ def get_right_hand_speaker(left_hand_speaker):
 
 def rename_speaker_in_cache(old_name, new_name, use_local_speaker_list=True):
     if use_local_speaker_list:
-        return speaker_list.rename(old_name, new_name)
-    return SPKR_CACHE.rename_speaker(old_name, new_name)
+        return require_local_speaker_list().rename(old_name, new_name)
+    return ensure_speaker_cache().rename_speaker(old_name, new_name)
 
 
 # Argument processing
@@ -828,6 +845,8 @@ HIST_LEN = 50
 
 
 def save_readline_history():
+    if readline is None:
+        return
     if not _confirm_soco_cli_dir():
         return
     logging.info("Saving shell history file: {}".format(HIST_FILE))
@@ -838,6 +857,8 @@ def save_readline_history():
 
 
 def get_readline_history():
+    if readline is None:
+        return
     if not os.path.exists(HIST_FILE):
         logging.info("No shell history file found: {}".format(HIST_FILE))
         return
