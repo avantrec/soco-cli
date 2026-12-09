@@ -7,6 +7,10 @@ Never write to stdout in this module: with the stdio transport it carries the
 protocol. Log to stderr.
 """
 
+# The mcp imports are guarded (the module must import without them), so pyright
+# sees their names as possibly unbound; they're only used when mcp is installed
+# pyright: reportPossiblyUnboundVariable=false
+
 import argparse
 import atexit
 import logging
@@ -103,7 +107,9 @@ def _tool(
     """
     if config.read_only and not read_only:
         return lambda fn: fn
-    annotations = ToolAnnotations(readOnlyHint=read_only, destructiveHint=destructive)
+    annotations = ToolAnnotations(
+        read_only_hint=read_only, destructive_hint=destructive
+    )
     return server.tool(annotations=annotations)
 
 

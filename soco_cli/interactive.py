@@ -8,7 +8,7 @@ import sys
 try:
     import readline
 
-    if "libedit" in readline.__doc__:
+    if "libedit" in (readline.__doc__ or ""):
         readline.parse_and_bind("bind ^I rl_complete")
     else:
         readline.parse_and_bind("tab: complete")
@@ -17,6 +17,7 @@ try:
     UNIX = True
     WINDOWS = False
 except ImportError:
+    readline = None
     RL = False
     WINDOWS = True
     UNIX = False
@@ -38,16 +39,16 @@ from soco_cli.speakers import speaker_address
 from soco_cli.utils import (
     RewindableList,
     docs,
+    ensure_speaker_cache,
     get_ctrl_c_interrupted,
     get_readline_history,
     get_speaker,
-    local_speaker_list,
+    require_local_speaker_list,
     save_readline_history,
     set_ctrl_c_interrupted,
     set_interactive,
     set_single_keystroke,
     set_suspend_sighandling,
-    speaker_cache,
     version,
 )
 
@@ -147,7 +148,7 @@ def interactive_loop(
     set_interactive()
     am.load_aliases()
 
-    if RL:
+    if RL and readline is not None:
         _set_actions_and_commands_list(use_local_speaker_list=use_local_speaker_list)
         readline.parse_and_bind("tab: complete")
         readline.set_completer(_completer)
@@ -398,7 +399,9 @@ def interactive_loop(
                                 break
                         action = " : ".join(actions)
                         logging.info("Action sequence = '{}'".format(action))
-                        _, new = am.create_alias(alias_name, action)
+                        # Returns (created, new), or a bool if removing
+                        result = am.create_alias(alias_name, action)
+                        new = isinstance(result, tuple) and result[1]
                         if new:
                             print("Alias '{}' created".format(alias_name))
                         else:
@@ -487,6 +490,9 @@ def interactive_loop(
 
                     action = args.pop(0).lower()
                     logging.info("Action = '{}'; args = {}".format(action, args))
+                    if speaker is None:  # Shouldn't happen: a speaker is set here
+                        print("Error: no active speaker")
+                        continue
                     # Commands often requiring CTRL-C to exit are run in a subprocess
                     if (
                         action in ACTIONS_TO_EXEC
@@ -508,9 +514,8 @@ def interactive_loop(
                             if output != "":
                                 print(output)
                             if action == "rename":
-                                speaker_name = speaker.get_speaker_info(refresh=True)[
-                                    "zone_name"
-                                ]
+                                info = speaker.get_speaker_info(refresh=True) or {}
+                                speaker_name = info.get("zone_name", speaker_name)
                                 _set_actions_and_commands_list(
                                     use_local_speaker_list=use_local_speaker_list
                                 )
@@ -653,10 +658,10 @@ This is SoCo-CLI interactive mode. Interactive commands are as follows:
 
 def _get_speaker_names(use_local_speaker_list=False):
     if use_local_speaker_list:
-        names = local_speaker_list().get_all_speaker_names()
+        names = require_local_speaker_list().get_all_speaker_names()
     else:
         try:
-            names = speaker_cache().get_all_speaker_names()
+            names = ensure_speaker_cache().get_all_speaker_names()
         except Exception as e:
             print(
                 "Speaker listing failed: please check your network connection [{}]".format(
@@ -704,7 +709,7 @@ class AliasProcessor:
         self._recurse_level = 0
         self._command_count = 0
         self._index = 0
-        self._command_list = []
+        self._command_list = RewindableList([])
 
     def process(self, command, am, command_list):
         self._recurse_level += 1
@@ -813,11 +818,11 @@ def _rescan(use_local_speaker_list=False, max_scan=False):
             print("Using cached speaker list: no rescan performed")
         elif max_scan:
             logging.info("Full network rescan at max strength (timeout = 10.0s)")
-            speaker_cache().scan(reset=True, scan_timeout_override=10.0)
+            ensure_speaker_cache().scan(reset=True, scan_timeout_override=10.0)
             _print_speaker_list(use_local_speaker_list=use_local_speaker_list)
         else:
             logging.info("Full network rescan")
-            speaker_cache().scan(reset=True)
+            ensure_speaker_cache().scan(reset=True)
             _print_speaker_list(use_local_speaker_list=use_local_speaker_list)
         _set_actions_and_commands_list(use_local_speaker_list=use_local_speaker_list)
     except Exception as e:

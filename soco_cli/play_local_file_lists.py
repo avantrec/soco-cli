@@ -19,7 +19,11 @@ from soco_cli.utils import error_report
 
 def interaction_manager(address: str) -> None:
     sys.stdin = open(0)
-    speaker = create_soco(*parse_speaker_address(address))
+    parsed = parse_speaker_address(address)
+    if parsed is None:
+        error_report("Invalid speaker address '{}'".format(address))
+        return
+    speaker = create_soco(*parsed)
     while True:
         try:
             # keypress = wait_for_keypress()

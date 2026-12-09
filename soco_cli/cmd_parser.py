@@ -4,7 +4,7 @@
 class CLIParser:
     def __init__(self):
         self._args = None
-        self._sequences = None
+        self._sequences = []
         self._separator = ":"
 
     def parse(self, args):

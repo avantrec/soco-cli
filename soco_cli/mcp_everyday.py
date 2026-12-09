@@ -4,6 +4,10 @@ Never write to stdout in this module: with the stdio transport it carries the
 protocol. These tools are exempt from the destructive-action refusal check.
 """
 
+# The mcp imports are guarded (the module must import without them), so pyright
+# sees their names as possibly unbound; they're only used when mcp is installed
+# pyright: reportPossiblyUnboundVariable=false
+
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union

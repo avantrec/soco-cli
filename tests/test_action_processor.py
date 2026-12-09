@@ -1883,3 +1883,35 @@ def test_wait_stopped_for_bad_duration_stops_after_reporting(monkeypatch, capsys
     wait.assert_not_called()
     err = capsys.readouterr().err
     assert "takes parameter" in err and "duration" not in err
+
+
+# Found by pyright: an invalid argument was reported, then used anyway. In
+# API mode (Python API, HTTP API and MCP servers) error_report() doesn't exit,
+# so these crashed with an UnboundLocalError.
+
+
+def test_relative_volume_bad_value_stops_after_reporting(monkeypatch, capsys):
+    from soco_cli import action_processor
+
+    monkeypatch.setattr(utils, "API", True)
+    speaker = MagicMock()
+    result = action_processor.relative_volume(
+        speaker, "relative_volume", ["loud"], "relative_volume", False
+    )
+    assert result is False
+    speaker.set_relative_volume.assert_not_called()
+    assert "integer from -100 to 100" in capsys.readouterr().err
+
+
+def test_remove_last_track_bad_count_stops_after_reporting(monkeypatch, capsys):
+    from soco_cli import action_processor
+
+    monkeypatch.setattr(utils, "API", True)
+    speaker = MagicMock(queue_size=5)
+    monkeypatch.setattr(action_processor, "queue_is_empty", lambda s: False)
+    result = action_processor.remove_last_track_from_queue(
+        speaker, "remove_last_track_from_queue", ["some"], None, False
+    )
+    assert result is False
+    speaker.remove_from_queue.assert_not_called()
+    assert "integer" in capsys.readouterr().err

@@ -146,27 +146,29 @@ def get_server_ip(speaker: SoCo) -> Optional[str]:
     for adapter in adapters:
         for ip in adapter.ips:
             if ip.is_IPv4 and ip.ip != "127.0.0.1":
+                address = str(ip.ip)  # A string, for IPv4 addresses
                 logging.info(
                     "Checking if IP address '{}' is in target speaker's network".format(
-                        ip.ip
+                        address
                     )
                 )
                 network = IPv4Network(
-                    ip.ip + "/" + str(ip.network_prefix), strict=False
+                    address + "/" + str(ip.network_prefix), strict=False
                 )
                 if IPv4Address(speaker.ip_address) in network:
-                    return ip.ip
+                    return address
 
     # If that fails, try to find a host IP address that can reach the target speaker
     for adapter in adapters:
         for ip in adapter.ips:
             if ip.is_IPv4 and ip.ip != "127.0.0.1":
+                address = str(ip.ip)  # A string, for IPv4 addresses
                 # Find an available port
                 for port in range(PORT_START, PORT_END + 1):
                     try:
                         logging.info("Checking if port {} is available".format(port))
                         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                            s.bind((ip.ip, port))
+                            s.bind((address, port))
                             available_port = port
                             logging.info("Port {} is available".format(port))
                             break
@@ -185,13 +187,13 @@ def get_server_ip(speaker: SoCo) -> Optional[str]:
                         speaker.ip_address,
                         port=getattr(speaker, "port", 1400),
                         timeout=5.0,
-                        source_address=(ip.ip, available_port),
+                        source_address=(address, available_port),
                     )
                     http_connection.request("GET", "/status/info")
                     response = http_connection.getresponse()
                     http_connection.close()
                     if response.status == 200:
-                        return ip.ip
+                        return address
                 except:
                     continue
 
@@ -274,7 +276,7 @@ def get_uri_title_and_mime_type(uri: str) -> Tuple[str, Optional[str]]:
 def is_s2(speaker: SoCo) -> bool:
     # S1 systems use software versions 11.x and below; S2 uses 12.x and above
     try:
-        display_version = speaker.get_speaker_info()["display_version"]
+        display_version = (speaker.get_speaker_info() or {})["display_version"]
         logging.info("Speaker display version is '{}'".format(display_version))
         return int(display_version.split(".")[0]) >= 12
     except Exception as e:

@@ -27,6 +27,7 @@ from soco_cli.utils import (
     error_report,
     get_speaker,
     logo,
+    require_local_speaker_list,
     seconds_until,
     set_speaker_list,
     sig_handler,
@@ -217,7 +218,7 @@ def main():
     use_local_speaker_list = args.use_local_speaker_list
     env_local = env.get(ENV_LOCAL)
     if env_local is not None:
-        if env.get(ENV_LOCAL).lower() == "true" and not args.no_env:
+        if env_local.lower() == "true" and not args.no_env:
             logging.info(
                 "Env. var. '{}' set to 'TRUE ... using local speaker list".format(
                     ENV_LOCAL
@@ -356,7 +357,10 @@ def main():
                         )
                     )
                 else:
-                    if time.time() - loop_start_time >= loop_duration:
+                    if (
+                        loop_duration is not None
+                        and time.time() - loop_start_time >= loop_duration
+                    ):
                         logging.info(
                             "Ending action 'loop_for' after duration {}s".format(
                                 loop_duration
@@ -391,7 +395,10 @@ def main():
                         )
                     )
                 else:
-                    if time.time() - loop_start_time >= loop_duration:
+                    if (
+                        loop_duration is not None
+                        and time.time() - loop_start_time >= loop_duration
+                    ):
                         logging.info(
                             "Ending action 'loop_until' after duration {}s".format(
                                 loop_duration
@@ -431,7 +438,7 @@ def main():
             args = sequence[2:]
             if speaker_name.lower() == "_all_":
                 if use_local_speaker_list:
-                    speakers = speaker_list.get_all_speakers()
+                    speakers = require_local_speaker_list().get_all_speakers() or []
                 else:
                     speakers = get_all_speakers(use_scan=True)
                 logging.info(

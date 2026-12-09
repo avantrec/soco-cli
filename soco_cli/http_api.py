@@ -74,7 +74,7 @@ def command_core(
     try:
         device, error_msg = get_speaker(speaker, use_local_speaker_list=use_local)
         if device:
-            speaker = device.player_name
+            speaker = device.player_name or speaker
     except Exception as e:
         device = None
         error_msg = "Error: {}".format(e)
