@@ -1,4 +1,6 @@
-v0.4.94   - HTTP API server: return an error result (exit code 1) instead of
+v0.4.94   - New MCP server ('sonos-mcp-server'), installed with
+            'pip install soco-cli[mcp]' (Python 3.10+)
+          - HTTP API server: return an error result (exit code 1) instead of
             an HTTP 500 when a speaker can't be reached
           - Use an SPDX license expression in the package metadata; building
             from source now requires Python 3.9 or later
