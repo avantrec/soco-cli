@@ -85,6 +85,11 @@
       * [Safety: Actions that Change Stored Settings](#safety-actions-that-change-stored-settings)
       * [Macros](#macros)
       * [MCP Tools](#mcp-tools)
+      * [MCP Server Examples](#mcp-server-examples)
+         * [Everyday Requests](#everyday-requests)
+         * [Anything SoCo-CLI Can Do](#anything-soco-cli-can-do)
+         * [Scheduling and Waiting](#scheduling-and-waiting)
+         * [Refused Requests](#refused-requests)
    * [Using SoCo-CLI as a Python Library](#using-soco-cli-as-a-python-library)
       * [Importing the API](#importing-the-api)
       * [Using the API](#using-the-api)
@@ -1421,6 +1426,146 @@ Tools marked "read-only" are the only ones registered when using `--read-only`.
 | `run_sequence` | Run a SoCo-CLI command line, with steps separated by `:`. |
 | `list_macros` | (read-only) List the macros in the macro file. |
 | `run_macro` | Run a macro by name, with arguments. |
+
+### MCP Server Examples
+
+The examples below show the kind of request you might type into an MCP client such as Claude Code or Claude Desktop, the tool call the assistant makes, and what comes back. The tool calls and results are from a real Sonos system, trimmed to fit (process IDs are illustrative). The assistant then answers in its own words, e.g., *"The Study is stopped, at volume 50; next up is The Holy Hour by The Cure."*
+
+#### Everyday Requests
+
+> *"What's playing in the study?"*
+
+```
+now_playing {"speaker": "Study"}
+```
+```json
+{
+  "speaker": "Study",
+  "track": "Playback is stopped:\n   Artist: The Cure\n   Album: Faith\n   Title: The Holy Hour\n   Playlist Position: 1 ...",
+  "playback": "STOPPED",
+  "volume": "50"
+}
+```
+
+Leave out the speaker (*"What's playing around the house?"*) and `now_playing` reports on every group at once.
+
+> *"Put Radio 4 on in the study."*
+
+```
+play_favourite {"speaker": "Study", "name": "Radio 4"}
+```
+
+A follow-up `now_playing` shows the station: `"Channel: Radio 4 | Artist: World at One 13:00 – 13:45"`.
+
+> *"Turn it up a little."*
+
+```
+set_volume {"speaker": "Study", "change": 5}
+```
+
+Speaker names can be partial and in any case, as for the `sonos` command: `"stu"` finds the Study.
+
+> *"Play my Jaz Clasics playlist in the study."* (sic)
+
+```
+play_playlist {"speaker": "Study", "name": "Jaz Clasics"}
+```
+```
+Error: Playlist 'Jaz Clasics' not found; the queue wasn't changed
+```
+
+The assistant can then call `list_favourites {"kind": "playlists"}`, find "Jazz Classics", and try again. Because the name is checked first, a typo doesn't wipe the queue.
+
+> *"Have we got Faith by The Cure in the library?"*
+
+```
+search_library {"query": "Faith", "kind": "albums"}
+```
+```
+Sonos Music Library Album Search: Faith
+    1: Album: Faith | Artist: Cure
+    2: Album: Faith, Hope and Glory | Artist: BBC Radio
+    ...
+```
+
+`play_from_library {"speaker": "Study", "query": "Faith", "kind": "album"}` would then add it to the end of the queue and play it.
+
+#### Anything SoCo-CLI Can Do
+
+For anything without an everyday tool, the assistant looks the action up and runs it with `run_action`, or runs a SoCo-CLI command line with `run_sequence`:
+
+> *"Is there a sleep timer on in the study, and is it muted?"*
+
+```
+run_sequence {"command_line": "Study volume : Study mute : Study sleep"}
+```
+```json
+{
+  "command": "Study volume : Study mute : Study sleep",
+  "exit_code": 0,
+  "output": "50\noff\n0 (No sleep timer set)"
+}
+```
+
+> *"How do sleep timers work?"*
+
+```
+describe_action {"action": "sleep"}
+```
+```json
+{
+  "name": "sleep_timer",
+  "aliases": ["sleep"],
+  "category": "Playback Control",
+  "description": "`sleep_timer`: Returns the current sleep timer remaining time in seconds ... `sleep_timer <duration|off|cancel>`: Set the sleep timer ...",
+  "how_to_run": "run_action"
+}
+```
+
+#### Scheduling and Waiting
+
+Long-running commands run in the background, so the assistant gets an answer straight away:
+
+> *"At 10pm, play Radio 4 in the bedroom and turn it off after half an hour."*
+
+```
+run_sequence {"command_line": "wait_until 22:00 : Bedroom play_fav \"Radio 4\" : Bedroom sleep 30m", "background": true}
+```
+```json
+{"command": "wait_until 22:00 : Bedroom play_fav 'Radio 4' : Bedroom sleep 30m", "pid": 87563, "running": true}
+```
+
+> *"Stop the study when this track finishes."*
+
+```
+run_sequence {"command_line": "Study wait_end_track : Study stop", "background": true}
+```
+
+*"Cancel that"* becomes `stop_background {}`, which stops all background commands (or give a speaker to stop just that speaker's). A background command that fails straight away is reported as an error:
+
+```
+run_background {"speaker": "Study", "action": "wait_stopped_for", "args": ["bogus"]}
+```
+```
+Error: Action 'wait_stopped_for' takes parameter(s): Time h/m/s or HH:MM:SS
+```
+
+Background commands run on the machine running the MCP server, so it must stay on until they finish.
+
+#### Refused Requests
+
+By default, requests that would change stored settings or content are refused (see [Safety](#safety-actions-that-change-stored-settings)):
+
+> *"Clear the study's queue."*
+
+```
+run_action {"speaker": "Study", "action": "clear_queue"}
+```
+```
+Refused: 'clear_queue' changes stored settings or content. Start the server with --allow-destructive to permit this.
+```
+
+The check can't be side-stepped with an alias (`cq`), a conditional (`Study if_playing cq`), or by hiding the action later in a sequence (`Study volume : Study rfq 1`): all are refused in the same way. To let the assistant make such changes, start the server with `--allow-destructive`.
 
 Use `list_actions` and `describe_action` to discover what `run_action` can do. Actions that can block for a long time (such as `wait_stopped_for` and `play_file`) are handled by `run_background`, and actions that only make sense in a sequence (such as the `loop` and `if_*` actions) by `run_sequence`.
 
