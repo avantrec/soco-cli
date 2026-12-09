@@ -49,7 +49,7 @@ from soco_cli.utils import (
     save_search,
     seconds_until,
     two_parameters,
-    unsub_all_remembered_event_subs,
+    unsub_remembered_event_sub,
     zero_one_or_two_parameters,
     zero_or_one_parameter,
     zero_parameters,
@@ -432,6 +432,7 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
         except Exception:
             pass
 
+        sub = None
         try:
             logging.info("Attempting to find 'Radio Show' using events")
             sub = speaker.avTransport.subscribe()
@@ -440,12 +441,11 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
             elements["Radio Show"] = event.variables[
                 "current_track_meta_data"
             ].radio_show.rpartition(",")[0]
-            event_unsubscribe(sub)
-            forget_event_sub(sub)
         except Exception as e:
             logging.info("Unable to find 'Radio Show': {}".format(e))
         finally:
-            unsub_all_remembered_event_subs()
+            # Only this action's subscription: others may belong to other threads
+            unsub_remembered_event_sub(sub)
 
     # Podcast, Audio Book, or normal track
     else:
@@ -1916,6 +1916,7 @@ def wait_stopped_for_core(speaker, action, duration_arg, not_paused=False):
         duration = convert_to_seconds(duration_arg)
     except ValueError:
         parameter_type_error(action, "Time h/m/s or HH:MM:SS")
+        return False
 
     logging.info("Waiting until playback stopped for {}s".format(duration))
 
@@ -2507,19 +2508,19 @@ def album_art(speaker, action, args, soco_function, use_local_speaker_list):
 
     # Try using transport events
     if not album_art_uri:
+        sub = None
         try:
             sub = speaker.avTransport.subscribe()
             remember_event_sub(sub)
             event = sub.events.get(timeout=0.5)
             album_art_uri = event.variables["current_track_meta_data"].album_art_uri
-            event_unsubscribe(sub)
-            forget_event_sub(sub)
             logging.info("Found album art using events: '{}'".format(album_art_uri))
         except Exception as e:
             logging.info("Unable to find album art using events: {}".format(e))
             album_art_uri = None
         finally:
-            unsub_all_remembered_event_subs()
+            # Only this action's subscription: others may belong to other threads
+            unsub_remembered_event_sub(sub)
 
     if not album_art_uri:
         logging.info("Album art not available: '{}'".format(album_art_uri))

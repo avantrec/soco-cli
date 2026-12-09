@@ -566,6 +566,38 @@ class TestEventSubscriptions:
             unsub_all_remembered_event_subs()
         assert utils.SUBS_LIST == set()
 
+    def test_forget_reports_whether_remembered(self):
+        sub = MagicMock()
+        remember_event_sub(sub)
+        assert forget_event_sub(sub) is True
+        assert forget_event_sub(sub) is False
+
+    def test_unsub_remembered_event_sub_leaves_other_subs(self):
+        # An action cleaning up must not cancel another thread's subscription
+        mine, theirs = MagicMock(), MagicMock()
+        remember_event_sub(mine)
+        remember_event_sub(theirs)
+        with patch("soco_cli.utils.event_unsubscribe") as mock_unsub:
+            utils.unsub_remembered_event_sub(mine)
+            utils.unsub_remembered_event_sub(mine)  # already gone: no-op
+            utils.unsub_remembered_event_sub(None)
+        mock_unsub.assert_called_once_with(mine)
+        assert utils.SUBS_LIST == {theirs}
+
+    def test_unsub_all_tolerates_concurrent_changes(self):
+        # Another thread adding a subscription while unsubscribing must not
+        # raise 'Set changed size during iteration'
+        subs = [MagicMock() for _ in range(3)]
+        for sub in subs:
+            remember_event_sub(sub)
+
+        def unsubscribe(sub):
+            remember_event_sub(MagicMock())
+
+        with patch("soco_cli.utils.event_unsubscribe", side_effect=unsubscribe):
+            unsub_all_remembered_event_subs()
+        assert len(utils.SUBS_LIST) == 3  # only the ones added meanwhile
+
 
 # ---------------------------------------------------------------------------
 # SpeakerCache — in-memory operations (no network)

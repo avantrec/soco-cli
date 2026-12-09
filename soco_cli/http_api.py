@@ -8,15 +8,13 @@ if version_info.major == 3 and version_info.minor < 7:
 
 import argparse
 import logging
-import pprint
 import shlex
 import sys
-from os import kill, scandir
+from os import scandir
 from os.path import abspath
-from signal import SIGINT
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import uvicorn  # type: ignore
 from fastapi import FastAPI
@@ -26,6 +24,13 @@ from soco_cli.api import get_all_speaker_names
 from soco_cli.api import get_soco_object as get_speaker
 from soco_cli.api import rescan_speakers
 from soco_cli.api import run_command as sc_run
+from soco_cli.async_ops import ActiveAsyncOps
+from soco_cli.macros import (
+    load_macros,
+    quote_if_contains_space,
+    substitute_speaker_ips,
+    substitute_variables,
+)
 from soco_cli.play_local_file import is_supported_type
 from soco_cli.speakers import Speakers, speaker_address
 from soco_cli.utils import version as print_version
@@ -38,70 +43,10 @@ PREFIX = "SoCo-CLI: "
 PREFIX_MACRO = PREFIX + "Macro: "
 MACROS: Dict[str, str] = {}
 MACRO_FILE = ""
-PP = pprint.PrettyPrinter(indent=len(PREFIX_MACRO))
 ASYNC_PREFIX = "async_"
 
 # Gets used with the local speaker list only
 SPEAKER_LIST = Speakers(network_timeout=1.0)
-
-
-class ActiveAsyncOps:
-    """
-    Keep track of running async processes, and allow
-    processes to be stopped.
-    """
-
-    def __init__(self):
-        self.active_async_ops = {}
-        self._all_pids = set()
-
-    def add_async_pid(self, speaker_ip: str, pid: int):
-        self.active_async_ops.update({speaker_ip: pid})
-        self._all_pids.add(pid)
-
-    def add_pid(self, pid: int):
-        """Track a PID without a key (e.g., macro async ops)."""
-        self._all_pids.add(pid)
-
-    def get_async_pid(self, speaker_ip) -> Optional[int]:
-        return self.active_async_ops.get(speaker_ip)
-
-    def remove_async_pid(self, speaker_ip) -> Optional[int]:
-        pid = self.active_async_ops.get(speaker_ip)
-        if pid is not None:
-            self.active_async_ops.pop(speaker_ip)
-            self._all_pids.discard(pid)
-        return pid
-
-    def stop_async_process(self, speaker_ip: str) -> Optional[int]:
-        pid = self.get_async_pid(speaker_ip)
-        if pid is None:
-            return None
-        try:
-            kill(pid, SIGINT)
-            self.remove_async_pid(speaker_ip)
-        except ProcessLookupError:
-            # Process already dead; clean up the stale PID
-            self.remove_async_pid(speaker_ip)
-        except Exception:
-            # Kill failed for another reason (e.g. permissions); leave PID tracked
-            return None
-        return pid
-
-    def stop_all_processes(self) -> int:
-        """
-        Stop all tracked async processes. Returns count of processes signalled.
-        """
-        count = 0
-        for pid in list(self._all_pids):
-            try:
-                kill(pid, SIGINT)
-                count += 1
-            except (ProcessLookupError, Exception):
-                pass
-        self.active_async_ops.clear()
-        self._all_pids.clear()
-        return count
 
 
 ASYNC_OPS = ActiveAsyncOps()
@@ -676,141 +621,19 @@ def _lookup_macro(macro_name: str) -> str:
 
 
 def _substitute_variables(macro: str, args: Tuple) -> str:
-    """Substitute positional parameters with supplied variables."""
-    parameters_list = [
-        "%1",
-        "%2",
-        "%3",
-        "%4",
-        "%5",
-        "%6",
-        "%7",
-        "%8",
-        "%9",
-        "%10",
-        "%11",
-        "%12",
-    ]
-    supplied_parameters = set(parameters_list[: len(args)])
-    parameters = set(parameters_list)
-    used_parameters = []
-    unsatisfied_parameters = set()
-    variables_used = []
-
-    elements = shlex.split(macro)
-    sonos_command_line_terms = []
-    for element in elements:
-        if element in parameters:
-            try:
-                arg_sub = _quote_if_contains_space(args[int(element[1:]) - 1])
-                if arg_sub == "_":
-                    # If the supplied argument is an underscore, ignore it
-                    raise IndexError
-                sonos_command_line_terms.append(arg_sub)
-                used_parameters.append(element)
-                variables_used.append(arg_sub)
-            except IndexError:
-                # Omit unsatisfied arguments and continue
-                unsatisfied_parameters.add(element)
-        else:
-            sonos_command_line_terms.append(_quote_if_contains_space(element))
-
-    used_parameters_set = set(used_parameters)
-
-    # Print out parameter usage
-    if len(args) > 0:
-        print(PREFIX_MACRO + "Parameter variables supplied: {}".format(list(args)))
-    if len(used_parameters) > 0:
-        print(
-            PREFIX_MACRO
-            + "Parameter variables used: {} -> {}".format(
-                used_parameters, variables_used
-            )
-        )
-    if len(unsatisfied_parameters) > 0:
-        print(
-            PREFIX_MACRO
-            + "Parameter variables ignored or not supplied for: {}".format(
-                sorted(list(unsatisfied_parameters))
-            )
-        )
-    if len(supplied_parameters - used_parameters_set) > 0:
-        unused_list = sorted(list(supplied_parameters - used_parameters_set))
-        unused_variables = []
-        for unused in unused_list:
-            unused_variables.append(_quote_if_contains_space(args[int(unused[1:]) - 1]))
-        print(
-            PREFIX_MACRO
-            + "Parameter variables supplied but ignored or not used: {} -> {}".format(
-                sorted(list(supplied_parameters - used_parameters_set)),
-                unused_variables,
-            )
-        )
-
-    # Return the substituted command line
-    return " ".join(sonos_command_line_terms)
+    return substitute_variables(macro, args)
 
 
 def _substitute_speaker_ips(macro: str, use_local: bool = False) -> str:
-    """
-    Substitute speaker names for IP addresses, for efficiency.
-    Speaker names must be exact.
-    """
-    elements = shlex.split(macro)
-    new_macro_list = []
-    for element in elements:
-        # If the speaker can't be reached, leave the element as it is
-        try:
-            device, error_msg = get_speaker(element, use_local_speaker_list=use_local)
-            name = device.player_name if device is not None else None
-        except Exception:
-            device, name = None, None
-        if device is not None and name == element:
-            address = speaker_address(device)
-            new_macro_list.append(address)
-            print(
-                PREFIX_MACRO
-                + "Substituting speaker name '{}' by IP address '{}'".format(
-                    name, address
-                )
-            )
-        else:
-            new_macro_list.append(_quote_if_contains_space(element))
-    return " ".join(new_macro_list)
+    return substitute_speaker_ips(macro, use_local, get_speaker=get_speaker)
 
 
 def _load_macros(macros: dict, filename: str) -> bool:
-    print(PREFIX_MACRO + "Attempting to (re)load macros from '{}'".format(filename))
-    # Create the 'generic' macro
-    macros["__"] = "%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12"
-    try:
-        with open(filename, "r") as f:
-            line = f.readline()
-            while line != "":
-                if not line.startswith("#") and line != "\n":
-                    if "=" not in line:
-                        print(
-                            PREFIX_MACRO
-                            + "Malformed macro '{}'... ignored".format(line)
-                        )
-                        print(line, end="")
-                    else:
-                        name, _, value = line.partition("=")
-                        macros[name.strip()] = value.strip()
-                line = f.readline()
-        print(PREFIX_MACRO + "Loaded macros:")
-        PP.pprint(macros)
-        return True
-    except Exception as e:
-        print(PREFIX_MACRO + "Failed to load macro file: {}".format(e))
-        return False
+    return load_macros(macros, filename)
 
 
 def _quote_if_contains_space(text: str) -> str:
-    if " " in text:
-        return '"' + text + '"'
-    else:
-        return text
+    return quote_if_contains_space(text)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,9 @@
     file = "PYPI_README.md"
     content-type = "text/markdown"
 
+[project.optional-dependencies]
+    mcp = ["mcp>=2,<3; python_version >= '3.10'"]
+
 [project.urls]
     Homepage = "https://github.com/avantrec/soco-cli"
 
@@ -33,10 +36,15 @@
     soco-discover = "soco_cli.sonos_discover:main"
     sonos-http-api-server = "soco_cli.http_api:main"
     soco-http-api-server = "soco_cli.http_api:main"
+    sonos-mcp-server = "soco_cli.mcp_server:main"
+    soco-mcp-server = "soco_cli.mcp_server:main"
 
 [tool.setuptools]
     include-package-data = false
     packages = ["soco_cli"]
+
+[tool.setuptools.package-data]
+    soco_cli = ["action_catalogue.json"]
 
 [tool.setuptools.dynamic.version]
     attr = "soco_cli.__init__.__version__"

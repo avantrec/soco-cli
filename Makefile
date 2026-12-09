@@ -8,7 +8,10 @@ BUILD_DIST = build dist soco_cli.egg-info
 PYCACHE = soco_cli/__pycache__ tests/__pycache__ __pycache__
 TOC = README.md.*
 
-build: $(SRC) $(MANIFEST)
+catalogue:
+	python scripts/gen_action_catalogue.py
+
+build: catalogue $(SRC) $(MANIFEST)
 	python -m build
 
 clean:

@@ -1,4 +1,22 @@
-v0.4.94   - HTTP API server: return an error result (exit code 1) instead of
+v0.5.0    - New MCP server ('sonos-mcp-server' / 'soco-mcp-server') for AI
+            assistants, installed with 'pip install soco-cli[mcp]' (Python
+            3.10+); 'stdio' (default) and HTTP transports
+            Everyday tools cover playback, volume, favourites, playlists,
+            library search, the queue and grouping ('play_playlist' replaces
+            the queue); general tools run any action, background or sequence
+            command, or macro
+            Without '--allow-destructive', the general tools refuse actions
+            that change stored settings (queue, favourites, playlists,
+            alarms, etc.); '--read-only' registers only read-only tools
+          - With '-l', an ambiguous speaker name is now reported on stderr
+            (so the Python API's error message includes it)
+          - Fix 'Set changed size during iteration' errors (and cancelled
+            event subscriptions) when 'track' or 'album_art' run on several
+            threads at once, e.g. in the HTTP API server
+          - 'wait_stopped_for' and 'wait_stopped_for_not_pause': stop after
+            reporting an invalid duration, instead of failing with a
+            Python error
+          - HTTP API server: return an error result (exit code 1) instead of
             an HTTP 500 when a speaker can't be reached
           - Use an SPDX license expression in the package metadata; building
             from source now requires Python 3.9 or later

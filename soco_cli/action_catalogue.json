@@ -1,0 +1,1881 @@
+{
+  "actions": [
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`balance`: Returns the balance setting of the speaker as a value between -100 and +100, where -100 is left channel only, 0 is left and right set to the same volume, and +100 is right channel only. `balance <balance_setting>`: Sets the balance of the speaker to a value between -100 and +100, where -100 is left channel only, 0 is left and right set to the same volume, and +100 is right channel only. Intermediate values produce a mix of right/left channels.",
+      "destructive": "never",
+      "name": "balance",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`bass`: Returns the bass setting of the speaker, from -10 to 10. `bass <number>`: Sets the bass setting of the speaker to `<number>`. Values must be between -10 and 10.",
+      "destructive": "never",
+      "name": "bass",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "dialog",
+        "dialogue_mode",
+        "dialogue"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`dialog_mode`: Returns the dialog mode setting of the speaker, 'on' or 'off' (if applicable). `dialog_mode <on|off>`: Sets the dialog mode setting of the speaker to 'on' or 'off' (if applicable).",
+      "destructive": "never",
+      "name": "dialog_mode",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`fixed_volume`: Returns whether the speaker's Fixed Volume feature is enabled, 'on' or 'off'. (Applies to Sonos Connect and Port devices only.) `fixed_volume <on|off>`: Sets whether the speaker's Fixed Volume feature is enabled.",
+      "destructive": "with_args",
+      "name": "fixed_volume",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`group_mute`: Returns the group mute state of a group of speakers, 'on' or 'off'. `group_mute <on|off>`: Sets the group mute state of a group of speakers to 'on' or 'off'.",
+      "destructive": "never",
+      "name": "group_mute",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "group_rel_vol",
+        "grv"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Raises or lowers the group volume by `<adjustment>` which must be a number from -100 to 100.",
+      "destructive": "never",
+      "name": "group_relative_volume",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "group_vol",
+        "gv"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`group_volume`: Returns the current group volume setting of the speaker's group (0 to 100). `group_volume <volume>`: Sets the group volume of the speaker's group to `<volume>` (0 to 100). This action operates in the same way as the group volume slider in the Sonos apps. The volume applied to each speaker in the group is scaled by the speaker's current volume.",
+      "destructive": "never",
+      "name": "group_volume",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "group_volume_equalise",
+        "gve"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Sets the volume of all speakers in a group to the same absolute `<volume>` (0-100).",
+      "destructive": "never",
+      "name": "group_volume_equalize",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`loudness`: Returns the loudness setting of the speaker, 'on' or 'off'. `loudness <on|off>`: Sets the loudness setting of the speaker to 'on' or 'off'.",
+      "destructive": "never",
+      "name": "loudness",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`mute`: Returns the mute setting of the speaker, 'on' or 'off'. `mute <on|off>`: Sets the mute setting of the speaker to 'on' or 'off'.",
+      "destructive": "never",
+      "name": "mute",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "night"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`night_mode`: Returns the night mode setting of the speaker, 'on' or 'off' (if applicable). `night_mode <on|off>`: Sets the night mode setting of the speaker to 'on' or 'off' (if applicable).",
+      "destructive": "never",
+      "name": "night_mode",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "is_playing_tv"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Returns whether the speaker is currently playing from its TV input source, 'yes' or 'no'.",
+      "destructive": "never",
+      "name": "playing_tv",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "ramp"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Gently raise or reduce the volume to `<volume>`, which is between 0 and 100. Returns the number of seconds to complete the ramp.",
+      "destructive": "never",
+      "name": "ramp_to_volume",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rel_bass",
+        "rb"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Increase or reduce the bass setting by `<adjustment>`, a value between -10 and 10.",
+      "destructive": "never",
+      "name": "relative_bass",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rel_sub_gain",
+        "rsg"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Increase or reduce a Sub's gain setting by `<adjustment>`, a value between -15 and 15.",
+      "destructive": "never",
+      "name": "relative_sub_gain",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rel_treble",
+        "rt"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Increase or reduce the treble setting by `<adjustment>`, a value between -10 and 10.",
+      "destructive": "never",
+      "name": "relative_treble",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rel_vol",
+        "rv"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "Raises or lowers the volume by `<adjustment>`, which must be a number from -100 to 100.",
+      "destructive": "never",
+      "name": "relative_volume",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "speech_level"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`speech_enhance_level`: Returns the speech enhancement level of an Ultra soundbar (Arc Ultra, Beam Ultra), from `0` (off) to `4` (max). `speech_enhance_level <level>`: Sets the speech enhancement level of an Ultra soundbar, from `0` (off) to `4` (max).",
+      "destructive": "never",
+      "name": "speech_enhance_level",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`sub_enabled`: Returns `on` if the zone's subwoofer is enabled, otherwise `off`. `sub_enabled <on|off>`: Enables or disables a zone's subwoofer.",
+      "destructive": "with_args",
+      "name": "sub_enabled",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`sub_gain`: Reports the value of a Sub's gain (for speaker groups with a bonded Sub), from `-15` to `+15`. `sub_gain <gain>`: Sets the value of a Sub's gain, from `-15` to `+15`.",
+      "destructive": "never",
+      "name": "sub_gain",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`surround_enabled`: Returns `on` if the zone's surround speakers are enabled, otherwise `off`. `surround_enabled <on|off>`: Enables or disables a zone's surround speakers.",
+      "destructive": "with_args",
+      "name": "surround_enabled",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`surround_full_volume_enabled`: Reports whether surround speakers are in full volume mode (on) or ambient mode (off). `surround_full_volume_enabled <on|off>`: Sets surround speakers to full volume mode (on) or ambient mode (off).",
+      "destructive": "with_args",
+      "name": "surround_full_volume_enabled",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`surround_volume_music`: Reports the value of the volume level for surround speakers, when playing music sources, from `-15` to `+15`. `surround_volume_music <level>`: Sets the value of the volume level for surround speakers, when playing music sources, from `-15` to `+15`.",
+      "destructive": "never",
+      "name": "surround_volume_music",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`surround_volume_tv`: Reports the value of the volume level for surround speakers, when playing TV sources, from `-15` to `+15`. `surround_volume_tv <level>`: Sets the value of the volume level for surround speakers, when playing TV sources, from `-15` to `+15`.",
+      "destructive": "never",
+      "name": "surround_volume_tv",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`treble`: Returns the treble setting of the speaker, from -10 to 10. `treble <number>`: Sets the treble setting of the speaker to `<number>`. Values must be between -10 and 10.",
+      "destructive": "never",
+      "name": "treble",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`trueplay`: Returns whether a speaker's Trueplay profile is enabled, 'on' or 'off'. `trueplay <on|off>`: Sets whether a speaker's Trueplay profile is enabled. Can only be set to 'on' for speakers that have a current Trueplay tuning profile available.",
+      "destructive": "with_args",
+      "name": "trueplay",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "vol",
+        "v"
+      ],
+      "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`volume`: Returns the current volume setting of the speaker (0 to 100). `volume <volume>`: Sets the volume of the speaker to `<volume>` (0 to 100).",
+      "destructive": "never",
+      "name": "volume",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Return a URL to the album art for the current stream, if there's one available.",
+      "destructive": "never",
+      "name": "album_art",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "crossfade",
+        "fade"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`cross_fade`: Returns the cross fade setting of the speaker, 'on' or 'off'. `cross_fade <on|off>`: Sets the cross fade setting of the speaker to 'on' or 'off'.",
+      "destructive": "never",
+      "name": "cross_fade",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "This functions in the same way as the `line_in` action below, but does not automatically start playback (and will stop playback if the speaker is currently playing from the selected Line In input). Can be used without supplying the `on` parameter.",
+      "destructive": "never",
+      "name": "cue_line_in",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Ends a third-party controlled session, e.g. Spotify Connect.",
+      "destructive": "always",
+      "name": "end_session",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "channel"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Get the channel name of the current radio stream, if available.",
+      "destructive": "never",
+      "name": "get_channel",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Get the URI of the current track or stream. (Note: the output format is subject to change.)",
+      "destructive": "never",
+      "name": "get_uri",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`line_in`: Returns a speaker's Line-In state, 'on' if its input is set to a Line-In source, 'off' otherwise, plus the current playback state (e.g., `on (PAUSED_PLAYBACK)`). `line_in <on | line_in_speaker | left_input, right_input | line_in_speaker right_input>`: Switch a speaker to a Line-In input. Playback is started automatically. A speaker can be switched to its own Line-In input (`<on>`), **or** the Line-In input of another `<line_in_speaker>` (if applicable). For the case where there is a stereo pair of Play:5 or Five speakers, the left hand speaker's Line-In source is selected using `left_input` (default), and the right-hand speaker's Line-In input is selected using `right_input`. (Complicated example: `sonos Bedroom line_in Lounge right_input`, switches the Bedroom to the right-hand input of the stereo pair in the Lounge, and starts playback.)",
+      "destructive": "never",
+      "name": "line_in",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Move to the next track (if applicable for the current audio source).",
+      "destructive": "never",
+      "name": "next",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Pause playback (if applicable for the audio source).",
+      "destructive": "never",
+      "name": "pause",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Pause playback on all speakers in the system. (Note: only pauses speakers that are in the same Sonos Household.)",
+      "destructive": "never",
+      "name": "pause_all",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "playpause"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Inverts a playing/paused state: if a speaker is currently playing, it will be paused or stopped; if a speaker is paused or stopped, playback will be started.",
+      "destructive": "never",
+      "name": "pauseplay",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "start"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Start playback.",
+      "destructive": "never",
+      "name": "play",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_dir",
+        "play_cd"
+      ],
+      "blocking": true,
+      "category": "Playback Control",
+      "description": "Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.",
+      "destructive": "never",
+      "name": "play_directory",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_local_file"
+      ],
+      "blocking": true,
+      "category": "Playback Control",
+      "description": "Play MP3, M4A, MP4, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.",
+      "destructive": "never",
+      "name": "play_file",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_queue",
+        "pfq",
+        "pq"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`play_from_queue <track>`: Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played. `play_from_queue <track_number, or 'current', or 'last_added', or 'last', or 'random'>`: Play `<track_number>` from the queue. Track numbers start from 1. If no `<track_number>` is provided, play starts from the beginning of the queue. If `current` is provided, play starts at the current queue position. If `last_added` is provided, play starts from the queue position of the last added track or set of tracks. If `last` is provided, the last track in the queue is played. If `random` is provided, playback will start at a random queue position.",
+      "destructive": "never",
+      "name": "play_from_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_local_m3u"
+      ],
+      "blocking": true,
+      "category": "Playback Control",
+      "description": "Plays a local M3U/M3U8 playlist consisting of local audio files (in supported audio formats). Can be followed by options `p` to print each filename before it plays, and/or `s` to shuffle the playlist, or `r` to play a single, random track from the playlist. (If using multiple options, concatenate them: e.g., `ps`.) Example: `sonos Study play_m3u my_playlist.m3u ps`. Add the `i` option to invoke **interactive** mode, which allows use of the keyboard to go to the (N)ext track, to (P)ause, or to (R)esume playback.",
+      "destructive": "never",
+      "name": "play_m3u",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "mode"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`play_mode`: Returns the play mode of the speaker, one of `NORMAL`, `REPEAT_ONE`, `REPEAT_ALL`, `SHUFFLE`, `SHUFFLE_REPEAT_ONE`, or `SHUFFLE_NOREPEAT`. `play_mode <mode>`: Sets the play mode of the speaker to `<mode>`, which is one of the values above.",
+      "destructive": "never",
+      "name": "play_mode",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Adds one or more sharelinks to the queue and starts playback from the first one added. An optional position applies to the first sharelink; the rest are appended after it.",
+      "destructive": "never",
+      "name": "play_sharelink",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "uri",
+        "pu"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Plays the audio object given by the `<uri>` parameter (e.g., a radio stream URL). `<title>` is optional, and if present will be used for the title of the audio stream.",
+      "destructive": "never",
+      "name": "play_uri",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "prev"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Move to the previous track (if applicable for the audio source).",
+      "destructive": "never",
+      "name": "previous",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rpt"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`repeat`: Returns the repeat mode state: 'off', 'one', or 'all'. `repeat <off,none|one|all>`: Sets the repeat mode state to one of: 'off' (or 'none'), 'one', or 'all'.",
+      "destructive": "never",
+      "name": "repeat",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "seek_to"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Seek to a point within a track (if applicable for the audio source). `<time>` can be expressed using the same formats as used for `sleep_timer` below.",
+      "destructive": "never",
+      "name": "seek",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sf"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Seek forward within a track (if applicable for the audio source). `<time>` can be expressed using the same formats as used for `sleep_timer` below.",
+      "destructive": "never",
+      "name": "seek_forward",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sb"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Seek backward within a track (if applicable for the audio source). `<time>` can be expressed using the same formats as used for `sleep_timer` below.",
+      "destructive": "never",
+      "name": "seek_back",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sh"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`shuffle`: Returns 'on' if shuffle is enabled, 'off' if not. `shuffle <on|off>`: Enables or disables shuffle mode.",
+      "destructive": "never",
+      "name": "shuffle",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sleep"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`sleep_timer`: Returns the current sleep timer remaining time in seconds; 0 if no sleep timer is active. `sleep_timer <duration|off|cancel>`: Set the sleep timer to `<duration>`, which can be **one** of seconds, minutes or hours. Floating point values for the duration are acceptable. Examples: **`10s`, `30m`, `1.5h`**. If the s/m/h is omitted, `s` (seconds) is assumed. The time duration formats HH:MM and HH:MM:SS can also be used. To **cancel** a sleep timer, use `off` or `cancel` instead of a duration.",
+      "destructive": "never",
+      "name": "sleep_timer",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Sets the sleep timer to sleep at a time up to 24 hours in the future. For example, to set the speaker to sleep at 4pm, use `sleep_at 16:00`.",
+      "destructive": "never",
+      "name": "sleep_at",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Stop playback.",
+      "destructive": "never",
+      "name": "stop",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Stop playback on all speakers in the system. (Note: only stops speakers that are in the same Sonos Household.)",
+      "destructive": "never",
+      "name": "stop_all",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Switches to the TV input. Only applicable to soundbars and the Sonos Amp.",
+      "destructive": "never",
+      "name": "switch_to_tv",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Return information about the currently playing track.",
+      "destructive": "never",
+      "name": "track",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "tf"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "Returns information about the currently playing track, and each subsequent track when the track changes. This action keeps running until cancelled using CTRL-C.",
+      "destructive": "never",
+      "name": "track_follow",
+      "sequence_only": true
+    },
+    {
+      "aliases": [
+        "tfc"
+      ],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "As `track_follow`, but with a more compact single line representation for each track.",
+      "destructive": "never",
+      "name": "track_follow_compact",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Playback Control",
+      "description": "`tv_audio_delay`: Returns the current setting for the audio delay for TV sources, an integer from 0 to 5. (Sonos does not specify the units used for adjustment.) Only applicable to devices with TV inputs. `tv_audio_delay <delay>`: Sets the audio delay for TV sources; `delay` must be an integer from 0 to 5.",
+      "destructive": "with_args",
+      "name": "tv_audio_delay",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "queue_playlist",
+        "add_pl_to_queue",
+        "apq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Add `<playlist_name>` to the queue. Name matching is case-insensitive, and will work on partial matches.",
+      "destructive": "never",
+      "name": "add_playlist_to_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "alpq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "As above, but targets local library imported playlists instead of Sonos playlists.",
+      "destructive": "never",
+      "name": "add_library_playlist_to_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sharelink"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Add one or more **Spotify**, **Tidal**, **Deezer**, or **Apple Music** links (for tracks, albums, playlists, etc.) to the queue. Returns the queue position of the first track added. Multiple sharelinks are added in order; an optional position applies to the first, and the rest are appended.",
+      "destructive": "never",
+      "name": "add_sharelink_to_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "auq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.",
+      "destructive": "never",
+      "name": "add_uri_to_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "cq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Clears the current queue",
+      "destructive": "always",
+      "name": "clear_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "lq",
+        "q",
+        "queue"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "`list_queue`: List the tracks in the queue `list_queue <track_number>`: List the track in the queue at position `<track_number>`",
+      "destructive": "never",
+      "name": "list_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "miq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Move the track at `<track_number>` so that it is at `<new_position>` in the queue. Track numbers start from 1. E.g., `move_in_queue 12 1` makes track 12 the first track in the queue.",
+      "destructive": "always",
+      "name": "move_in_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "qa"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Add `<album_name>` from the local library to the queue. If multiple (fuzzy) matches are found for the album name, a random match will be chosen.",
+      "destructive": "never",
+      "name": "queue_album",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "ql"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Return the length of the current queue.",
+      "destructive": "never",
+      "name": "queue_length",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "qp"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Return the current queue position.",
+      "destructive": "never",
+      "name": "queue_position",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "qsr",
+        "queue_search_result_number",
+        "queue_search_number",
+        "qsn",
+        "queue_multiple_search_results",
+        "qmsr"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Queue one or more items from the list of items returned by the last search performed, at the end of the queue by default. Search result numbers start from 1, and can be supplied as single integers, sequences (e.g., '4,7,3'), ranges (e.g., '5-10'), or 'all' (for all tracks). Note: do not use spaces either side of the commas and dashes. Sequences and ranges can be mixed, e.g., '1,3-6,10'.",
+      "destructive": "never",
+      "name": "queue_search_results",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "qt"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Add `<track_name>` from the local library to the queue. If multiple (fuzzy) matches are found for the track name, a random match will be chosen. Optionally, `next` or `play_next` can be added to insert the track at the next_play position in the queue. The queue position of the track will be returned.",
+      "destructive": "never",
+      "name": "queue_track",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rctfq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Remove from the queue the track at the current queue position. If the track is playing, this will have the effect of stopping playback and starting to play the next track. (If the last track in the queue is playing, playback will stop and the previous track will start to play.)",
+      "destructive": "always",
+      "name": "remove_current_track_from_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rltfq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Removes the last `<count>` tracks from the queue. If `<count>` is omitted, the last track is removed.",
+      "destructive": "always",
+      "name": "remove_last_track_from_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rfq",
+        "rq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Remove tracks from the queue. Track numbers start from 1, and can be supplied as single integers, sequences (e.g., '4,7,3'), ranges (e.g., '5-10'), or 'all' (for all tracks). Note: do not use spaces either side of the commas and dashes. Sequences and ranges can be mixed, e.g., '1,3-6,10'.",
+      "destructive": "always",
+      "name": "remove_from_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "roq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Move a track, or a range of tracks (e.g., '5-10'), so that they are inserted before the track currently at position `<insert_before>`. Use `end` as `<insert_before>` to move the tracks to the end of the queue. Track numbers start from 1. E.g., `reorder_queue 20-25 3` moves tracks 20 to 25 to positions 3 to 8.",
+      "destructive": "always",
+      "name": "reorder_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sq",
+        "create_playlist_from_queue"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Save the current queue as a Sonos playlist called `<title>`.",
+      "destructive": "always",
+      "name": "save_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sqp"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Set the queue position to `track_number`, without commencing playback. Note that this will stop any current audio being played.",
+      "destructive": "never",
+      "name": "set_queue_position",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_favorite_to_queue",
+        "add_fav_to_queue",
+        "afq"
+      ],
+      "blocking": false,
+      "category": "Queue Actions",
+      "description": "Add a Sonos Favourite to the queue. Optionally, `play_next` or `next` can be added to add the favourite as the next track or playlist to be played. Returns the queue position of the favourite.",
+      "destructive": "never",
+      "name": "add_favourite_to_queue",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_current_to_favorites",
+        "actf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Add what's currently playing to the Sonos favourites: the current track if playing from the queue, otherwise the current radio station or stream. Optionally, supply a `<title>` for the favourite. Line-in and TV audio can't be added.",
+      "destructive": "always",
+      "name": "add_current_to_favourites",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_playlist_to_favorites",
+        "aptf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Add the Sonos playlist named `<playlist>` to the Sonos favourites. Optionally, supply a `<title>` for the favourite; otherwise the playlist name is used.",
+      "destructive": "always",
+      "name": "add_playlist_to_favourites",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_search_result_to_favorites",
+        "asrf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Add one or more items (tracks, albums, artists) from the list of items returned by the last search performed to the Sonos favourites. Search result numbers are specified in the same way as for `queue_search_results`. Optionally, supply a `<title>` for the favourite when adding a single item.",
+      "destructive": "always",
+      "name": "add_search_result_to_favourites",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_sharelink_to_favorites",
+        "asltf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Add an album, playlist or show from a music service sharelink (the same links as for `add_sharelink_to_queue`) to the Sonos favourites, using `<title>` as the favourite's title. Sharelinks for individual tracks are not supported. Spotify sharelinks use the non-US Spotify service.",
+      "destructive": "always",
+      "name": "add_sharelink_to_favourites",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Clear the Sonos playlist named `<playlist>`.",
+      "destructive": "always",
+      "name": "clear_playlist",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Create a Sonos playlist named `<playlist>`. (See also `save_queue` above).",
+      "destructive": "always",
+      "name": "create_playlist",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "cue_favorite",
+        "cue_fav",
+        "cf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Cues up a Sonos favourite for playback. This is a convenience action that issues the sequence: `mute, play_favourite, stop, unmute`. It's useful for silently setting a speaker to a state where it's ready to play the nominated favourite. Mute and group mute states are preserved.",
+      "destructive": "never",
+      "name": "cue_favourite",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "remove_playlist"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Delete the Sonos playlist named `<playlist>`.",
+      "destructive": "always",
+      "name": "delete_playlist",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "lapt"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Lists all tracks in all Sonos Playlists.",
+      "destructive": "never",
+      "name": "list_all_playlist_tracks",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "list_favorites",
+        "list_favourites",
+        "lf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Lists all Sonos favourites.",
+      "destructive": "never",
+      "name": "list_favs",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "llp"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "List all local library imported playlists.",
+      "destructive": "never",
+      "name": "list_library_playlists",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "playlists",
+        "lp"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Lists the Sonos playlists.",
+      "destructive": "never",
+      "name": "list_playlists",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "llpt"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "List the tracks in a local library imported playlist.",
+      "destructive": "never",
+      "name": "list_library_playlist_tracks",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "lpt"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "List the tracks in a given Sonos Playlist.",
+      "destructive": "never",
+      "name": "list_playlist_tracks",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_favorite",
+        "favourite",
+        "favorite",
+        "fav",
+        "pf",
+        "play_fav"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Plays the Sonos favourite identified by `<favourite_name>`. The name is loosely matched; if `<favourite_name>` is a (case insensitive) substring of a Sonos favourite, it will match. In the case of duplicates, the first match encountered will be used. If a queueable item, the favourite will be added to the end of the current queue and played. **Note: this currently works only for certain types of favourite: local library tracks and playlists, radio stations, single Spotify tracks, etc.**",
+      "destructive": "never",
+      "name": "play_favourite",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_favorite_number",
+        "pfn"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Play a Sonos favourite by its index number in the list of favourites.",
+      "destructive": "never",
+      "name": "play_favourite_number",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "play_favorite_radio_station",
+        "pfrs"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "`play_favourite_radio_station <station_name>`: Play a favourite radio station in TuneIn's 'My Stations' list. `play_favourite_radio_station <station_name>`: Play a favourite radio station.",
+      "destructive": "never",
+      "name": "play_favourite_radio_station",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "remove_favorite",
+        "rmf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Remove a favourite from the Sonos favourites list. An exact name match is used if there is one; otherwise a partial name match is used, but only if it matches a single favourite.",
+      "destructive": "always",
+      "name": "remove_favourite",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "remove_favorite_number",
+        "rmfn"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Remove a favourite from the Sonos favourites list, using its index number in the list of favourites.",
+      "destructive": "always",
+      "name": "remove_favourite_number",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rfp"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Remove a track from a Sonos playlist.",
+      "destructive": "always",
+      "name": "remove_from_playlist",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rename_favorite",
+        "rnf"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Rename a Sonos favourite. Favourite names are matched in the same way as for `remove_favourite`.",
+      "destructive": "always",
+      "name": "rename_favourite",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "rename_favorite_number",
+        "rnfn"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Rename a Sonos favourite, using its index number in the list of favourites.",
+      "destructive": "always",
+      "name": "rename_favourite_number",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "cue_favorite_radio_station",
+        "cfrs"
+      ],
+      "blocking": false,
+      "category": "TuneIn Radio Station Favourites",
+      "description": "Cue a favourite radio station for later playback. This is a convenience action that issues the sequence: `mute, play_favourite_radio_station, stop, unmute`. It's useful for silently setting a speaker to a state where it's ready to play the nominated favourite. Mute and group mute states are preserved.",
+      "destructive": "never",
+      "name": "cue_favourite_radio_station",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "favorite_radio_stations",
+        "lfrs",
+        "frs"
+      ],
+      "blocking": false,
+      "category": "TuneIn Radio Station Favourites",
+      "description": "List the favourite radio stations.",
+      "destructive": "never",
+      "name": "favourite_radio_stations",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "pfrsn"
+      ],
+      "blocking": false,
+      "category": "TuneIn Radio Station Favourites",
+      "description": "Play a favourite radio station by its number.",
+      "destructive": "never",
+      "name": "play_fav_radio_station_no",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_satellites"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Bonds `<left_rear_speaker>` and `<right_rear_speaker>` as rear satellite speakers to the target soundbar. The target speaker must be a soundbar. Example: `sonos \"Arc\" add_satellites \"Era 100 L\" \"Era 100 R\"`.",
+      "destructive": "always",
+      "name": "add_satellite_speakers",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "g"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Groups the speaker with `<master_speaker>`, which acts as the coordinator.",
+      "destructive": "never",
+      "name": "group",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "mg"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Groups one or more speakers with the target speaker, which acts as the coordinator.",
+      "destructive": "never",
+      "name": "multi_group",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Creates a stereo pair, where the target speaker becomes the left-hand speaker of the pair and `<right_hand_speaker>` becomes the right-hand of the pair. Can be used to pair dissimilar Sonos devices (e.g., to stereo-pair a Play:1 with a One). The left-hand speaker becomes the coordinator speaker, and the stereo pair will adopt its name.",
+      "destructive": "always",
+      "name": "pair",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "party"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Adds all speakers in the system into a single group. The target speaker becomes the group coordinator. Remove speakers individually using `ungroup`, or use `ungroup_all`.",
+      "destructive": "never",
+      "name": "party_mode",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "separate_satellites"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Removes all bonded satellite speakers from the target soundbar. The target speaker must be a soundbar. Note: this will reset the Trueplay tuning for the device.",
+      "destructive": "always",
+      "name": "separate_satellite_speakers",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "transfer_to",
+        "transfer"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Transfers playback to <target_speaker>. This is achieved by grouping and ungrouping the speakers, and swapping the group coordinator. It's a convenience shortcut for `speaker1 group speaker2 : speaker1 ungroup`.",
+      "destructive": "never",
+      "name": "transfer_playback",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "ug",
+        "u"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Removes the speaker from a group.",
+      "destructive": "never",
+      "name": "ungroup",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Removes all speakers in the target speaker's household from all groups.",
+      "destructive": "never",
+      "name": "ungroup_all",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "ugaig"
+      ],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Ungroups all speakers in a group.",
+      "destructive": "never",
+      "name": "ungroup_all_in_group",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+      "description": "Separate a stereo pair. Can be applied to either speaker in the pair.",
+      "destructive": "always",
+      "name": "unpair",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "list_alarms"
+      ],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "List all of the alarms in the Sonos system. Each alarm has a unique integer `alarm_id` that can be used in the other alarm actions.",
+      "destructive": "never",
+      "name": "alarms",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "List all alarms in `alarm_spec` format, making it easy to copy alarm specs directly into `modify_alarm` or `add_alarm` commands. Specs containing spaces (e.g., in favourite names) are shown pre-quoted for shell use.",
+      "destructive": "never",
+      "name": "alarms_spec",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "As `alarms_spec`, but lists only the alarms for the target zone (speaker).",
+      "destructive": "never",
+      "name": "alarms_spec_zone",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "List the alarms for the target zone (speaker) only.",
+      "destructive": "never",
+      "name": "alarms_zone",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Copies the alarm with ID `alarm_id` to the target speaker. Note that alarms cannot be copied back to the same speaker (instead, use `copy_modify_alarm` to do this).",
+      "destructive": "always",
+      "name": "copy_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Copies an existing alarm to the target speaker and modifies it according to an alarm specification. Can be used to copy an alarm on the same speaker, but in that case note that the copied alarm **must** have its start time modified.",
+      "destructive": "always",
+      "name": "copy_modify_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "add_alarm"
+      ],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Creates a new alarm for the target speaker, according to the `alarm_spec`.",
+      "destructive": "always",
+      "name": "create_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "disable_alarms"
+      ],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Disables an existing alarm or alarms. If multiple IDs are supplied, separate them by commas without spaces, e.g., `1,5,6`. To disable all alarms, use `all` as the `alarm_id`.",
+      "destructive": "always",
+      "name": "disable_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "enable_alarms"
+      ],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Enables an existing alarm or alarms. If multiple IDs are supplied, separate them by commas without spaces, e.g., `1,5,6`. To enable all alarms, use `all` as the `alarm_id`.",
+      "destructive": "always",
+      "name": "enable_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "modify_alarms"
+      ],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Modifies an existing alarm or alarms, according to the `alarm_spec` format described above (with underscores for values to be left unchanged). To modify all alarms, use `all` as the `alarm_id`.",
+      "destructive": "always",
+      "name": "modify_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Move the alarm with ID `alarm_id` to the target speaker.",
+      "destructive": "always",
+      "name": "move_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "remove_alarms"
+      ],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Removes one or more alarms by their alarm IDs. If multiple IDs are supplied, separate them by commas without spaces, e.g., `1,5,6`. To remove all alarms, use `all` as the `alarm_id`.",
+      "destructive": "always",
+      "name": "remove_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Alarms",
+      "description": "Snooze an alarm that's already playing on the target speaker. Snooze duration can be `Nm` to snooze for `N` minutes (or just `N`). Alternatively, the duration can be expressed as `HH:MM:SS`. E.g., `sonos bedroom snooze_alarm 10m`, `sonos bedroom snooze_alarm 90`, or `sonos bedroom snooze_alarm 01:20:00`.",
+      "destructive": "always",
+      "name": "snooze_alarm",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "albums"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Lists all the albums in the music library.",
+      "destructive": "never",
+      "name": "list_albums",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "artists"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Lists all the artists in the music library.",
+      "destructive": "never",
+      "name": "list_artists",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "ls"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Prints the results of the last album, track or artist search performed, or the last use of `tracks_in_album`, `list_albums`, or `list_playlist_tracks`. Use with `queue_search_results` to add specific items to the queue.",
+      "destructive": "never",
+      "name": "last_search",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "search_album",
+        "salb"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Searches the albums in your music library for a fuzzy match with `<album_name>`. Prints out the list of matching albums. Use `strict` to require an exact (case-insensitive) match.",
+      "destructive": "never",
+      "name": "search_albums",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "search_artist",
+        "sart"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Searches the artists in your music library for a fuzzy match with `<artist_name>`. Prints out the list of albums featuring any artists that match the search. Use `strict` to require an exact (case-insensitive) match.",
+      "destructive": "never",
+      "name": "search_artists",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "sl"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Searches the titles in your music library for a fuzzy match with `<name>` against artists, albums and tracks. Prints out the lists of matches. This action is a superset of `search_artists`, `search_albums`, and `search_tracks`, i.e., it searches across all categories. Note: only the last populated search is saved.",
+      "destructive": "never",
+      "name": "search_library",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "search_track",
+        "st"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Searches the tracks in your music library for a fuzzy match with `<track_name>`. Prints out the list of matching tracks. Use `strict` to require an exact (case-insensitive) match.",
+      "destructive": "never",
+      "name": "search_tracks",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "tia",
+        "lta"
+      ],
+      "blocking": false,
+      "category": "Music Library Search Functions",
+      "description": "Searches the albums in your music library for a fuzzy match with `<album_name>`. Prints out the list of tracks in each matching album. Use `strict` to require an exact (case-insensitive) match.",
+      "destructive": "never",
+      "name": "tracks_in_album",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Soundbars only: report the audio format currently being played.",
+      "destructive": "never",
+      "name": "audio_format",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "List the currently available speaker actions (play, pause, seek, next, etc.).",
+      "destructive": "never",
+      "name": "available_actions",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Shows the battery status for Sonos speakers that contain batteries.",
+      "destructive": "never",
+      "name": "battery",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "`buttons`: Returns whether the speaker's control buttons are enabled, 'on' or 'off'. `buttons <on|off>`: Sets whether the speaker's control buttons are on or off.",
+      "destructive": "with_args",
+      "name": "buttons",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Lists all groups in the Sonos system. Also includes single speakers as groups of one, and paired/bonded sets as groups.",
+      "destructive": "never",
+      "name": "groups",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Indicates whether the speaker is part of a group, and whether it's part of a stereo pair or bonded home theatre configuration. Note that first can override the second: if a paired/bonded coordinator speaker is also part of a group, the group will be reported but not the paired/bonded status.",
+      "destructive": "never",
+      "name": "groupstatus",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Returns `yes` if the zone/room has satellite (surround) speakers bonded, otherwise `no`.",
+      "destructive": "never",
+      "name": "has_satellites",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Returns `yes` if the zone/room has a subwoofer bonded, otherwise `no`.",
+      "destructive": "never",
+      "name": "has_subwoofer",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Provides detailed information on the speaker's settings, current state, software version, IP address and port, etc.",
+      "destructive": "never",
+      "name": "info",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Reports on whether the system is currently in the process of reindexing its local libraries: possible responses are `yes` or `no`.",
+      "destructive": "never",
+      "name": "is_indexing",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Returns `yes` if the target device is a satellite (surround) speaker, otherwise `no`.",
+      "destructive": "never",
+      "name": "is_satellite",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Returns `yes` if the target device is a subwoofer, otherwise `no`.",
+      "destructive": "never",
+      "name": "is_subwoofer",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "shares"
+      ],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "List the local music library shares.",
+      "destructive": "never",
+      "name": "libraries",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Reports whether a voice-enabled speaker's microphone is active. Returns `True` or `False`. If the speaker does not have a microphone, or if voice services are not enabled, an error will be reported. (Note that the microphone state is not under software control, so this action can only be used to inspect its state, not to change it.)",
+      "destructive": "never",
+      "name": "mic_enabled",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Start a reindex of the local music libraries. Will not proceed if a reindex is already underway.",
+      "destructive": "always",
+      "name": "reindex",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Returns the number of times a speaker has been rebooted.",
+      "destructive": "never",
+      "name": "reboot_count",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Rename the speaker.",
+      "destructive": "always",
+      "name": "rename",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "status",
+        "playback",
+        "playback_state"
+      ],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Returns the current playback state for the speaker, one of: `PAUSED_PLAYBACK`, `PLAYING`, `STOPPED`, or `TRANSITIONING`.",
+      "destructive": "never",
+      "name": "state",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "light"
+      ],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "`status_light`: Returns the state of the speaker's status light, 'on' or 'off'. `status_light <on|off>`: Switch the speaker's status light on or off.",
+      "destructive": "with_args",
+      "name": "status_light",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Prints a table of information about all speakers in the system.",
+      "destructive": "never",
+      "name": "sysinfo",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "visible_zones",
+        "rooms",
+        "visible_rooms"
+      ],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Prints a simple list of comma separated visible zone/room names, each in double quotes.",
+      "destructive": "never",
+      "name": "zones",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "all_rooms"
+      ],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "As `zones`, but returns all devices, including ones not visible in the Sonos controller apps.",
+      "destructive": "never",
+      "name": "all_zones",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "wait_for"
+      ],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "Wait for the given duration (seconds, minutes or hours, e.g. 10s, 30m, 1.5h, or HH:MM[:SS]) before moving on to the next command in a sequence. Do not supply a speaker name.",
+      "destructive": "never",
+      "name": "wait",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "Pause command sequence execution until the given time, in 24hr HH:MM or HH:MM:SS format. Do not supply a speaker name.",
+      "destructive": "never",
+      "name": "wait_until",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "Pause command sequence execution until the speaker has started playback. Proceeds immediately if the speaker is already playing.",
+      "destructive": "never",
+      "name": "wait_start",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "Pause command sequence execution until the speaker has stopped or paused playback. Proceeds immediately if the speaker is already stopped.",
+      "destructive": "never",
+      "name": "wait_stop",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "wsnp"
+      ],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "As wait_stop, but ignores the paused state: resumes only when the speaker enters the stopped state.",
+      "destructive": "never",
+      "name": "wait_stop_not_pause",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "Pause command sequence execution until the current track has ended, or playback has otherwise paused or stopped.",
+      "destructive": "never",
+      "name": "wait_end_track",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "wsf"
+      ],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "Wait until the speaker has been stopped or paused continuously for the given duration (same formats as wait). The timer resets if playback restarts.",
+      "destructive": "never",
+      "name": "wait_stopped_for",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "wsfnp"
+      ],
+      "blocking": true,
+      "category": "Sequencing",
+      "description": "As wait_stopped_for, but ignores the paused state.",
+      "destructive": "never",
+      "name": "wait_stopped_for_not_pause",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Loop back to the beginning of a sequence of commands (or to just after the previous loop). With no parameter it loops indefinitely; with an integer parameter it loops that many times in total. Do not supply a speaker name.",
+      "destructive": "never",
+      "name": "loop",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Loop a sequence of commands for the given duration (same formats as wait), timed from when the loop action is reached. Do not supply a speaker name.",
+      "destructive": "never",
+      "name": "loop_for",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Loop a sequence of commands until the given time (same formats as wait_until). Do not supply a speaker name.",
+      "destructive": "never",
+      "name": "loop_until",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Loop back to the very start of a command sequence. Takes no parameters.",
+      "destructive": "never",
+      "name": "loop_to_start",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the target speaker is a group coordinator.",
+      "destructive": "never",
+      "name": "if_coordinator",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the target speaker is not a group coordinator.",
+      "destructive": "never",
+      "name": "if_not_coordinator",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the target speaker is currently playing.",
+      "destructive": "never",
+      "name": "if_playing",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the target speaker is not currently playing.",
+      "destructive": "never",
+      "name": "if_stopped",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the speaker's queue has one or more items.",
+      "destructive": "never",
+      "name": "if_queue",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the speaker's queue is empty.",
+      "destructive": "never",
+      "name": "if_no_queue",
+      "sequence_only": true
+    }
+  ],
+  "categories": [
+    "Volume and EQ Control",
+    "Playback Control",
+    "Queue Actions",
+    "Favourites and Playlists",
+    "TuneIn Radio Station Favourites",
+    "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+    "Alarms",
+    "Music Library Search Functions",
+    "Speaker and Sonos System Information",
+    "Sequencing"
+  ],
+  "format": 1
+}

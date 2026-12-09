@@ -15,6 +15,8 @@ SoCo-CLI can be imported as a streamlined, high-level **API** library by other P
 
 SoCo-CLI can also run as a simple **HTTP API server**, providing access to a huge range of actions via simple HTTP requests. (Requires Python 3.6 or above.)
 
+SoCo-CLI can also run as an **MCP server** (`sonos-mcp-server`), letting AI assistants such as Claude or Cursor control Sonos. It refuses actions that change stored settings (favourites, playlists, alarms, etc.) unless started with `--allow-destructive`. (Requires Python 3.10 or above.)
+
 ## Supported Environments
 
 - Requires Python 3.5+. (The HTTP API Server functionality requires Python 3.6 or above.)
@@ -23,7 +25,7 @@ SoCo-CLI can also run as a simple **HTTP API server**, providing access to a hug
 
 ## Installation
 
-Install from PyPI using **`pip install soco-cli`**.
+Install from PyPI using **`pip install soco-cli`**. To also use the MCP server, install **`pip install 'soco-cli[mcp]'`**.
 
 ## User Guide
 
