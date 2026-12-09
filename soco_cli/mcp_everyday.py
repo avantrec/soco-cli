@@ -1,0 +1,210 @@
+"""Everyday tools for the SoCo-CLI MCP server: playback, volume, favourites, library, queue, grouping.
+
+Never write to stdout in this module: with the stdio transport it carries the
+protocol. These tools are exempt from the destructive-action refusal check.
+"""
+
+from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union
+
+from soco_cli import mcp_runner
+from soco_cli.api import get_all_speakers
+
+try:
+    from mcp.server.mcpserver.exceptions import ToolError
+    from pydantic import Field
+except ImportError:  # pragma: no cover - depends on the environment
+    ToolError = RuntimeError  # type: ignore
+
+ALL_SPEAKERS_MSG = (
+    "'_all_' isn't supported by this tool; use run_sequence "
+    "(e.g. '_all_ pause_all' or '_all_ stop_all') to act on every speaker"
+)
+
+LIST_ACTIONS = {
+    "favourites": "list_favs",
+    "radio": "favourite_radio_stations",
+    "playlists": "list_playlists",
+    "library_playlists": "list_library_playlists",
+}
+SEARCH_ACTIONS = {
+    "all": "search_library",
+    "tracks": "search_tracks",
+    "albums": "search_albums",
+    "artists": "search_artists",
+}
+
+
+def register_everyday(server: Any, config: Any, tool: Callable) -> None:
+    """Register the everyday tools; 'tool' is mcp_server._tool."""
+
+    def run(speaker: str, action: str, *args: str) -> Dict[str, Any]:
+        if speaker.strip().lower() == "_all_":
+            raise ToolError(ALL_SPEAKERS_MSG)
+        return mcp_runner.run_action(speaker, action, list(args), config.use_local)
+
+    def first_speaker() -> str:
+        speakers = get_all_speakers(use_scan=config.use_local)
+        if not speakers:
+            raise ToolError("No speakers found")
+        return speakers[0].player_name
+
+    def snapshot(speaker: str) -> Dict[str, Any]:
+        info = {"speaker": speaker}  # type: Dict[str, Any]
+        for key in ("track", "playback", "volume"):
+            result = run(speaker, key)
+            info["speaker"] = result["speaker"]
+            info[key] = result["result"]
+        return info
+
+    @tool(server, config, read_only=True, destructive=False)
+    def now_playing(
+        speaker: Optional[str] = None,
+    ) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
+        """Show what is playing (track, playback state, volume) on one speaker, or on every group if no speaker is
+        given. Wraps the track, playback and volume actions."""
+        if speaker is not None:
+            return snapshot(speaker)
+        rows = []  # type: List[Dict[str, Any]]
+        for s in get_all_speakers(use_scan=config.use_local):
+            try:
+                if not s.is_coordinator:
+                    continue
+                rows.append(snapshot(s.player_name))
+            except Exception as e:
+                rows.append(
+                    {"speaker": s.player_name, "error": str(e) or type(e).__name__}
+                )
+        return rows
+
+    @tool(server, config, read_only=False, destructive=False)
+    def playback(
+        speaker: str,
+        command: Literal["play", "pause", "stop", "next", "previous", "pauseplay"],
+    ) -> Dict[str, Any]:
+        """Control playback on a speaker: play, pause, stop, next, previous, or pauseplay (toggle). Wraps the action
+        of the same name."""
+        return run(speaker, command)
+
+    @tool(server, config, read_only=False, destructive=False)
+    def set_volume(
+        speaker: str,
+        level: Optional[Annotated[int, Field(ge=0, le=100)]] = None,
+        change: Optional[int] = None,
+        group: bool = False,
+    ) -> Dict[str, Any]:
+        """Get or set a speaker's volume: 'level' (0-100) sets it, 'change' (e.g. -5) adjusts it, neither reads it.
+        With group=True it applies to the whole group. Wraps volume, relative_volume, group_volume and
+        group_relative_volume."""
+        if level is not None and change is not None:
+            raise ToolError("Give either 'level' or 'change', not both")
+        prefix = "group_" if group else ""
+        if level is not None:
+            return run(speaker, prefix + "volume", str(level))
+        if change is not None:
+            return run(speaker, prefix + "relative_volume", str(change))
+        return run(speaker, prefix + "volume")
+
+    @tool(server, config, read_only=False, destructive=False)
+    def mute(
+        speaker: str, on: Optional[bool] = None, group: bool = False
+    ) -> Dict[str, Any]:
+        """Mute (on=True), unmute (on=False) or read the mute state of a speaker, or of its group with group=True.
+        Wraps the mute and group_mute actions."""
+        action = "group_mute" if group else "mute"
+        if on is None:
+            return run(speaker, action)
+        return run(speaker, action, "on" if on else "off")
+
+    @tool(server, config, read_only=True, destructive=False)
+    def list_favourites(
+        kind: Literal[
+            "favourites", "radio", "playlists", "library_playlists"
+        ] = "favourites",
+    ) -> Dict[str, Any]:
+        """List Sonos favourites (favorites), favourite radio stations, Sonos playlists or music library playlists.
+        Wraps list_favs, favourite_radio_stations, list_playlists and list_library_playlists.
+        """
+        return run(first_speaker(), LIST_ACTIONS[kind])
+
+    @tool(server, config, read_only=False, destructive=False)
+    def play_favourite(speaker: str, name: str) -> Dict[str, Any]:
+        """Play a Sonos favourite by name or number (Sonos favorites) on a speaker. Wraps play_fav."""
+        return run(speaker, "play_fav", name)
+
+    @tool(server, config, read_only=False, destructive=True)
+    def play_playlist(speaker: str, name: str, library: bool = False) -> Dict[str, Any]:
+        """Play a Sonos playlist (or a music library playlist with library=True) by name. This replaces the
+        speaker's queue. Wraps clear_queue, add_playlist_to_queue / add_library_playlist_to_queue and
+        play_from_queue."""
+        run(speaker, "clear_queue")
+        run(
+            speaker,
+            "add_library_playlist_to_queue" if library else "add_playlist_to_queue",
+            name,
+        )
+        return run(speaker, "play_from_queue", "1")
+
+    @tool(server, config, read_only=True, destructive=False)
+    def search_library(
+        query: str, kind: Literal["all", "tracks", "albums", "artists"] = "all"
+    ) -> Dict[str, Any]:
+        """Search the music library for tracks, albums or artists (or all). Wraps search_library, search_tracks,
+        search_albums and search_artists."""
+        return run(first_speaker(), SEARCH_ACTIONS[kind], query)
+
+    @tool(server, config, read_only=False, destructive=False)
+    def play_from_library(
+        speaker: str, query: str, kind: Literal["track", "album"] = "track"
+    ) -> Dict[str, Any]:
+        """Search the music library, add the first match to the end of the queue and play it. Doesn't clear the
+        queue. Wraps search_tracks / search_albums, queue_search_result_number and play_from_queue.
+        """
+        run(speaker, "search_tracks" if kind == "track" else "search_albums", query)
+        queued = run(speaker, "queue_search_result_number", "1")
+        # queue_search_result_number prints the queue position of the first item added
+        position = (
+            str(queued["result"]).strip().splitlines()[-1].strip()
+            if str(queued["result"]).strip()
+            else ""
+        )
+        if not position.isdigit():
+            raise ToolError(
+                "Couldn't work out the queue position of the new item: '{}'".format(
+                    queued["result"]
+                )
+            )
+        return run(speaker, "play_from_queue", position)
+
+    @tool(server, config, read_only=True, destructive=False)
+    def get_queue(speaker: str) -> Dict[str, Any]:
+        """Show a speaker's queue and the current queue position. Wraps list_queue and queue_position."""
+        queue = run(speaker, "list_queue")
+        position = run(speaker, "queue_position")
+        return {
+            "speaker": queue["speaker"],
+            "queue": queue["result"],
+            "queue_position": position["result"],
+        }
+
+    @tool(server, config, read_only=False, destructive=False)
+    def group(speaker: str, to: str) -> Dict[str, Any]:
+        """Add a speaker to the group of another speaker ('to'). Wraps the group action."""
+        return run(speaker, "group", to)
+
+    @tool(server, config, read_only=False, destructive=False)
+    def ungroup(speaker: str) -> Dict[str, Any]:
+        """Remove a speaker from its group. Wraps the ungroup action."""
+        return run(speaker, "ungroup")
+
+    @tool(server, config, read_only=False, destructive=False)
+    def party_mode(speaker: str) -> Dict[str, Any]:
+        """Group all speakers with this one. Wraps the party_mode action."""
+        return run(speaker, "party_mode")
+
+    @tool(server, config, read_only=False, destructive=False)
+    def sleep_timer(speaker: str, duration: Optional[str] = None) -> Dict[str, Any]:
+        """Get or set a speaker's sleep timer: a duration such as '30m' or '1h' sets it, 'off' cancels it, none
+        reads it. Wraps the sleep_timer action."""
+        if duration is None:
+            return run(speaker, "sleep_timer")
+        return run(speaker, "sleep_timer", duration)

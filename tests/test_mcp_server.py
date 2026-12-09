@@ -503,3 +503,187 @@ def test_run_sequence_timeout_has_minimum_of_one(monkeypatch):
         {"command_line": "wait 1s", "timeout_s": 0},
     )
     assert fake.call_args[1]["timeout"] == 1
+
+
+# Everyday tools
+
+from soco_cli import mcp_everyday  # noqa: E402
+
+
+def list_tools(server):
+    async def fn(c):
+        return {t.name: t for t in (await c.list_tools()).tools}
+
+    return _run(server, fn)
+
+
+def actions(fake):
+    return [c.args[1] for c in fake.call_args_list]
+
+
+def test_play_playlist_clears_then_queues_then_plays_even_without_flag(fake_run):
+    call(
+        build_server(ServerConfig()),
+        "play_playlist",
+        {"speaker": "Kitchen", "name": "Pilates"},
+    )
+    assert actions(fake_run) == [
+        "clear_queue",
+        "add_playlist_to_queue",
+        "play_from_queue",
+    ]
+    assert fake_run.call_args.args[2:] == ("1",)
+
+
+def test_play_playlist_library_flag(fake_run):
+    call(
+        build_server(ServerConfig()),
+        "play_playlist",
+        {"speaker": "Kitchen", "name": "Pilates", "library": True},
+    )
+    assert actions(fake_run)[1] == "add_library_playlist_to_queue"
+
+
+def test_set_volume_routes(fake_run):
+    s = build_server(ServerConfig())
+    call(s, "set_volume", {"speaker": "K", "level": 20})
+    assert fake_run.call_args.args[1:] == ("volume", "20")
+    call(s, "set_volume", {"speaker": "K", "change": -5, "group": True})
+    assert fake_run.call_args.args[1:] == ("group_relative_volume", "-5")
+    call(s, "set_volume", {"speaker": "K"})
+    assert fake_run.call_args.args[1:] == ("volume",)
+    assert call_raw(s, "set_volume", {"speaker": "K", "level": 101}).is_error
+    assert call_raw(s, "set_volume", {"speaker": "K", "level": 5, "change": 1}).is_error
+
+
+def test_mute_routes(fake_run):
+    s = build_server(ServerConfig())
+    call(s, "mute", {"speaker": "K", "on": False, "group": True})
+    assert fake_run.call_args.args[1:] == ("group_mute", "off")
+    call(s, "mute", {"speaker": "K"})
+    assert fake_run.call_args.args[1:] == ("mute",)
+
+
+def test_playback_unreachable_speaker_is_tool_error(fake_run):
+    fake_run.return_value = (1, "", "Error: speaker 'Attic' not found")
+    assert call_raw(
+        build_server(ServerConfig()),
+        "playback",
+        {"speaker": "Attic", "command": "pause"},
+    ).is_error
+
+
+def test_everyday_tools_reject_all_speaker(fake_run):
+    s = build_server(ServerConfig())
+    for _all in ("_all_", "_ALL_"):
+        res = call_raw(s, "playback", {"speaker": _all, "command": "pause"})
+        assert res.is_error and "run_sequence" in res.content[0].text
+    assert call_raw(s, "get_queue", {"speaker": "_all_"}).is_error
+    assert not fake_run.called
+
+
+def test_read_only_mode_has_only_read_tools():
+    names = tool_names(build_server(ServerConfig(read_only=True)))
+    assert "play_playlist" not in names and "now_playing" in names
+    assert "run_action" not in names and names <= READ_ONLY_TOOLS
+    assert {"now_playing", "list_favourites", "search_library", "get_queue"} <= names
+
+
+def test_favourite_descriptions_mention_favorites():
+    tools = list_tools(build_server(ServerConfig()))
+    assert "favorites" in tools["list_favourites"].description
+    assert "favorites" in tools["play_favourite"].description
+
+
+def test_annotations():
+    tools = list_tools(build_server(ServerConfig()))
+    assert tools["now_playing"].annotations.read_only_hint is True
+    assert tools["play_playlist"].annotations.destructive_hint is True
+    assert tools["playback"].annotations.destructive_hint is False
+    assert "replaces" in tools["play_playlist"].description
+
+
+def test_play_from_library_call_sequence(fake_run):
+    results = {"search_tracks": "1 track", "queue_search_result_number": "7\n"}
+    fake_run.side_effect = lambda dev, action, *a, **k: (
+        0,
+        results.get(action, ""),
+        "",
+    )
+    call(
+        build_server(ServerConfig()),
+        "play_from_library",
+        {"speaker": "Kitchen", "query": "Yesterday"},
+    )
+    assert actions(fake_run) == [
+        "search_tracks",
+        "queue_search_result_number",
+        "play_from_queue",
+    ]
+    assert fake_run.call_args.args[2:] == ("7",)
+    assert "clear_queue" not in actions(fake_run)
+
+
+def test_play_from_library_album(fake_run):
+    fake_run.return_value = (0, "3", "")
+    call(
+        build_server(ServerConfig()),
+        "play_from_library",
+        {"speaker": "Kitchen", "query": "Abbey Road", "kind": "album"},
+    )
+    assert actions(fake_run)[0] == "search_albums"
+
+
+def test_now_playing_all_coordinators_with_inline_errors(fake_run, monkeypatch):
+    ok = SimpleNamespace(player_name="Kitchen", is_coordinator=True)
+    bad = SimpleNamespace(player_name="Den", is_coordinator=True)
+    member = SimpleNamespace(player_name="Bath", is_coordinator=False)
+    monkeypatch.setattr(
+        mcp_everyday, "get_all_speakers", lambda use_scan=False: [ok, bad, member]
+    )
+
+    def fake(dev, action, *a, **k):
+        return (0, action + "!", "")
+
+    fake_run.side_effect = fake
+    # Make the lookup fail for Den
+    device = SimpleNamespace(player_name="Kitchen", ip_address="1")
+    monkeypatch.setattr(
+        mcp_runner,
+        "get_soco_object",
+        lambda name, **k: (
+            (device, "") if name == "Kitchen" else (None, "Error: Den unreachable")
+        ),
+    )
+    rows = call(build_server(ServerConfig()), "now_playing")
+    assert rows[0] == {
+        "speaker": "Kitchen",
+        "track": "track!",
+        "playback": "playback!",
+        "volume": "volume!",
+    }
+    assert rows[1] == {"speaker": "Den", "error": "Error: Den unreachable"}
+    assert len(rows) == 2
+
+
+def test_now_playing_one_speaker(fake_run):
+    r = call(build_server(ServerConfig()), "now_playing", {"speaker": "Kitchen"})
+    assert r["speaker"] == "Kitchen" and r["volume"] == "done"
+
+
+def test_list_favourites_uses_first_speaker_and_errors_without_one(
+    fake_run, monkeypatch
+):
+    s = build_server(ServerConfig())
+    monkeypatch.setattr(mcp_everyday, "get_all_speakers", lambda use_scan=False: [])
+    res = call_raw(s, "list_favourites")
+    assert res.is_error and "No speakers found" in res.content[0].text
+    monkeypatch.setattr(
+        mcp_everyday,
+        "get_all_speakers",
+        lambda use_scan=False: [SimpleNamespace(player_name="Kitchen")],
+    )
+    call(s, "list_favourites", {"kind": "radio"})
+    assert fake_run.call_args.args[1] == "favourite_radio_stations"
+    call(s, "search_library", {"query": "abba", "kind": "albums"})
+    assert fake_run.call_args.args[1:] == ("search_albums", "abba")

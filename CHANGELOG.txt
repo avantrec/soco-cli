@@ -3,6 +3,9 @@ v0.4.94   - New MCP server ('sonos-mcp-server'), installed with
             General tools run any action, background or sequence command, or
             macro; without '--allow-destructive' they refuse actions that
             change stored settings (queue, favourites, playlists, alarms, etc.)
+            Everyday tools cover playback, volume, favourites, playlists,
+            library search, the queue and grouping ('play_playlist' replaces
+            the queue)
           - HTTP API server: return an error result (exit code 1) instead of
             an HTTP 500 when a speaker can't be reached
           - Use an SPDX license expression in the package metadata; building

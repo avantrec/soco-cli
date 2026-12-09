@@ -21,6 +21,7 @@ from soco_cli import __version__, action_catalogue, api, macros, mcp_runner
 from soco_cli.api import get_all_speakers
 from soco_cli.async_ops import ActiveAsyncOps
 from soco_cli.config_dir import get_config_dir
+from soco_cli.mcp_everyday import register_everyday
 from soco_cli.mcp_safety import check_action, check_command_line
 
 try:
@@ -42,6 +43,10 @@ READ_ONLY_TOOLS = {
     "list_actions",
     "describe_action",
     "list_macros",
+    "now_playing",
+    "list_favourites",
+    "search_library",
+    "get_queue",
 }
 
 logger = logging.getLogger(__name__)
@@ -318,6 +323,7 @@ def build_server(
     """
     server = MCPServer("soco-cli", instructions=INSTRUCTIONS, version=__version__)
     _register_discovery(server, config)
+    register_everyday(server, config, _tool)
     _register_general(server, config, ops)
     return server
 
