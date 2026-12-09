@@ -2,6 +2,7 @@ v0.4.94   - HTTP API server: return an error result (exit code 1) instead of
             an HTTP 500 when a speaker can't be reached
           - Use an SPDX license expression in the package metadata; building
             from source now requires Python 3.9 or later
+          - Requires SoCo v0.32.6 or later
 v0.4.93   - HTTP API server: fix lost or mixed-up results when requests run
             at the same time; output is now captured per thread
           - Python API: while 'run_command()' or 'get_soco_object()' is
