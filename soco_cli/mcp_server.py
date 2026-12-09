@@ -246,7 +246,9 @@ def _register_general(
         argv = mcp_runner.sonos_argv(tokens, config.use_local)
         if background:
             return mcp_runner.run_background(argv, None, ops)
-        return mcp_runner.run_foreground(argv, min(timeout_s, config.timeout_cap_s))
+        return mcp_runner.run_foreground(
+            argv, max(1, min(timeout_s, config.timeout_cap_s))
+        )
 
     def split_command_line(command_line: str) -> List[str]:
         try:

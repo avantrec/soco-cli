@@ -60,11 +60,18 @@ def resolve_address(speaker: str, use_local: bool) -> str:
 
 
 def sonos_argv(tokens: List[str], use_local: bool) -> List[str]:
-    return [sys.executable, "-m", "soco_cli"] + (["-l"] if use_local else []) + tokens
+    # '--no-env' ignores $SPKR; '--' makes every user token positional, so none
+    # can be taken as an option (e.g. --save-aliases)
+    return (
+        [sys.executable, "-m", "soco_cli", "--no-env"]
+        + (["-l"] if use_local else [])
+        + ["--"]
+        + tokens
+    )
 
 
 def _display(argv: List[str]) -> str:
-    return " ".join(shlex.quote(t) for t in argv[3:])
+    return " ".join(shlex.quote(t) for t in argv[argv.index("--") + 1 :])
 
 
 def run_foreground(argv: List[str], timeout_s: float) -> Dict[str, Any]:

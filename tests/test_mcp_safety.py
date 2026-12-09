@@ -69,3 +69,44 @@ def test_check_command_line_refuses_destructive():
     with pytest.raises(ToolError, match="clear_queue"):
         check_command_line(["Kitchen", "pause", ":", "Kitchen", "cq"], False)
     check_command_line(["Kitchen", "cq"], True)
+
+
+@pytest.mark.parametrize(
+    "cond",
+    [
+        "if_playing",
+        "if_stopped",
+        "if_queue",
+        "if_no_queue",
+        "if_coordinator",
+        "if_not_coordinator",
+    ],
+)
+def test_conditional_does_not_hide_destructive_action(cond):
+    assert refused_actions(["Kitchen", cond, "cq"]) == ["clear_queue"]
+    assert refused_actions(["Kitchen", cond.upper(), "CQ"]) == ["clear_queue"]
+    assert refused_actions([cond, "cq"]) == ["clear_queue"]
+    with pytest.raises(ToolError):
+        check_action(cond, ["cq"], False)
+    with pytest.raises(ToolError):
+        check_command_line(["Kitchen", cond, "cq"], False)
+
+
+def test_nested_conditionals_followed():
+    assert refused_actions(["Kitchen", "if_stopped", "if_queue", "clear_queue"]) == [
+        "clear_queue"
+    ]
+    assert refused_actions(
+        ["K", "if_playing", "if_stopped", "if_no_queue", "if_coordinator", "cq"]
+    ) == ["clear_queue"]
+
+
+def test_conditional_with_args_rule_applies_to_final_action():
+    assert refused_actions(["Kitchen", "if_playing", "status_light", "off"]) == [
+        "status_light"
+    ]
+    assert refused_actions(["Kitchen", "if_playing", "status_light"]) == []
+    assert refused_actions(["Kitchen", "if_playing", "volume", "20"]) == []
+    check_action("if_playing", ["status_light"], False)
+    with pytest.raises(ToolError):
+        check_action("if_playing", ["status_light", "off"], False)

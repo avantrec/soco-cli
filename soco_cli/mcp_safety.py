@@ -36,21 +36,43 @@ def _is_refused(entry: ActionEntry, has_args: bool) -> bool:
     )
 
 
+def _is_conditional(entry: ActionEntry) -> bool:
+    # The 'if_*' actions run their first argument as an action
+    # (action_processor: if_stopped_or_playing, if_coordinator, if_queue)
+    return entry.name.startswith("if_")
+
+
+def _refused_from(segment: List[str], start: int) -> List[str]:
+    """Walk from 'start', following 'if_*' conditionals to the action they run."""
+    refused = []  # type: List[str]
+    index = start
+    while index < len(segment):
+        entry = action_catalogue.lookup(segment[index])
+        if entry is None:
+            break
+        if _is_refused(entry, len(segment) > index + 1):
+            refused.append(entry.name)
+        if not _is_conditional(entry):
+            break
+        index += 1
+    return refused
+
+
 def refused_actions(tokens: List[str]) -> List[str]:
     """Return the canonical names of destructive actions in a command line.
 
     In each segment the action is at position 0 (no speaker, e.g. 'wait') or 1
     (after the speaker). Both positions are checked, so that a speaker named like
-    an action can't hide the real action: the result errs towards refusal.
+    an action can't hide the real action: the result errs towards refusal. The
+    'if_*' conditionals run their first argument as an action, so the scan
+    follows chains of them to the action finally run.
     """
     refused = []  # type: List[str]
     for segment in split_segments(tokens):
         for position in (0, 1):
-            if position >= len(segment):
-                break
-            entry = action_catalogue.lookup(segment[position])
-            if entry is not None and _is_refused(entry, len(segment) > position + 1):
-                refused.append(entry.name)
+            for name in _refused_from(segment, position):
+                if name not in refused:
+                    refused.append(name)
     return refused
 
 
@@ -67,9 +89,9 @@ def check_action(action: str, args: List[str], allow_destructive: bool) -> None:
     """Raise ToolError if 'action' with 'args' is destructive and not allowed."""
     if allow_destructive:
         return
-    entry = action_catalogue.lookup(action)
-    if entry is not None and _is_refused(entry, len(args) > 0):
-        raise _refusal([entry.name])
+    names = _refused_from([action] + list(args), 0)
+    if names:
+        raise _refusal(names)
 
 
 def check_command_line(tokens: List[str], allow_destructive: bool) -> None:

@@ -435,3 +435,71 @@ def test_general_tool_annotations():
         assert ann[n].destructive_hint is True
     assert ann["stop_background"].destructive_hint is False
     assert ann["list_macros"].read_only_hint is True
+
+
+def test_sonos_argv_ignores_env_and_ends_options():
+    argv = mcp_runner.sonos_argv(["Kitchen", "pause"], True)
+    assert argv[3:] == ["--no-env", "-l", "--", "Kitchen", "pause"]
+    assert mcp_runner.sonos_argv(["x"], False)[3:] == ["--no-env", "--", "x"]
+
+
+def test_run_sequence_conditional_cannot_hide_destructive_action(monkeypatch):
+    fake = MagicMock()
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    for line in ("Kitchen if_stopped cq", "Kitchen if_stopped if_queue clear_queue"):
+        res = call_raw(
+            build_server(ServerConfig()), "run_sequence", {"command_line": line}
+        )
+        assert res.is_error and "clear_queue" in res.content[0].text
+    assert not fake.called
+
+
+def test_run_macro_conditional_cannot_hide_destructive_action(tmp_path):
+    (tmp_path / "m.txt").write_text("m = %1 if_playing %2\n")
+    res = call_raw(
+        build_server(ServerConfig(macro_file=str(tmp_path / "m.txt"))),
+        "run_macro",
+        {"name": "m", "args": ["Kitchen", "cq"]},
+    )
+    assert res.is_error and "clear_queue" in res.content[0].text
+
+
+def test_mid_segment_option_reaches_cli_only_after_double_dash(monkeypatch):
+    fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    call(
+        build_server(ServerConfig()),
+        "run_sequence",
+        {"command_line": "Kitchen pause --save-aliases /tmp/x"},
+    )
+    argv = fake.call_args[0][0]
+    assert (
+        argv.index("--") < argv.index("--save-aliases")
+        and "--no-env" in argv[: argv.index("--")]
+    )
+
+
+def test_background_option_in_args_is_after_double_dash(monkeypatch, fake_run):
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [101])
+    call(
+        build_server(ServerConfig(), ops),
+        "run_background",
+        {
+            "speaker": "Kitchen",
+            "action": "wait_stopped_for",
+            "args": ["--save-aliases", "/tmp/x"],
+        },
+    )
+    argv = popen.call_args[0][0]
+    assert "--no-env" in argv and argv.index("--") < argv.index("--save-aliases")
+
+
+def test_run_sequence_timeout_has_minimum_of_one(monkeypatch):
+    fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    call(
+        build_server(ServerConfig()),
+        "run_sequence",
+        {"command_line": "wait 1s", "timeout_s": 0},
+    )
+    assert fake.call_args[1]["timeout"] == 1
