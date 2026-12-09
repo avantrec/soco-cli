@@ -77,6 +77,14 @@
       * [Listing Speakers](#listing-speakers)
       * [Rediscovering Speakers](#rediscovering-speakers)
       * [Inspecting the HTTP API](#inspecting-the-http-api)
+   * [MCP Server](#mcp-server)
+      * [MCP Server Installation](#mcp-server-installation)
+      * [Configuring an MCP Client](#configuring-an-mcp-client)
+      * [The HTTP Transport](#the-http-transport)
+      * [Options for the sonos-mcp-server Command](#options-for-the-sonos-mcp-server-command)
+      * [Safety: Actions that Change Stored Settings](#safety-actions-that-change-stored-settings)
+      * [Macros](#macros)
+      * [MCP Tools](#mcp-tools)
    * [Using SoCo-CLI as a Python Library](#using-soco-cli-as-a-python-library)
       * [Importing the API](#importing-the-api)
       * [Using the API](#using-the-api)
@@ -104,6 +112,8 @@ For interactive command line use, SoCo-CLI provides a powerful [Interactive Shel
 SoCo-CLI can be imported as a streamlined, high-level [API](#using-soco-cli-as-a-python-library) library by other Python programs, and acts as an intermediate abstraction layer between the client program and the underlying SoCo library, simplifying the use of SoCo.
 
 SoCo-CLI can also run as a simple [HTTP API server](#the-soco-cli-http-api-server), providing access to a huge range of actions via simple HTTP requests. (Requires Python 3.7 or above.)
+
+SoCo-CLI can also run as an [**MCP server**](#mcp-server), letting AI assistants such as Claude control Sonos. (Requires Python 3.10 or above; install with `pip install 'soco-cli[mcp]'`.)
 
 SoCo-CLI only uses **local network** (UPnP) interaction with Sonos devices. There is no support for the Sonos cloud API and there is no intention to change this. This means that support for music service content is limited to Sonos Playlists and music service shared links.
 
@@ -1284,6 +1294,135 @@ If using the local speaker cache option, the speaker cache file will be overwrit
 ### Inspecting the HTTP API
 
 The HTTP API can be inspected and tested using its OpenAPI live documentation, at the `/docs` endpoint, e.g.:`http://192.168.0.100:8000/docs`
+
+## MCP Server
+
+(Note that this functionality requires Python 3.10 or above.)
+
+```
+sonos-mcp-server
+soco-mcp-server
+```
+
+SoCo-CLI can run as a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server, so that AI assistants such as Claude Desktop, Claude Code and Cursor can control your Sonos system. The server provides a set of everyday tools (playback, volume, favourites, playlists, library search, the queue and grouping), together with general tools that can run any SoCo-CLI action, sequence of commands or macro.
+
+### MCP Server Installation
+
+Install with the `mcp` extra, which adds the MCP SDK: **`pip install 'soco-cli[mcp]'`**. (If you use `pipx`: `pipx install 'soco-cli[mcp]'`.) The MCP server requires Python 3.10 or above.
+
+### Configuring an MCP Client
+
+By default, the server uses the `stdio` transport: the client starts the server as a subprocess and talks to it over standard input and output. Server logging goes to `stderr`.
+
+**Claude Code**:
+
+```
+claude mcp add sonos -- sonos-mcp-server
+```
+
+**Claude Desktop**: add the server to `claude_desktop_config.json`:
+
+```
+{
+  "mcpServers": {
+    "sonos": {
+      "command": "sonos-mcp-server"
+    }
+  }
+}
+```
+
+**Cursor**: add the server to `.cursor/mcp.json` (or `~/.cursor/mcp.json`):
+
+```
+{
+  "mcpServers": {
+    "sonos": {
+      "command": "sonos-mcp-server"
+    }
+  }
+}
+```
+
+If the client can't find the `sonos-mcp-server` command, use its full path (e.g., the output of `which sonos-mcp-server`). Options can be supplied as additional arguments, e.g. `"args": ["--allow-destructive"]` in the JSON configurations above, or `claude mcp add sonos -- sonos-mcp-server --read-only`.
+
+### The HTTP Transport
+
+To serve MCP over HTTP instead (the "streamable HTTP" transport), use `--transport http`:
+
+```
+sonos-mcp-server --transport http
+```
+
+The server then listens on **127.0.0.1** (localhost only), port **8001**, at the URL path `/mcp`, i.e. `http://127.0.0.1:8001/mcp`. Use `--host`, `--port` and `--path` to change these. Note that the server has no authentication: only bind to a non-local address (e.g., `--host 0.0.0.0`) on a network you trust, and consider using `--read-only`.
+
+### Options for the `sonos-mcp-server` Command
+
+- **`--transport {stdio,http}`**: The MCP transport to use. Default: `stdio`.
+- **`--host <host>`**: HTTP transport only: the address to bind to. Default: `127.0.0.1`.
+- **`--port <port>`**: HTTP transport only: the port to listen on. Default: `8001`.
+- **`--path <path>`**: HTTP transport only: the URL path. Default: `/mcp`.
+- **`--use-local-speaker-list, -l`**: Use the local speaker cache instead of speaker discovery (see [Cached Discovery](#cached-discovery)).
+- **`--subnets <subnets_list>`**: With `-l` only: a comma separated list (without spaces) of the networks or IP addresses to search when the speaker cache is created or refreshed. Ignored (with a message) if `-l` is not used.
+- **`--macros <file>`**: The macro definition file. Default: `macros.txt` in the SoCo-CLI [configuration directory](#configuration-directory).
+- **`--allow-destructive`**: Allow actions that change stored settings (see below). Default: not allowed.
+- **`--read-only`**: Only register the read-only tools (see below).
+- **`--log-level <level>`**: Logging level, written to `stderr`. Default: `WARNING`.
+- **`--version`**: Print the SoCo-CLI version and exit.
+
+### Safety: Actions that Change Stored Settings
+
+AI assistants make mistakes, so by default the server won't let them change your stored Sonos settings or content. Without `--allow-destructive`, the general tools (`run_action`, `run_background`, `run_sequence` and `run_macro`) refuse any action that changes stored settings, with an error that mentions `--allow-destructive`. This covers:
+
+- Favourites: adding, removing and renaming (e.g., `add_current_to_favourites`, `remove_favourite`, `rename_favourite`).
+- Sonos playlists: creating, saving the queue as a playlist, deleting, clearing, and removing tracks (e.g., `create_playlist`, `save_queue`, `delete_playlist`).
+- Alarms: creating, modifying, copying, moving, removing, enabling, disabling and snoozing (e.g., `create_alarm`, `remove_alarm`, `enable_alarm`).
+- The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
+- System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex` and `end_session`.
+- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
+
+The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros.
+
+The everyday tools are exempt from this rule, since each does one well-defined thing. Note, however, that `play_playlist` replaces the contents of the queue, and `play_from_library` adds to it.
+
+Use `--allow-destructive` only if you want the assistant to be able to make these changes. Use `--read-only` for a server that registers only the read-only tools (marked in the table below), which can look at your system but not change it.
+
+### Macros
+
+The `run_macro` and `list_macros` tools use the same macro file format as the HTTP API server: see [Macros: Defining Custom HTTP API Server Actions](#macros-defining-custom-http-api-server-actions). The default macro file is `macros.txt` in the SoCo-CLI [configuration directory](#configuration-directory) (the presence of the file is optional); use `--macros` to specify a different file. The file is re-read each time macros are listed or run.
+
+### MCP Tools
+
+Tools marked "read-only" are the only ones registered when using `--read-only`.
+
+| Tool | Description |
+|---|---|
+| `list_speakers` | (read-only) List the speakers, with model, group coordinator and household. |
+| `rediscover_speakers` | (read-only) Refresh the list of speakers. |
+| `list_actions` | (read-only) List the action categories, or the actions in one category. |
+| `describe_action` | (read-only) Describe an action: category, description, flags, and how to run it. |
+| `now_playing` | (read-only) Show what is playing on one speaker, or on every group. |
+| `playback` | Play, pause, stop, next, previous, or toggle play/pause. |
+| `set_volume` | Get or set a volume, or change it relative to its current value. |
+| `mute` | Mute, unmute or read the mute state of a speaker or group. |
+| `list_favourites` | (read-only) List favourites, favourite radio stations, or playlists. |
+| `play_favourite` | Play a Sonos favourite by name or number. |
+| `play_playlist` | Play a Sonos or music library playlist (replaces the queue). |
+| `search_library` | (read-only) Search the music library for tracks, albums or artists. |
+| `play_from_library` | Search the music library, add the first match to the queue, and play it. |
+| `get_queue` | (read-only) Show a speaker's queue and queue position. |
+| `group` | Add a speaker to another speaker's group. |
+| `ungroup` | Remove a speaker from its group. |
+| `party_mode` | Group all speakers with the given speaker. |
+| `sleep_timer` | Get, set or cancel a sleep timer. |
+| `run_action` | Run any single action on a speaker (subject to the safety rule). |
+| `run_background` | Start a blocking action, e.g. `wait_stopped_for`, in the background. |
+| `stop_background` | Stop the background command for a speaker, or all of them. |
+| `run_sequence` | Run a SoCo-CLI command line, with steps separated by `:`. |
+| `list_macros` | (read-only) List the macros in the macro file. |
+| `run_macro` | Run a macro by name, with arguments. |
+
+Use `list_actions` and `describe_action` to discover what `run_action` can do. Actions that can block for a long time (such as `wait_stopped_for` and `play_file`) are handled by `run_background`, and actions that only make sense in a sequence (such as the `loop` and `if_*` actions) by `run_sequence`.
 
 ## Using SoCo-CLI as a Python Library
 
