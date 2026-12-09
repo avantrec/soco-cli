@@ -1,5 +1,8 @@
 v0.4.94   - New MCP server ('sonos-mcp-server'), installed with
             'pip install soco-cli[mcp]' (Python 3.10+)
+            General tools run any action, background or sequence command, or
+            macro; without '--allow-destructive' they refuse actions that
+            change stored settings (queue, favourites, playlists, alarms, etc.)
           - HTTP API server: return an error result (exit code 1) instead of
             an HTTP 500 when a speaker can't be reached
           - Use an SPDX license expression in the package metadata; building

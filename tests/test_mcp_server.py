@@ -135,3 +135,303 @@ def test_version_works_without_mcp(monkeypatch, capsys):
         mcp_server.main(["--version"])
     out = capsys.readouterr()
     assert e.value.code == 0 and "soco-cli[mcp]" not in out.err and out.out.strip()
+
+
+# General tools
+
+import subprocess  # noqa: E402
+from unittest.mock import MagicMock  # noqa: E402
+
+from soco_cli import mcp_runner  # noqa: E402
+from soco_cli.async_ops import ActiveAsyncOps  # noqa: E402
+
+
+@pytest.fixture
+def fake_run(monkeypatch):
+    device = SimpleNamespace(player_name="Kitchen", ip_address="192.168.0.10")
+    monkeypatch.setattr(mcp_runner, "get_soco_object", lambda *a, **k: (device, ""))
+    monkeypatch.setattr(mcp_runner, "speaker_address", lambda d: d.ip_address)
+    fake = MagicMock(return_value=(0, "done", ""))
+    monkeypatch.setattr(mcp_runner, "run_command", fake)
+    return fake
+
+
+def test_run_action_destructive_refused_by_default_and_allowed_with_flag(fake_run):
+    res = call_raw(
+        build_server(ServerConfig()),
+        "run_action",
+        {"speaker": "Kitchen", "action": "cq"},
+    )
+    assert (
+        res.is_error
+        and "--allow-destructive" in res.content[0].text
+        and not fake_run.called
+    )
+    res = call_raw(
+        build_server(ServerConfig(allow_destructive=True)),
+        "run_action",
+        {"speaker": "Kitchen", "action": "cq"},
+    )
+    assert not res.is_error and fake_run.called
+
+
+def test_run_action_success_result(fake_run):
+    r = call(
+        build_server(ServerConfig()),
+        "run_action",
+        {"speaker": "Kitchen", "action": "volume", "args": ["20"]},
+    )
+    assert r["result"] == "done" and r["args"] == ["20"] and r["exit_code"] == 0
+
+
+def test_run_action_unknown_speaker_is_tool_error(fake_run):
+    fake_run.return_value = (1, "", "Error: speaker 'Kitchn' not found")
+    res = call_raw(
+        build_server(ServerConfig()),
+        "run_action",
+        {"speaker": "Kitchn", "action": "volume"},
+    )
+    assert res.is_error and "not found" in res.content[0].text
+
+
+def test_run_action_exception_is_tool_error(fake_run):
+    fake_run.side_effect = OSError("boom")
+    res = call_raw(
+        build_server(ServerConfig()),
+        "run_action",
+        {"speaker": "Kitchen", "action": "volume"},
+    )
+    assert res.is_error and "boom" in res.content[0].text
+
+
+def test_run_action_points_blocking_and_sequence_only_elsewhere():
+    s = build_server(ServerConfig())
+    assert (
+        "run_background"
+        in call_raw(
+            s, "run_action", {"speaker": "K", "action": "play_file", "args": ["a.mp3"]}
+        )
+        .content[0]
+        .text
+    )
+    assert (
+        "run_sequence"
+        in call_raw(s, "run_action", {"speaker": "K", "action": "tf"}).content[0].text
+    )
+    assert (
+        "run_sequence"
+        in call_raw(s, "run_action", {"speaker": "_all_", "action": "pause"})
+        .content[0]
+        .text
+    )
+    assert (
+        "run_sequence"
+        in call_raw(s, "run_action", {"speaker": "_ALL_", "action": "pause"})
+        .content[0]
+        .text
+    )
+
+
+def test_run_sequence_passes_argv_without_shell(monkeypatch):
+    fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "ok\n", ""))
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    r = call(
+        build_server(ServerConfig()),
+        "run_sequence",
+        {"command_line": '"Test\'s Room" volume 20 : Kitchen pause'},
+    )
+    argv = fake.call_args[0][0]
+    assert argv[-6:] == ["Test's Room", "volume", "20", ":", "Kitchen", "pause"]
+    assert fake.call_args[1].get("shell") is None
+    assert fake.call_args[1]["stdin"] == subprocess.DEVNULL
+    assert r["output"] == "ok"
+
+
+def test_run_sequence_refuses_destructive_segment(monkeypatch):
+    fake = MagicMock()
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    res = call_raw(
+        build_server(ServerConfig()),
+        "run_sequence",
+        {"command_line": "Kitchen pause : Kitchen cq"},
+    )
+    assert res.is_error and "clear_queue" in res.content[0].text and not fake.called
+    res = call_raw(
+        build_server(ServerConfig()), "run_sequence", {"command_line": "-l Kitchen cq"}
+    )
+    assert res.is_error and not fake.called
+
+
+def test_run_sequence_failure_includes_output(monkeypatch):
+    fake = MagicMock(
+        return_value=subprocess.CompletedProcess([], 1, "", "Error: nope\n")
+    )
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    res = call_raw(
+        build_server(ServerConfig()), "run_sequence", {"command_line": "Kitchen pause"}
+    )
+    assert res.is_error and "nope" in res.content[0].text
+
+
+def test_run_sequence_timeout_kills_and_reports():
+    res = call_raw(
+        build_server(ServerConfig()),
+        "run_sequence",
+        {"command_line": "wait 10s", "timeout_s": 1},
+    )
+    assert res.is_error and "Timed out" in res.content[0].text
+
+
+def test_run_sequence_timeout_is_capped(monkeypatch):
+    fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    call(
+        build_server(ServerConfig(timeout_cap_s=5)),
+        "run_sequence",
+        {"command_line": "wait 1s", "timeout_s": 500},
+    )
+    assert fake.call_args[1]["timeout"] == 5
+
+
+def _background_setup(monkeypatch, fake_run, pids):
+    ops = ActiveAsyncOps()
+    popen = MagicMock(side_effect=[SimpleNamespace(pid=p) for p in pids])
+    monkeypatch.setattr(mcp_runner.subprocess, "Popen", popen)
+    kill = MagicMock()
+    monkeypatch.setattr("soco_cli.async_ops._kill", kill)
+    return ops, popen, kill
+
+
+def test_second_background_for_same_speaker_stops_first(monkeypatch, fake_run):
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [101, 102])
+    server = build_server(ServerConfig(), ops)
+    args = {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]}
+    call(server, "run_background", args)
+    call(server, "run_background", args)
+    assert kill.call_args[0][0] == 101
+    assert ops.get_async_pid("192.168.0.10") == 102
+
+
+def test_background_popen_uses_devnull(monkeypatch, fake_run):
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [101])
+    r = call(
+        build_server(ServerConfig(), ops),
+        "run_background",
+        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]},
+    )
+    kw = popen.call_args[1]
+    assert kw["stdin"] == kw["stdout"] == kw["stderr"] == subprocess.DEVNULL
+    assert popen.call_args[0][0][-3:] == ["192.168.0.10", "wait_stopped_for", "10s"]
+    assert r["pid"] == 101
+
+
+def test_run_background_rejects_non_blocking(fake_run):
+    res = call_raw(
+        build_server(ServerConfig()),
+        "run_background",
+        {"speaker": "Kitchen", "action": "volume"},
+    )
+    assert res.is_error and "run_action" in res.content[0].text
+
+
+def test_stop_background(monkeypatch, fake_run):
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [101])
+    server = build_server(ServerConfig(), ops)
+    call(
+        server,
+        "run_background",
+        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]},
+    )
+    r = call(server, "stop_background", {"speaker": "Kitchen"})
+    assert r["stopped"] == 1 and kill.call_args[0][0] == 101
+    assert call(server, "stop_background", {"speaker": "Kitchen"})["stopped"] == 0
+
+
+def test_list_macros_missing_file_is_empty(tmp_path):
+    assert (
+        call(
+            build_server(ServerConfig(macro_file=str(tmp_path / "none.txt"))),
+            "list_macros",
+            {},
+        )
+        == []
+    )
+
+
+def test_list_macros_reloads_each_call(tmp_path):
+    f = tmp_path / "m.txt"
+    f.write_text("a = %1 pause\n")
+    server = build_server(ServerConfig(macro_file=str(f)))
+    assert call(server, "list_macros", {}) == [
+        {"name": "a", "definition": "%1 pause", "arg_count": 1}
+    ]
+    f.write_text("a = %1 pause\nb = Kitchen play\n")
+    assert [m["name"] for m in call(server, "list_macros", {})] == ["a", "b"]
+
+
+def test_run_macro_refuses_destructive_expansion(tmp_path, monkeypatch):
+    (tmp_path / "m.txt").write_text("wipe = %1 clear_queue\n")
+    fake = MagicMock()
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(
+        "soco_cli.mcp_server.macros.substitute_speaker_ips",
+        MagicMock(side_effect=AssertionError("no lookups")),
+    )
+    res = call_raw(
+        build_server(ServerConfig(macro_file=str(tmp_path / "m.txt"))),
+        "run_macro",
+        {"name": "wipe", "args": ["Kitchen"]},
+    )
+    assert res.is_error and "clear_queue" in res.content[0].text and not fake.called
+
+
+def test_run_macro_separator_argument_cannot_smuggle_destructive_action(tmp_path):
+    (tmp_path / "m.txt").write_text("m = %1 pause %2 %3 %4\n")
+    res = call_raw(
+        build_server(ServerConfig(macro_file=str(tmp_path / "m.txt"))),
+        "run_macro",
+        {"name": "m", "args": ["Kitchen", ":", "Kitchen", "cq"]},
+    )
+    assert res.is_error and "clear_queue" in res.content[0].text
+
+
+def test_run_macro_runs_expansion(tmp_path, monkeypatch):
+    (tmp_path / "m.txt").write_text("quiet = %1 volume 5\n")
+    fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(
+        "soco_cli.mcp_server.macros.substitute_speaker_ips", lambda line, **k: line
+    )
+    call(
+        build_server(ServerConfig(macro_file=str(tmp_path / "m.txt"))),
+        "run_macro",
+        {"name": "quiet", "args": ["Kitchen"]},
+    )
+    assert fake.call_args[0][0][-3:] == ["Kitchen", "volume", "5"]
+
+
+def test_run_macro_unknown_name(tmp_path):
+    (tmp_path / "m.txt").write_text("a = Kitchen play\n")
+    res = call_raw(
+        build_server(ServerConfig(macro_file=str(tmp_path / "m.txt"))),
+        "run_macro",
+        {"name": "zzz"},
+    )
+    assert res.is_error and "list_macros" in res.content[0].text
+
+
+def test_read_only_mode_exposes_only_list_macros():
+    names = tool_names(build_server(ServerConfig(read_only=True)))
+    assert "list_macros" in names and names <= READ_ONLY_TOOLS
+    assert "run_action" not in names
+
+
+def test_general_tool_annotations():
+    async def fn(c):
+        return {t.name: t.annotations for t in (await c.list_tools()).tools}
+
+    ann = _run(build_server(ServerConfig()), fn)
+    for n in ("run_action", "run_background", "run_sequence", "run_macro"):
+        assert ann[n].destructive_hint is True
+    assert ann["stop_background"].destructive_hint is False
+    assert ann["list_macros"].read_only_hint is True

@@ -8,15 +8,20 @@ protocol. Log to stderr.
 """
 
 import argparse
+import atexit
 import logging
 import os
+import re
+import shlex
 import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from soco_cli import __version__, action_catalogue, api
+from soco_cli import __version__, action_catalogue, api, macros, mcp_runner
 from soco_cli.api import get_all_speakers
+from soco_cli.async_ops import ActiveAsyncOps
 from soco_cli.config_dir import get_config_dir
+from soco_cli.mcp_safety import check_action, check_command_line
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -36,7 +41,10 @@ READ_ONLY_TOOLS = {
     "rediscover_speakers",
     "list_actions",
     "describe_action",
+    "list_macros",
 }
+
+logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
 SoCo-CLI controls Sonos speakers on the local network.
@@ -170,10 +178,145 @@ def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
         return result
 
 
-def build_server(config: ServerConfig) -> "MCPServer":
-    """Build the MCP server, registering tools as closures over 'config'."""
+def _register_general(
+    server: "MCPServer", config: ServerConfig, ops: Optional[ActiveAsyncOps] = None
+) -> None:
+    if ops is None:
+        ops = ActiveAsyncOps()
+
+    def known_action(action: str) -> Any:
+        return action_catalogue.lookup(action)
+
+    @_tool(server, config, read_only=False, destructive=True)
+    def run_action(
+        speaker: str, action: str, args: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        """Run one action on one speaker (see describe_action). Not for blocking/sequence-only actions."""
+        args = list(args or [])
+        entry = known_action(action)
+        if speaker.strip().lower() == "_all_" or (entry and entry.sequence_only):
+            raise ToolError(
+                "'_all_' and sequence-only actions can't be used with run_action; use run_sequence"
+            )
+        if entry and entry.blocking:
+            raise ToolError(
+                "'{}' blocks until it completes; use run_background".format(entry.name)
+            )
+        check_action(action, args, config.allow_destructive)
+        return mcp_runner.run_action(speaker, action, args, config.use_local)
+
+    @_tool(server, config, read_only=False, destructive=True)
+    def run_background(
+        speaker: str, action: str, args: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        """Start a blocking action (e.g. wait_stopped_for) in the background; replaces an earlier one."""
+        args = list(args or [])
+        entry = known_action(action)
+        if entry is None:
+            raise ToolError(
+                "Unknown action '{}'. Use list_actions to see the available actions.".format(
+                    action
+                )
+            )
+        if entry.sequence_only:
+            raise ToolError(
+                "'{}' is sequence-only; use run_sequence".format(entry.name)
+            )
+        if not entry.blocking:
+            raise ToolError("'{}' doesn't block; use run_action".format(entry.name))
+        check_action(action, args, config.allow_destructive)
+        address = mcp_runner.resolve_address(speaker, config.use_local)
+        argv = mcp_runner.sonos_argv([address, action] + args, config.use_local)
+        return mcp_runner.run_background(argv, address, ops)
+
+    @_tool(server, config, read_only=False, destructive=False)
+    def stop_background(speaker: Optional[str] = None) -> Dict[str, Any]:
+        """Stop the background command for a speaker, or all background commands if no speaker is given."""
+        if speaker is None:
+            return {"stopped": ops.stop_all_processes()}
+        address = mcp_runner.resolve_address(speaker, config.use_local)
+        return {"stopped": 0 if ops.stop_async_process(address) is None else 1}
+
+    def run_tokens(
+        tokens: List[str], timeout_s: int, background: bool
+    ) -> Dict[str, Any]:
+        if not tokens:
+            raise ToolError("Empty command line")
+        check_command_line(tokens, config.allow_destructive)
+        argv = mcp_runner.sonos_argv(tokens, config.use_local)
+        if background:
+            return mcp_runner.run_background(argv, None, ops)
+        return mcp_runner.run_foreground(argv, min(timeout_s, config.timeout_cap_s))
+
+    def split_command_line(command_line: str) -> List[str]:
+        try:
+            return shlex.split(command_line)
+        except ValueError as e:
+            raise ToolError("Can't parse command line: {}".format(e))
+
+    @_tool(server, config, read_only=False, destructive=True)
+    def run_sequence(
+        command_line: str, timeout_s: int = 60, background: bool = False
+    ) -> Dict[str, Any]:
+        """Run a SoCo-CLI command line, e.g. 'Kitchen volume 20 : wait 5s : Kitchen pause' (':' separates steps)."""
+        return run_tokens(split_command_line(command_line), timeout_s, background)
+
+    def load_macro_file() -> Dict[str, str]:
+        found = {}  # type: Dict[str, str]
+        macros.load_macros(found, config.macro_file, log=logger.info)
+        return found
+
+    @_tool(server, config, read_only=True, destructive=False)
+    def list_macros() -> List[Dict[str, Any]]:
+        """List the macros defined in the macro file (reloaded on each call)."""
+        rows = []
+        for name, definition in load_macro_file().items():
+            if name == "__":
+                continue
+            numbers = [int(n) for n in re.findall(r"%(\d+)", definition)]
+            rows.append({
+                "name": name,
+                "definition": definition,
+                "arg_count": max(numbers, default=0),
+            })
+        return rows
+
+    @_tool(server, config, read_only=False, destructive=True)
+    def run_macro(
+        name: str,
+        args: Optional[List[str]] = None,
+        timeout_s: int = 60,
+        background: bool = False,
+    ) -> Dict[str, Any]:
+        """Run a macro by name with positional arguments (see list_macros)."""
+        found = load_macro_file()
+        if name not in found:
+            raise ToolError(
+                "Unknown macro '{}'. Use list_macros to see the available macros.".format(
+                    name
+                )
+            )
+        line = macros.substitute_variables(
+            found[name], tuple(args or []), log=logger.info
+        )
+        # Check the expanded command line before any speaker lookups
+        check_command_line(split_command_line(line), config.allow_destructive)
+        line = macros.substitute_speaker_ips(
+            line, use_local=config.use_local, log=logger.info
+        )
+        return run_tokens(split_command_line(line), timeout_s, background)
+
+
+def build_server(
+    config: ServerConfig, ops: Optional[ActiveAsyncOps] = None
+) -> "MCPServer":
+    """Build the MCP server, registering tools as closures over 'config'.
+
+    'ops' tracks background processes; the caller stops them at exit (see main()).
+    """
     server = MCPServer("soco-cli", instructions=INSTRUCTIONS, version=__version__)
     _register_discovery(server, config)
+    _register_general(server, config, ops)
     return server
 
 
@@ -255,7 +398,10 @@ def main(argv: Optional[List[str]] = None) -> None:
     if config.use_local and config.subnets:
         _setup_local_speakers(config)
 
-    server = build_server(config)
+    ops = ActiveAsyncOps()
+    # MCPServer's lifespan is per session on some transports; use atexit instead
+    atexit.register(ops.stop_all_processes)
+    server = build_server(config, ops)
     if args.transport == "http":
         server.run(
             "streamable-http",
