@@ -1,4 +1,5 @@
-"""Tests for action_processor.py.
+"""
+Tests for action_processor.py.
 
 Covers pure helpers, output formatters, and action-processing functions
 that can be exercised without a live Sonos network.
@@ -1216,8 +1217,10 @@ def _added_item(speaker):
 
 
 def _use_real_favorites(speaker):
-    """Route favorites.add() through SoCo's real implementation, mocking only
-    the UPnP call, and return the mock CreateObject."""
+    """
+    Route favorites.add() through SoCo's real implementation, mocking only
+    the UPnP call, and return the mock CreateObject.
+    """
     soco = MagicMock()
     soco.contentDirectory.CreateObject.return_value = {"ObjectID": "FV:2/99"}
     speaker.favorites = Favorites(soco)

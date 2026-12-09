@@ -25,8 +25,10 @@ from soco_cli.speakers import create_soco, parse_speaker_address, speaker_addres
 
 
 def event_unsubscribe(sub):
-    """Unsubscribe from events, with a try/catch wrapper, and a pause
-    introduced to yield the thread."""
+    """
+    Unsubscribe from events, with a try/catch wrapper, and a pause
+    introduced to yield the thread.
+    """
 
     logging.info("Unsubscribing '{}'".format(sub))
     try:
@@ -186,7 +188,8 @@ def create_time_from_str(time_str):
 
 
 def convert_to_seconds(time_str):
-    """Convert a time string to seconds.
+    """
+    Convert a time string to seconds.
     time_str can be one of Nh, Nm or Ns, or of the form HH:MM:SS
     :raises ValueError
     """
@@ -300,7 +303,8 @@ def _queue_entry_has_uri(speaker, index, uri):
 
 
 def remove_queue_entry(speaker, queue_index, uri):
-    """Remove the queue entry for 'uri'. It's expected at 'queue_index', but
+    """
+    Remove the queue entry for 'uri'. It's expected at 'queue_index', but
     the queue may have changed meanwhile, in which case search for it.
     """
     try:
@@ -384,7 +388,8 @@ def sig_handler(signal_received, frame):
 
 
 class RewindableList(Sequence):
-    """This is a just-enough-implementation class to provide a list
+    """
+    This is a just-enough-implementation class to provide a list
     that can be rewound during iteration.
     """
 
@@ -872,7 +877,8 @@ def get_readline_history():
 
 
 def pretty_print_values(items, indent=2, separator=":", spacing=3, sort_by_key=False):
-    """Print a list of keys and values.
+    """
+    Print a list of keys and values.
 
     Args:
         items (dict): The keys and values to print.
@@ -900,7 +906,8 @@ def pretty_print_values(items, indent=2, separator=":", spacing=3, sort_by_key=F
 
 
 def playback_state(state):
-    """Generate user-friendly playback states.
+    """
+    Generate user-friendly playback states.
 
     Args:
         state (str): The Sonos-supplied state string.
@@ -951,7 +958,8 @@ def forget_event_sub(sub):
 
 
 def unsub_remembered_event_sub(sub):
-    """Unsubscribe from one subscription, if it's still remembered.
+    """
+    Unsubscribe from one subscription, if it's still remembered.
 
     Use this (not unsub_all_remembered_event_subs()) to clean up after an
     action: other threads may have subscriptions of their own.
@@ -972,7 +980,8 @@ def unsub_all_remembered_event_subs():
 
 
 def find_by_name(items, name):
-    """Find an item by strict then fuzzy match on its .title attribute.
+    """
+    Find an item by strict then fuzzy match on its .title attribute.
 
     Returns the first matched item, or None if not found.
     """

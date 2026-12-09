@@ -1,4 +1,5 @@
-"""The main command processing module.
+"""
+The main command processing module.
 
 This module requires refactoring, improvements to its argument handling,
 and needs to be converted to a Class.
@@ -113,7 +114,8 @@ def print_list_header(prefix, name):
 
 
 def get_current_queue_position(speaker, tracks=None):
-    """Find the current queue position and whether a speaker is playing
+    """
+    Find the current queue position and whether a speaker is playing
     from the queue.
 
     'is_playing' will be reported correctly in most, but not all, cases.
@@ -743,9 +745,11 @@ def play_favourite_number(speaker, action, args, soco_function, use_local_speake
 
 
 def find_favourite_to_modify(speaker, favourite, favourite_number=None):
-    """Find a single favourite by name or by number, for actions that modify
+    """
+    Find a single favourite by name or by number, for actions that modify
     favourites. Unlike 'play_favourite', a fuzzy name match must be unique.
-    Returns a (favourite, error_message) tuple."""
+    Returns a (favourite, error_message) tuple.
+    """
 
     fs = speaker.music_library.get_sonos_favorites(complete_result=True)
 
@@ -807,9 +811,11 @@ def rename_favourite(speaker, action, args, soco_function, use_local_speaker_lis
 
 
 def add_to_favourites_core(speaker, item, title=None):
-    """Add a DIDL item to the Sonos favourites. Returns a (success,
+    """
+    Add a DIDL item to the Sonos favourites. Returns a (success,
     error_message) tuple. Raises FavoritesFullError if the favourites list
-    is full."""
+    is full.
+    """
     try:
         favourite = speaker.favorites.add(item, title=title)
     except FavoritesAlreadyAddedError:
@@ -892,9 +898,11 @@ def _protocol_info_for_uri(uri):
 
 
 def _item_with_resource(metadata, uri):
-    """Create a DIDL item from a metadata string, adding a resource for 'uri'
+    """
+    Create a DIDL item from a metadata string, adding a resource for 'uri'
     if the metadata doesn't include a playable one. Returns None if the
-    metadata can't be parsed."""
+    metadata can't be parsed.
+    """
     try:
         item = from_didl_string(metadata)[0]
     except Exception as e:
@@ -908,8 +916,10 @@ def _item_with_resource(metadata, uri):
 
 
 def get_current_item(speaker):
-    """Return a DIDL item for what the speaker is playing, suitable for adding
-    as a favourite. Returns an (item, error_message) tuple."""
+    """
+    Return a DIDL item for what the speaker is playing, suitable for adding
+    as a favourite. Returns an (item, error_message) tuple.
+    """
     media_info = speaker.avTransport.GetMediaInfo([("InstanceID", 0)])
     current_uri = media_info["CurrentURI"]
     logging.info("Current URI: '{}'".format(current_uri))
@@ -957,9 +967,11 @@ def add_current_to_favourites(
 
 
 def get_sharelink_item(speaker, sharelink, title):
-    """Return a DIDL item for a music service sharelink, suitable for adding
+    """
+    Return a DIDL item for a music service sharelink, suitable for adding
     as a favourite. Only containers (albums, playlists, shows) are supported.
-    Returns an (item, error_message) tuple."""
+    Returns an (item, error_message) tuple.
+    """
     container_prefix = "x-rincon-cpcontainer:"
     for service in ShareLinkPlugin(speaker).services:
         if not service.canonical_uri(sharelink):
@@ -1329,8 +1341,10 @@ def remove_from_queue(speaker, action, args, soco_function, use_local_speaker_li
 
 
 def _contiguous_blocks(numbers):
-    """Return a list of (start, length) tuples, one for each run of
-    consecutive integers in the sorted list 'numbers'."""
+    """
+    Return a list of (start, length) tuples, one for each run of
+    consecutive integers in the sorted list 'numbers'.
+    """
     blocks = []
     for number in numbers:
         if blocks and number == blocks[-1][0] + blocks[-1][1]:
@@ -2286,7 +2300,8 @@ def if_queue(speaker, action, args, soco_function, use_local_speaker_list):
 
 @one_parameter
 def cue_favourite(speaker, action, args, soco_function, use_local_speaker_list):
-    """Shortcut to mute, play favourite, stop favourite, and unmute.
+    """
+    Shortcut to mute, play favourite, stop favourite, and unmute.
     Preserve the mute state
     """
     if not speaker.is_coordinator:

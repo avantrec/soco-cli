@@ -1,4 +1,5 @@
-"""The SoCo-CLI API.
+"""
+The SoCo-CLI API.
 
 Provides a few simple, high-level functions that allow the features of SoCo-CLI
 to be used in other programs.
@@ -46,7 +47,8 @@ _captures_lock = threading.Lock()
 
 
 class _ThreadLocalStream:
-    """Stands in for sys.stdout or sys.stderr.
+    """
+    Stands in for sys.stdout or sys.stderr.
 
     Writes go to the calling thread's capture buffer if it has one, otherwise
     to the stream that was in place when the proxy was installed. All other
@@ -78,9 +80,11 @@ class _ThreadLocalStream:
 
 
 def _begin_capture() -> None:
-    """Count a new capture, and install the proxies if they are not in place.
+    """
+    Count a new capture, and install the proxies if they are not in place.
     Checked on every capture, since other code may assign to sys.stdout or
-    sys.stderr while another capture is in progress."""
+    sys.stderr while another capture is in progress.
+    """
     global _active_captures
     with _captures_lock:
         stdout, stderr = sys.stdout, sys.stderr
@@ -95,9 +99,11 @@ def _begin_capture() -> None:
 
 
 def _end_capture() -> None:
-    """Count the end of a capture. When no captures are left on any thread,
+    """
+    Count the end of a capture. When no captures are left on any thread,
     put back the streams that the proxies replaced. A stream that other code
-    has replaced in the meantime is left as it is."""
+    has replaced in the meantime is left as it is.
+    """
     global _active_captures
     with _captures_lock:
         _active_captures -= 1
@@ -111,10 +117,12 @@ def _end_capture() -> None:
 
 
 def _end_thread_capture(stdout: bool = True, stderr: bool = True) -> None:
-    """Stop capturing output on the calling thread only. Its writes then go to
+    """
+    Stop capturing output on the calling thread only. Its writes then go to
     the original streams. Captures on other threads continue. Use this
     instead of assigning sys.__stdout__ to sys.stdout, which would end the
-    captures on all threads."""
+    captures on all threads.
+    """
     if stdout:
         _capture.stdout = None
     if stderr:
@@ -128,7 +136,8 @@ def run_command(
     use_local_speaker_list: bool = False,
     redirect_io: bool = True,
 ) -> Tuple[int, str, str]:
-    """Use SoCo-CLI to run a sonos command.
+    """
+    Use SoCo-CLI to run a sonos command.
 
     The exit code, output string and error message string are returned as a
     three-tuple. If the exit code is non-zero, the error message will be
@@ -217,8 +226,10 @@ def _run_command(
     output: Optional[StringIO] = None,
     error: Optional[StringIO] = None,
 ) -> Tuple[int, str, str]:
-    """Internal helper for run_command(): runs the command, with stdout and
-    stderr already redirected to 'output' and 'error' if these are supplied."""
+    """
+    Internal helper for run_command(): runs the command, with stdout and
+    stderr already redirected to 'output' and 'error' if these are supplied.
+    """
 
     speaker = None
     exception_error = None
@@ -284,7 +295,8 @@ def _run_command(
 
 
 def set_log_level(log_level: str = "None") -> None:
-    """Convenience function to set up logging.
+    """
+    Convenience function to set up logging.
 
     Args:
         log_level (str): Can be one of None, Critical, Error, Warn, Info, Debug.
@@ -324,7 +336,8 @@ def get_all_speaker_names(use_scan: bool = False) -> list:
 def get_soco_object(
     speaker_name: str, use_local_speaker_list: bool = False
 ) -> Tuple[Union[SoCo, None], str]:
-    """Uses the full set of soco_cli strategies to find a speaker.
+    """
+    Uses the full set of soco_cli strategies to find a speaker.
 
     Args:
         speaker_name (str): The name of the speaker to find.

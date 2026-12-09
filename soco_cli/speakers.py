@@ -34,10 +34,12 @@ DEFAULT_PORT = 1400
 
 
 def speaker_address(speaker):
-    """Return the address of a speaker as 'ip_address', or as
+    """
+    Return the address of a speaker as 'ip_address', or as
     'ip_address:port' if the speaker doesn't use the default port. Players
     such as the Sonos Amp Multi share an IP address, using different ports.
-    Works for both SoCo and SonosDevice objects."""
+    Works for both SoCo and SonosDevice objects.
+    """
     port = getattr(speaker, "port", DEFAULT_PORT)
     if port == DEFAULT_PORT:
         return speaker.ip_address
@@ -45,9 +47,11 @@ def speaker_address(speaker):
 
 
 def parse_speaker_address(address):
-    """Parse a speaker address of the form 'ip_address' or
+    """
+    Parse a speaker address of the form 'ip_address' or
     'ip_address:port'. Returns an (ip_address, port) tuple, or None if
-    'address' is not a valid speaker address."""
+    'address' is not a valid speaker address.
+    """
     ip_address = address
     port = DEFAULT_PORT  # type: int
     if ":" in address:
@@ -64,15 +68,18 @@ def parse_speaker_address(address):
 
 
 def create_soco(ip_address, port=DEFAULT_PORT):
-    """Create a SoCo object, only supplying the port if it's not the default
-    (older SoCo versions don't accept a port argument)."""
+    """
+    Create a SoCo object, only supplying the port if it's not the default
+    (older SoCo versions don't accept a port argument).
+    """
     if port == DEFAULT_PORT:
         return soco.SoCo(ip_address)
     return soco.SoCo(ip_address, port)
 
 
 class Speakers:
-    """A class for discovering Sonos speakers, saving and loading speaker data,
+    """
+    A class for discovering Sonos speakers, saving and loading speaker data,
     and finding speakers by name. An alternative to using SoCo discovery.
     """
 
@@ -267,8 +274,10 @@ class Speakers:
             return None
 
     def discover(self):
-        """Discover the Sonos speakers on the network(s) to which
-        this host is attached."""
+        """
+        Discover the Sonos speakers on the network(s) to which
+        this host is attached.
+        """
         self.clear()
         devices = None
         if not (self._subnets_arg and not self.subnets):

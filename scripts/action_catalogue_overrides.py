@@ -1,4 +1,5 @@
-"""Hand-maintained inputs to the action catalogue generator.
+"""
+Hand-maintained inputs to the action catalogue generator.
 
 Each list holds canonical names (as listed in the README); the generator
 applies the flags to the whole entry, so aliases inherit them.

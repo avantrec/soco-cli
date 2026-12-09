@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Automate the SoCo-CLI release process (see RELEASING.txt).
+"""
+Automate the SoCo-CLI release process (see RELEASING.txt).
 
 Run from the repository root on the 'next_version' branch, once the
 CHANGELOG entry for the version in soco_cli/__init__.py is complete:

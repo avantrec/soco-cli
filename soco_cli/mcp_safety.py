@@ -1,4 +1,5 @@
-"""Safety checks for the MCP server.
+"""
+Safety checks for the MCP server.
 
 Without --allow-destructive, the general tools refuse any action that changes
 stored settings (as marked in the action catalogue). Actions are matched by
@@ -59,7 +60,8 @@ def _refused_from(segment: List[str], start: int) -> List[str]:
 
 
 def refused_actions(tokens: List[str]) -> List[str]:
-    """Return the canonical names of destructive actions in a command line.
+    """
+    Return the canonical names of destructive actions in a command line.
 
     In each segment the action is at position 0 (no speaker, e.g. 'wait') or 1
     (after the speaker). Both positions are checked, so that a speaker named like
@@ -95,7 +97,8 @@ def check_action(action: str, args: List[str], allow_destructive: bool) -> None:
 
 
 def check_command_line(tokens: List[str], allow_destructive: bool) -> None:
-    """Check a tokenised sequence or macro expansion; raise ToolError on refusal.
+    """
+    Check a tokenised sequence or macro expansion; raise ToolError on refusal.
 
     Command-line options are never accepted (they could hide an action from the
     scan); this applies even with --allow-destructive.

@@ -13,7 +13,8 @@ def track_follow(
     break_on_pause: bool = True,
     compact: bool = False,
 ):
-    """Print out the 'track' details each time the track changes.
+    """
+    Print out the 'track' details each time the track changes.
 
     Args:
         speaker (SoCo): The speaker to follow.

@@ -1,4 +1,5 @@
-"""Comprehensive unit tests for SoCo-CLI utilities.
+"""
+Comprehensive unit tests for SoCo-CLI utilities.
 
 Tests cover all pure-Python logic that does not require a live Sonos network:
 time conversion, name matching, the RewindableList sequence, CLIParser, the
@@ -1091,8 +1092,10 @@ class TestAddSharelinkToQueue:
         plugin.add_share_link_to_queue.assert_not_called()
 
     def test_invalid_last_arg_treated_as_uri_not_position(self, capsys):
-        """An unrecognised final arg is validated as a URI, not passed to
-        get_queue_insertion_position."""
+        """
+        An unrecognised final arg is validated as a URI, not passed to
+        get_queue_insertion_position.
+        """
         speaker = _make_speaker()
         plugin = _make_share_link_plugin({SPOTIFY_URI_1})  # INVALID_URI not valid
         with patch("soco_cli.action_processor.ShareLinkPlugin", return_value=plugin):
@@ -1197,8 +1200,10 @@ class TestPlaySharelink:
         speaker.play_from_queue.assert_not_called()
 
     def test_invalid_last_arg_treated_as_uri_not_position(self, capsys):
-        """An unrecognised final arg is validated as a URI, not passed to
-        get_queue_insertion_position."""
+        """
+        An unrecognised final arg is validated as a URI, not passed to
+        get_queue_insertion_position.
+        """
         speaker = _make_speaker()
         plugin = _make_share_link_plugin({SPOTIFY_URI_1})  # INVALID_URI not valid
         with patch("soco_cli.action_processor.ShareLinkPlugin", return_value=plugin):

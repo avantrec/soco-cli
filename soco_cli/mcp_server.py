@@ -1,4 +1,5 @@
-"""MCP (Model Context Protocol) server for SoCo-CLI.
+"""
+MCP (Model Context Protocol) server for SoCo-CLI.
 
 Requires Python 3.10+ and the 'mcp' extra: pip install 'soco-cli[mcp]'.
 The module imports cleanly without 'mcp'; main() then prints an install hint.
@@ -13,6 +14,7 @@ protocol. Log to stderr.
 
 import argparse
 import atexit
+import inspect
 import logging
 import os
 import re
@@ -98,11 +100,13 @@ class ServerConfig(object):
 def _tool(
     server: "MCPServer", config: ServerConfig, *, read_only: bool, destructive: bool
 ) -> Callable:
-    """Return a decorator that registers a function as a tool on 'server'.
+    """
+    Return a decorator that registers a function as a tool on 'server'.
 
     Sets ToolAnnotations from 'read_only' and 'destructive'. If config.read_only
     is set and the tool isn't read-only, the function is not registered. The
-    tool name and description come from the function name and docstring.
+    tool name and description come from the function name and docstring (with
+    its indentation and surrounding blank lines removed).
     Usage: @_tool(server, config, read_only=True, destructive=False)
     """
     if config.read_only and not read_only:
@@ -110,7 +114,12 @@ def _tool(
     annotations = ToolAnnotations(
         read_only_hint=read_only, destructive_hint=destructive
     )
-    return server.tool(annotations=annotations)
+
+    def register(fn: Callable) -> Callable:
+        description = inspect.cleandoc(fn.__doc__) if fn.__doc__ else None
+        return server.tool(description=description, annotations=annotations)(fn)
+
+    return register
 
 
 def _first_sentence(text: str) -> str:
@@ -369,7 +378,8 @@ def _register_general(
 def build_server(
     config: ServerConfig, ops: "Optional[ActiveAsyncOps]" = None
 ) -> "MCPServer":
-    """Build the MCP server, registering tools as closures over 'config'.
+    """
+    Build the MCP server, registering tools as closures over 'config'.
 
     'ops' tracks background processes; the caller stops them at exit (see main()).
     """
@@ -441,7 +451,8 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
 
 
 def _exit_on_signals(ops):
-    """On SIGTERM or SIGINT (CTRL-C), stop the background commands, then exit.
+    """
+    On SIGTERM or SIGINT (CTRL-C), stop the background commands, then exit.
 
     A normal exit isn't enough: with the stdio transport, shutdown would wait
     for the thread that is blocked reading stdin, and KeyboardInterrupt

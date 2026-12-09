@@ -1162,3 +1162,13 @@ def test_ctrl_c_during_startup_exits_quietly(monkeypatch, capsys):
     assert e.value.code == 130
     captured = capsys.readouterr()
     assert "Traceback" not in captured.err and captured.out == ""
+
+
+def test_tool_descriptions_have_no_docstring_layout():
+    # Multi-line docstrings put the quotes on their own lines: the tool
+    # descriptions must not carry the resulting newlines and indentation
+    s = build_server(ServerConfig())
+    tools = _run(s, lambda c: c.list_tools()).tools
+    for t in tools:
+        assert t.description and t.description == t.description.strip(), t.name
+        assert "\n        " not in t.description, t.name

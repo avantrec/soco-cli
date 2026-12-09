@@ -1,4 +1,5 @@
-"""Determine the directory used for SoCo-CLI's persistent state.
+"""
+Determine the directory used for SoCo-CLI's persistent state.
 
 Resolution order:
 
@@ -28,7 +29,8 @@ def get_config_dir(
     home: Optional[str] = None,
     environ: Optional[Mapping[str, str]] = None,
 ) -> str:
-    """Return the path of the SoCo-CLI config directory (without creating it).
+    """
+    Return the path of the SoCo-CLI config directory (without creating it).
 
     The parameters exist to support testing; by default the current platform,
     home directory and environment are used.
@@ -63,7 +65,8 @@ def get_config_dir(
 
 
 def ensure_config_dir(directory: Optional[str] = None) -> bool:
-    """Create the config directory (and any parents) if it doesn't exist.
+    """
+    Create the config directory (and any parents) if it doesn't exist.
 
     Returns True if the directory exists on return, False otherwise.
     """

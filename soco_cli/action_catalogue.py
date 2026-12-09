@@ -1,4 +1,5 @@
-"""Access to the packaged catalogue of SoCo-CLI actions.
+"""
+Access to the packaged catalogue of SoCo-CLI actions.
 
 The catalogue (action_catalogue.json) is generated from the README by
 scripts/gen_action_catalogue.py.
