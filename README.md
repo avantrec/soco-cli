@@ -379,8 +379,8 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`group_mute`**: Returns the group mute state of a group of speakers, 'on' or 'off'.
 - **`group_mute <on|off>`**: Sets the group mute state of a group of speakers to 'on' or 'off'.
 - **`group_relative_volume <adjustment>` (or `group_rel_vol`, `grv`)**: Raises or lowers the group volume by `<adjustment>` which must be a number from -100 to 100.
-- **`group_volume` (or `group_vol`)**: Returns the current group volume setting of the speaker's group (0 to 100).
-- **`group_volume <volume>` (or `group_vol`)**: Sets the group volume of the speaker's group to `<volume>` (0 to 100). This action operates in the same way as the group volume slider in the Sonos apps. The volume applied to each speaker in the group is scaled by the speaker's current volume.
+- **`group_volume` (or `group_vol`, `gv`)**: Returns the current group volume setting of the speaker's group (0 to 100).
+- **`group_volume <volume>` (or `group_vol`, `gv`)**: Sets the group volume of the speaker's group to `<volume>` (0 to 100). This action operates in the same way as the group volume slider in the Sonos apps. The volume applied to each speaker in the group is scaled by the speaker's current volume.
 - **`group_volume_equalize <volume>` (or `group_volume_equalise`, `gve`)**: Sets the volume of all speakers in a group to the same absolute `<volume>` (0-100).
 - **`loudness`**: Returns the loudness setting of the speaker, 'on' or 'off'.
 - **`loudness <on|off>`**: Sets the loudness setting of the speaker to 'on' or 'off'.
@@ -412,8 +412,8 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`treble <number>`**: Sets the treble setting of the speaker to `<number>`. Values must be between -10 and 10.
 - **`trueplay`**: Returns whether a speaker's Trueplay profile is enabled, 'on' or 'off'.
 - **`trueplay <on|off>`**: Sets whether a speaker's Trueplay profile is enabled. Can only be set to 'on' for speakers that have a current Trueplay tuning profile available.
-- **`volume` (or `vol`)**: Returns the current volume setting of the speaker (0 to 100).
-- **`volume <volume>` (or `vol`)**: Sets the volume of the speaker to `<volume>` (0 to 100).
+- **`volume` (or `vol`, `v`)**: Returns the current volume setting of the speaker (0 to 100).
+- **`volume <volume>` (or `vol`, `v`)**: Sets the volume of the speaker to `<volume>` (0 to 100).
 
 ### Playback Control
 
@@ -431,7 +431,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`pause_all`**: Pause playback on all speakers in the system. (Note: only pauses speakers that are in the same Sonos Household.)
 - **`pauseplay`** (or **`playpause`**): Inverts a playing/paused state: if a speaker is currently playing, it will be paused or stopped; if a speaker is paused or stopped, playback will be started.
 - **`play`** (or **`start`**): Start playback.
-- **`play_directory <directory_name> <options>`** (or **`play_dir`**): Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.
+- **`play_directory <directory_name> <options>`** (or **`play_dir`**, **`play_cd`**): Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.
 - **`play_file <filename> ...`** (or **`play_local_file`**): Play MP3, M4A, MP4, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.
 - **`play_from_queue <track>`** (or **`play_queue`, `pfq`, `pq`**): Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played.
 - **`play_m3u <m3u_file> <options>`** (or **`play_local_m3u`**): Plays a local M3U/M3U8 playlist consisting of local audio files (in supported audio formats). Can be followed by options `p` to print each filename before it plays, and/or `s` to shuffle the playlist, or `r` to play a single, random track from the playlist. (If using multiple options, concatenate them: e.g., `ps`.) Example: `sonos Study play_m3u my_playlist.m3u ps`. Add the `i` option to invoke **interactive** mode, which allows use of the keyboard to go to the (N)ext track, to (P)ause, or to (R)esume playback.
@@ -464,9 +464,9 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 When adding items to the queue, the default is to add the items at the end of the queue unless an optional **`<position>`** parameter is supplied, which can take one of the following values:
 
 - An **integer** queue position. If this is <= 0, the position will be set to 1; if greater than the end of the current queue, this will be set to the end of the queue.
-- **`start`** or **`first`**: insert at the start of the queue (equivalent to `1`).
-- **`play_next`** or **`next`**: Insert at the current queue playback position unless the queue is being used for playback, in which case the item is added directly after the currently playing track, and will play next.
-- **`end`** or **`last`**: Insert at the end of the queue -- which is the default if the `position` parameter is not supplied.
+- The keywords **`start`** or **`first`**: insert at the start of the queue (equivalent to `1`).
+- The keywords **`play_next`** or **`next`**: Insert at the current queue playback position unless the queue is being used for playback, in which case the item is added directly after the currently playing track, and will play next.
+- The keywords **`end`** or **`last`**: Insert at the end of the queue -- which is the default if the `position` parameter is not supplied.
 
 Examples:
 
@@ -484,16 +484,16 @@ The available actions are:
 - **`add_playlist_to_queue <playlist_name> [<position>]`** (or **`queue_playlist`, `add_pl_to_queue`, `apq`**): Add `<playlist_name>` to the queue. Name matching is case-insensitive, and will work on partial matches.
 - **`add_library_playlist_to_queue <playlist_name> [<position>]`** (or **`alpq`**): As above, but targets local library imported playlists instead of Sonos playlists.
 - **`add_sharelink_to_queue <sharelink> [<sharelink2> ...] [<position>]`** (or **`sharelink`**): Add one or more **Spotify**, **Tidal**, **Deezer**, or **Apple Music** links (for tracks, albums, playlists, etc.) to the queue. Returns the queue position of the first track added. Multiple sharelinks are added in order; an optional position applies to the first, and the rest are appended.
-- **`add_uri_to_queue <uri> [<position>]`** Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.
+- **`add_uri_to_queue <uri> [<position>]`** (or **`auq`**): Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.
 - **`clear_queue`** (or **`cq`**): Clears the current queue
-- **`list_queue`** (or **`lq`, `q`**): List the tracks in the queue
-- **`list_queue <track_number>`** (or **`lq`, `q`**): List the track in the queue at position `<track_number>`
+- **`list_queue`** (or **`lq`, `q`, `queue`**): List the tracks in the queue
+- **`list_queue <track_number>`** (or **`lq`, `q`, `queue`**): List the track in the queue at position `<track_number>`
 - **`move_in_queue <track_number> <new_position>`** (or **`miq`**): Move the track at `<track_number>` so that it is at `<new_position>` in the queue. Track numbers start from 1. E.g., `move_in_queue 12 1` makes track 12 the first track in the queue.
 - **`play_from_queue <track_number, or 'current', or 'last_added', or 'last', or 'random'>`** (or **`pfq`, `pq`**): Play `<track_number>` from the queue. Track numbers start from 1. If no `<track_number>` is provided, play starts from the beginning of the queue. If `current` is provided, play starts at the current queue position. If `last_added` is provided, play starts from the queue position of the last added track or set of tracks. If `last` is provided, the last track in the queue is played. If `random` is provided, playback will start at a random queue position.
 - **`queue_album <album_name> [<position>]`** (or **`qa`**): Add `<album_name>` from the local library to the queue. If multiple (fuzzy) matches are found for the album name, a random match will be chosen.
 - **`queue_length`** (or **`ql`**): Return the length of the current queue.
 - **`queue_position`** (or **`qp`**): Return the current queue position.
-- **`queue_search_results <search_result_numbers> [<position>]`** (or **`qsr`**): Queue one or more items from the list of items returned by the last search performed, at the end of the queue by default. Search result numbers start from 1, and can be supplied as single integers, sequences (e.g., '4,7,3'), ranges (e.g., '5-10'), or 'all' (for all tracks). Note: do not use spaces either side of the commas and dashes. Sequences and ranges can be mixed, e.g., '1,3-6,10'.
+- **`queue_search_results <search_result_numbers> [<position>]`** (or **`qsr`**, **`queue_search_result_number`**, **`queue_search_number`**, **`qsn`**, **`queue_multiple_search_results`**, **`qmsr`**): Queue one or more items from the list of items returned by the last search performed, at the end of the queue by default. Search result numbers start from 1, and can be supplied as single integers, sequences (e.g., '4,7,3'), ranges (e.g., '5-10'), or 'all' (for all tracks). Note: do not use spaces either side of the commas and dashes. Sequences and ranges can be mixed, e.g., '1,3-6,10'.
 - **`queue_track <track_name> [<position>]`** (or **`qt`**): Add `<track_name>` from the local library to the queue. If multiple (fuzzy) matches are found for the track name, a random match will be chosen. Optionally, `next` or `play_next` can be added to insert the track at the next_play position in the queue. The queue position of the track will be returned.
 - **`remove_current_track_from_queue` (or `rctfq`)**: Remove from the queue the track at the current queue position. If the track is playing, this will have the effect of stopping playback and starting to play the next track. (If the last track in the queue is playing, playback will stop and the previous track will start to play.)
 - **`remove_last_track_from_queue <count>` (or `rltfq`)**: Removes the last `<count>` tracks from the queue. If `<count>` is omitted, the last track is removed.
@@ -544,7 +544,7 @@ The following operate on the stations in TuneIn's 'My Radio Stations' list.
 
 - **`add_satellite_speakers <left_rear_speaker> <right_rear_speaker>`** (or **`add_satellites`**): Bonds `<left_rear_speaker>` and `<right_rear_speaker>` as rear satellite speakers to the target soundbar. The target speaker must be a soundbar. Example: `sonos "Arc" add_satellites "Era 100 L" "Era 100 R"`.
 - **`group <master_speaker>`(or `g`)**: Groups the speaker with `<master_speaker>`, which acts as the coordinator.
-- **`multi_group <slave_speaker> [<slave_speaker> ...]`**: Groups one or more speakers with the target speaker, which acts as the coordinator.
+- **`multi_group <slave_speaker> [<slave_speaker> ...]`** (or **`mg`**): Groups one or more speakers with the target speaker, which acts as the coordinator.
 - **`pair <right_hand_speaker>`**: Creates a stereo pair, where the target speaker becomes the left-hand speaker of the pair and `<right_hand_speaker>` becomes the right-hand of the pair. Can be used to pair dissimilar Sonos devices (e.g., to stereo-pair a Play:1 with a One). The left-hand speaker becomes the coordinator speaker, and the stereo pair will adopt its name.
 - **`party_mode` (or `party`)**: Adds all speakers in the system into a single group. The target speaker becomes the group coordinator. Remove speakers individually using `ungroup`, or use `ungroup_all`.
 - **`separate_satellite_speakers`** (or **`separate_satellites`**): Removes all bonded satellite speakers from the target soundbar. The target speaker must be a soundbar. Note: this will reset the Trueplay tuning for the device.
@@ -625,11 +625,12 @@ The actions below search the Sonos Music library.
 - **`reindex`**: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway.
 - **`reboot_count`**: Returns the number of times a speaker has been rebooted.
 - **`rename <new_name>`**: Rename the speaker.
-- **`state`** (or **`status`, `playback`**): Returns the current playback state for the speaker, one of: `PAUSED_PLAYBACK`, `PLAYING`, `STOPPED`, or `TRANSITIONING`.
+- **`state`** (or **`status`, `playback`, `playback_state`**): Returns the current playback state for the speaker, one of: `PAUSED_PLAYBACK`, `PLAYING`, `STOPPED`, or `TRANSITIONING`.
 - **`status_light` (or `light`)**: Returns the state of the speaker's status light, 'on' or 'off'.
 - **`status_light <on|off>` (or `light`)**: Switch the speaker's status light on or off.
 - **`sysinfo`**: Prints a table of information about all speakers in the system.
-- **`zones` (or `visible_zones`, `rooms`, `visible_rooms`)**: Prints a simple list of comma separated visible zone/room names, each in double quotes. Use **`all_zones` (or `all_rooms`)** to return all devices including ones not visible in the Sonos controller apps.
+- **`zones` (or `visible_zones`, `rooms`, `visible_rooms`)**: Prints a simple list of comma separated visible zone/room names, each in double quotes.
+- **`all_zones`** (or **`all_rooms`**): As `zones`, but returns all devices, including ones not visible in the Sonos controller apps.
 
 ## Multiple Sequential Commands
 

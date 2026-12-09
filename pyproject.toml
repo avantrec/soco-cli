@@ -38,6 +38,9 @@
     include-package-data = false
     packages = ["soco_cli"]
 
+[tool.setuptools.package-data]
+    soco_cli = ["action_catalogue.json"]
+
 [tool.setuptools.dynamic.version]
     attr = "soco_cli.__init__.__version__"
 
