@@ -1111,10 +1111,26 @@ def test_sigterm_stops_background_commands_then_exits(monkeypatch):
     exits = []
     monkeypatch.setattr(mcp_server.os, "_exit", exits.append)
     ops = MagicMock()
-    mcp_server._exit_on_sigterm(ops)
+    mcp_server._exit_on_signals(ops)
     installed[signal.SIGTERM](signal.SIGTERM, None)
     ops.stop_all_processes.assert_called_once_with()
     assert exits == [128 + signal.SIGTERM]
+
+
+def test_ctrl_c_stops_background_commands_then_exits_quietly(monkeypatch):
+    import signal
+
+    installed = {}
+    monkeypatch.setattr(
+        mcp_server.signal, "signal", lambda sig, h: installed.update({sig: h})
+    )
+    exits = []
+    monkeypatch.setattr(mcp_server.os, "_exit", exits.append)
+    ops = MagicMock()
+    mcp_server._exit_on_signals(ops)
+    installed[signal.SIGINT](signal.SIGINT, None)
+    ops.stop_all_processes.assert_called_once_with()
+    assert exits == [128 + signal.SIGINT]
 
 
 def test_sigterm_exits_even_if_cleanup_fails(monkeypatch):
@@ -1128,7 +1144,21 @@ def test_sigterm_exits_even_if_cleanup_fails(monkeypatch):
     monkeypatch.setattr(mcp_server.os, "_exit", exits.append)
     ops = MagicMock()
     ops.stop_all_processes.side_effect = OSError("boom")
-    mcp_server._exit_on_sigterm(ops)
+    mcp_server._exit_on_signals(ops)
     with pytest.raises(OSError):
         installed[signal.SIGTERM](signal.SIGTERM, None)
     assert exits == [128 + signal.SIGTERM]
+
+
+def test_ctrl_c_during_startup_exits_quietly(monkeypatch, capsys):
+    # Before the signal handlers are installed (e.g. during speaker discovery
+    # with -l --subnets), CTRL-C raises KeyboardInterrupt: exit quietly
+    def interrupted(config):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(mcp_server, "_setup_local_speakers", interrupted)
+    with pytest.raises(SystemExit) as e:
+        mcp_server.main(["-l", "--subnets", "192.168.0.0/24"])
+    assert e.value.code == 130
+    captured = capsys.readouterr()
+    assert "Traceback" not in captured.err and captured.out == ""

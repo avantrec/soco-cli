@@ -32,6 +32,8 @@ try:
     MCP_AVAILABLE = True
 except ImportError:  # pragma: no cover - depends on the environment
     MCP_AVAILABLE = False
+except KeyboardInterrupt:  # pragma: no cover - CTRL-C while importing (slow-ish)
+    sys.exit(130)
 
 LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
@@ -432,11 +434,12 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _exit_on_sigterm(ops):
-    """On SIGTERM, stop the background commands, then exit.
+def _exit_on_signals(ops):
+    """On SIGTERM or SIGINT (CTRL-C), stop the background commands, then exit.
 
-    A normal exit (sys.exit) isn't enough: shutdown would wait for the stdio
-    transport's thread that is blocked reading stdin, so exit immediately.
+    A normal exit isn't enough: with the stdio transport, shutdown would wait
+    for the thread that is blocked reading stdin, and KeyboardInterrupt
+    produces a traceback from the event loop. So exit immediately and quietly.
     """
 
     def handler(signum, frame):
@@ -445,10 +448,20 @@ def _exit_on_sigterm(ops):
         finally:
             os._exit(128 + signum)
 
-    signal.signal(signal.SIGTERM, handler)
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, handler)
 
 
 def main(argv: Optional[List[str]] = None) -> None:
+    # Once the server is running, the signal handlers deal with CTRL-C; this
+    # covers startup (e.g. speaker discovery), before they're installed
+    try:
+        _main(argv)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+def _main(argv: Optional[List[str]]) -> None:
     args = _parse_args(argv)
     if args.version:
         print(__version__)
@@ -483,7 +496,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     ops = ActiveAsyncOps()
     # MCPServer's lifespan is per session on some transports; use atexit instead
     atexit.register(ops.stop_all_processes)
-    _exit_on_sigterm(ops)
+    _exit_on_signals(ops)
     server = build_server(config, ops)
     if args.transport == "http":
         server.run(
