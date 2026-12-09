@@ -1,4 +1,5 @@
-"""Tests for the HTTP API server (http_api.py).
+"""
+Tests for the HTTP API server (http_api.py).
 
 Covers: ActiveAsyncOps, pure helper functions, macro loading/substitution,
 _process_macro (sync and async), command_core, and FastAPI endpoints via

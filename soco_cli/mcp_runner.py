@@ -1,4 +1,5 @@
-"""Running SoCo-CLI actions and command lines for the MCP server.
+"""
+Running SoCo-CLI actions and command lines for the MCP server.
 
 Never writes to stdout: with the stdio transport it carries the protocol.
 """
@@ -28,7 +29,8 @@ BACKGROUND_LOCK = threading.Lock()
 def run_action(
     speaker: Any, action: str, args: List[str], use_local: bool
 ) -> Dict[str, Any]:
-    """Run one action on one speaker; raise ToolError if it fails.
+    """
+    Run one action on one speaker; raise ToolError if it fails.
 
     'speaker' is a speaker name or IP address, or a SoCo object (which skips
     the lookup).
@@ -164,7 +166,8 @@ BACKGROUND_STARTUP_CHECK_S = 1.0
 def run_background(
     argv: List[str], key: Optional[str], ops: ActiveAsyncOps
 ) -> Dict[str, Any]:
-    """Start a command line in the background and track its PID.
+    """
+    Start a command line in the background and track its PID.
 
     A command that fails within BACKGROUND_STARTUP_CHECK_S is reported as a
     ToolError; one that finishes successfully in that time is reported as

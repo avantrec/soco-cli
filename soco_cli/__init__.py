@@ -1,4 +1,5 @@
-"""SoCo-CLI is a command line control interface for Sonos systems.
+"""
+SoCo-CLI is a command line control interface for Sonos systems.
 
 It is a simplified wrapper around the SoCo python library, as well as providing
 an extensive range of additional features.

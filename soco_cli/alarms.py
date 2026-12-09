@@ -26,7 +26,8 @@ ALARM_OPERATION_DELAY = 1.0
 
 
 def _get_alarms(speaker):
-    """Return the set of alarms for the speaker's Sonos household.
+    """
+    Return the set of alarms for the speaker's Sonos household.
 
     Uses a separate SoCo alarm cache per household, so that operating on
     speakers in more than one household within the same process (chained

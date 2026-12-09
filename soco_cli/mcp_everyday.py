@@ -1,4 +1,5 @@
-"""Everyday tools for the SoCo-CLI MCP server: playback, volume, favourites, library, queue, grouping.
+"""
+Everyday tools for the SoCo-CLI MCP server: playback, volume, favourites, library, queue, grouping.
 
 Never write to stdout in this module: with the stdio transport it carries the
 protocol. These tools are exempt from the destructive-action refusal check.
@@ -117,8 +118,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     def now_playing(
         speaker: Optional[str] = None,
     ) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
-        """Show what is playing (track, playback state, volume) on one speaker, or on every group if no speaker is
-        given. Wraps the track, playback and volume actions."""
+        """
+        Show what is playing (track, playback state, volume) on one speaker, or on every group if no speaker is
+        given. Wraps the track, playback and volume actions.
+        """
         if speaker is not None:
             return snapshot(speaker)
         coordinators = []  # type: List[Any]
@@ -144,8 +147,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         speaker: str,
         command: Literal["play", "pause", "stop", "next", "previous", "pauseplay"],
     ) -> Dict[str, Any]:
-        """Control playback on a speaker: play, pause, stop, next, previous, or pauseplay (toggle). Wraps the action
-        of the same name."""
+        """
+        Control playback on a speaker: play, pause, stop, next, previous, or pauseplay (toggle). Wraps the action
+        of the same name.
+        """
         return run(speaker, command)
 
     @tool(server, config, read_only=False, destructive=False)
@@ -155,9 +160,11 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         change: Optional[Annotated[int, Field(ge=-100, le=100)]] = None,
         group: bool = False,
     ) -> Dict[str, Any]:
-        """Get or set a speaker's volume: 'level' (0-100) sets it, 'change' (e.g. -5) adjusts it, neither reads it.
+        """
+        Get or set a speaker's volume: 'level' (0-100) sets it, 'change' (e.g. -5) adjusts it, neither reads it.
         With group=True it applies to the whole group. Wraps volume, relative_volume, group_volume and
-        group_relative_volume."""
+        group_relative_volume.
+        """
         if level is not None and change is not None:
             raise ToolError("Give either 'level' or 'change', not both")
         prefix = "group_" if group else ""
@@ -171,8 +178,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     def mute(
         speaker: str, on: Optional[bool] = None, group: bool = False
     ) -> Dict[str, Any]:
-        """Mute (on=True), unmute (on=False) or read the mute state of a speaker, or of its group with group=True.
-        Wraps the mute and group_mute actions."""
+        """
+        Mute (on=True), unmute (on=False) or read the mute state of a speaker, or of its group with group=True.
+        Wraps the mute and group_mute actions.
+        """
         action = "group_mute" if group else "mute"
         if on is None:
             return run(speaker, action)
@@ -184,7 +193,8 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
             "favourites", "radio", "playlists", "library_playlists"
         ] = "favourites",
     ) -> Dict[str, Any]:
-        """List Sonos favourites (favorites), favourite radio stations, Sonos playlists or music library playlists.
+        """
+        List Sonos favourites (favorites), favourite radio stations, Sonos playlists or music library playlists.
         Wraps list_favs, favourite_radio_stations, list_playlists and list_library_playlists.
         """
         return run(first_speaker(), LIST_ACTIONS[kind])
@@ -196,9 +206,11 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
 
     @tool(server, config, read_only=False, destructive=True)
     def play_playlist(speaker: str, name: str, library: bool = False) -> Dict[str, Any]:
-        """Play a Sonos playlist (or a music library playlist with library=True) by name. This replaces the
+        """
+        Play a Sonos playlist (or a music library playlist with library=True) by name. This replaces the
         speaker's queue. Wraps clear_queue, add_playlist_to_queue / add_library_playlist_to_queue and
-        play_from_queue."""
+        play_from_queue.
+        """
         check_speaker(speaker)
         # Check the playlist exists before clearing the queue
         if not mcp_runner.playlist_exists(speaker, name, library, config.use_local):
@@ -219,8 +231,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     def search_library(
         query: str, kind: Literal["all", "tracks", "albums", "artists"] = "all"
     ) -> Dict[str, Any]:
-        """Search the music library for tracks, albums or artists (or all). Wraps search_library, search_tracks,
-        search_albums and search_artists."""
+        """
+        Search the music library for tracks, albums or artists (or all). Wraps search_library, search_tracks,
+        search_albums and search_artists.
+        """
         with _SEARCH_LOCK:
             return run(first_speaker(), SEARCH_ACTIONS[kind], query)
 
@@ -228,7 +242,8 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     def play_from_library(
         speaker: str, query: str, kind: Literal["track", "album"] = "track"
     ) -> Dict[str, Any]:
-        """Search the music library, add the first match to the end of the queue and play it. Doesn't clear the
+        """
+        Search the music library, add the first match to the end of the queue and play it. Doesn't clear the
         queue. Wraps search_tracks / search_albums, queue_search_result_number and play_from_queue.
         """
         with _SEARCH_LOCK:
@@ -281,8 +296,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
 
     @tool(server, config, read_only=False, destructive=False)
     def sleep_timer(speaker: str, duration: Optional[str] = None) -> Dict[str, Any]:
-        """Get or set a speaker's sleep timer: a duration such as '30m' or '1h' sets it, 'off' cancels it, none
-        reads it. Wraps the sleep_timer action."""
+        """
+        Get or set a speaker's sleep timer: a duration such as '30m' or '1h' sets it, 'off' cancels it, none
+        reads it. Wraps the sleep_timer action.
+        """
         if duration is None:
             return run(speaker, "sleep_timer")
         return run(speaker, "sleep_timer", duration)

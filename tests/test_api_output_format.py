@@ -1,4 +1,5 @@
-"""Tests for how api.run_command() formats captured output.
+"""
+Tests for how api.run_command() formats captured output.
 
 Single-line output is returned as-is. Multi-line output is returned with a
 leading newline (unless it already starts with a blank line) and a trailing

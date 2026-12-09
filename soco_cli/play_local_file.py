@@ -46,7 +46,8 @@ MIME_TYPES = {
 
 
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
-    """Handle requests in separate threads.
+    """
+    Handle requests in separate threads.
 
     Use the MixIn approach instead of the core ThreadingHTTPServer
     class for backwards compatibility with Python 3.5+

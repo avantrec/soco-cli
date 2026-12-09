@@ -4,7 +4,8 @@ import logging
 
 
 def speaker_name_matches(name_supplied, name_stored):
-    """Matches speaker names.
+    """
+    Matches speaker names.
 
     Returns:
         bool, bool: Returns whether a match is found, and whether

@@ -1,4 +1,5 @@
-"""Generate soco_cli/action_catalogue.json from the README action list.
+"""
+Generate soco_cli/action_catalogue.json from the README action list.
 
 Usage: python scripts/gen_action_catalogue.py [--check] [--output PATH]
 """

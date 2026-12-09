@@ -1,4 +1,5 @@
-"""Tests for the thread safety of api.run_command().
+"""
+Tests for the thread safety of api.run_command().
 
 run_command() captures a command's output per thread: while any command
 runs, proxies replace sys.stdout and sys.stderr and send each write to the
@@ -82,8 +83,10 @@ def test_concurrent_run_command_outputs_are_isolated():
 
 
 def test_concurrent_http_commands_get_their_own_results():
-    """command_core() also prints a log line per request; that line must not
-    land in another request's captured result."""
+    """
+    command_core() also prints a log line per request; that line must not
+    land in another request's captured result.
+    """
     speaker = _make_speaker("Kitchen")
     with patch("soco_cli.http_api.get_speaker", return_value=(speaker, "")):
         with patch("soco_cli.api.process_action", side_effect=_slow_action):
@@ -99,8 +102,10 @@ def test_concurrent_http_commands_get_their_own_results():
 
 
 def test_fast_command_is_not_held_up_by_slow_command():
-    """A long-running action (e.g., wait_stop) must not block other requests,
-    such as the 'pause' that would end it."""
+    """
+    A long-running action (e.g., wait_stop) must not block other requests,
+    such as the 'pause' that would end it.
+    """
     speaker = _make_speaker("Kitchen")
     entered = threading.Event()
     release = threading.Event()
@@ -140,11 +145,13 @@ def test_fast_command_is_not_held_up_by_slow_command():
 
 
 def test_concurrent_http_lookups_and_actions_keep_their_own_stderr():
-    """Requests that overlap in the speaker lookup (get_soco_object()) and in
+    """
+    Requests that overlap in the speaker lookup (get_soco_object()) and in
     the action each get back only their own stderr diagnostics. Discovery is
     mocked below get_soco_object(): half of the lookups fail with a message
     on stderr, the other half find a speaker whose action writes to both
-    streams."""
+    streams.
+    """
 
     class Cache:
         def find(self, name):
@@ -191,8 +198,10 @@ def test_concurrent_http_lookups_and_actions_keep_their_own_stderr():
 
 
 def test_command_log_line_is_one_write():
-    """command_core() writes its log line, newline included, in one write()
-    call, so lines from concurrent requests can't run together."""
+    """
+    command_core() writes its log line, newline included, in one write()
+    call, so lines from concurrent requests can't run together.
+    """
     writes = []
 
     class Recorder:
@@ -253,8 +262,10 @@ def test_original_streams_are_put_back_after_command():
 
 
 def test_failure_before_capture_leaves_no_proxies():
-    """If setting up a capture fails, a later command still puts the original
-    streams back."""
+    """
+    If setting up a capture fails, a later command still puts the original
+    streams back.
+    """
     speaker = _make_speaker("Kitchen")
     stdout, stderr = sys.stdout, sys.stderr
     with patch("soco_cli.api.StringIO", side_effect=MemoryError):
@@ -268,8 +279,10 @@ def test_failure_before_capture_leaves_no_proxies():
 
 
 def test_failure_to_make_proxy_leaves_streams_in_place():
-    """If making the stderr proxy fails, the stdout proxy isn't installed
-    either."""
+    """
+    If making the stderr proxy fails, the stdout proxy isn't installed
+    either.
+    """
     speaker = _make_speaker("Kitchen")
     stdout, stderr = sys.stdout, sys.stderr
     make_proxy = _ThreadLocalStream.__init__
@@ -286,8 +299,10 @@ def test_failure_to_make_proxy_leaves_streams_in_place():
 
 
 def test_stream_replaced_during_command_is_kept():
-    """If code replaces sys.stdout while a command runs, the replacement stays
-    in place after the command."""
+    """
+    If code replaces sys.stdout while a command runs, the replacement stays
+    in place after the command.
+    """
     speaker = _make_speaker("Kitchen")
     replacement = StringIO()
 
@@ -301,9 +316,11 @@ def test_stream_replaced_during_command_is_kept():
 
 
 def test_proxies_stay_while_another_thread_captures():
-    """The proxies are put back only when the last capture on any thread ends.
+    """
+    The proxies are put back only when the last capture on any thread ends.
     Meanwhile, code that checks isatty(), encoding or fileno() on a thread
-    that is not capturing still sees the real stream."""
+    that is not capturing still sees the real stream.
+    """
     with open(os.devnull, "w") as real:
         sys.stdout = real
         during = {}
@@ -323,8 +340,10 @@ def test_proxies_stay_while_another_thread_captures():
 
 
 def test_capture_survives_reset_of_sys_stdout():
-    """Code that resets sys.stdout to sys.__stdout__ must not break later
-    captures."""
+    """
+    Code that resets sys.stdout to sys.__stdout__ must not break later
+    captures.
+    """
     speaker = _make_speaker("Kitchen")
     with patch("soco_cli.api.process_action", side_effect=_slow_action):
         run_command(speaker, "test", "token")
@@ -353,9 +372,11 @@ def test_nested_capture_restores_outer_capture():
 
 
 def _capture_across(reset):
-    """Run a command on another thread that prints, waits while reset() runs
+    """
+    Run a command on another thread that prints, waits while reset() runs
     on this thread, then prints the rest of its line. Return the command's
-    result."""
+    result.
+    """
     speaker = _make_speaker("Kitchen")
     started = threading.Event()
     resumed = threading.Event()
@@ -381,8 +402,10 @@ def _capture_across(reset):
 
 
 def test_signal_handler_does_not_end_capture_on_other_threads(capfd):
-    """The signal handler ends only its own thread's capture. Its message
-    still reaches the console."""
+    """
+    The signal handler ends only its own thread's capture. Its message
+    still reaches the console.
+    """
 
     def handle_sigint():
         # INTERACTIVE makes the handler print a message and return, not exit
@@ -404,8 +427,10 @@ def test_play_file_list_does_not_end_capture_on_other_threads():
 
 
 def test_play_file_list_progress_goes_to_console(tmp_path, capfd):
-    """When run as a command, play_file_list() with options still prints its
-    progress on the console, not into the command's result."""
+    """
+    When run as a command, play_file_list() with options still prints its
+    progress on the console, not into the command's result.
+    """
     speaker = _make_speaker("Kitchen")
     track = tmp_path / "track.mp3"
     track.write_bytes(b"")
@@ -423,9 +448,11 @@ def test_play_file_list_progress_goes_to_console(tmp_path, capfd):
 
 
 def test_log_handler_created_between_commands_keeps_its_stream():
-    """A logging handler created between commands writes to the real stderr.
+    """
+    A logging handler created between commands writes to the real stderr.
     Records logged during a later command go to it, not into the command's
-    error_msg."""
+    error_msg.
+    """
     speaker = _make_speaker("Kitchen")
     logger = logging.getLogger("soco_cli.test_api")
 
@@ -471,9 +498,11 @@ with patch("soco_cli.api.process_action", side_effect=action):
 
 
 def test_default_log_handler_is_not_bound_to_capture():
-    """If logging is not configured, the first command creates the root log
+    """
+    If logging is not configured, the first command creates the root log
     handler. It must write to the real stderr, so that records logged during
-    later commands don't end up in their error_msg."""
+    later commands don't end up in their error_msg.
+    """
     completed = subprocess.run(
         [sys.executable, "-c", _DEFAULT_LOG_HANDLER_SCRIPT],
         capture_output=True,
@@ -519,9 +548,11 @@ with patch("soco_cli.api._get_soco_object", side_effect=lookup), patch(
 
 
 def test_http_server_warnings_stay_out_of_error_msg(tmp_path):
-    """The HTTP server doesn't configure logging, and its startup lookup logs
+    """
+    The HTTP server doesn't configure logging, and its startup lookup logs
     while stderr is captured. Warnings logged during later commands must not
-    go into their error_msg."""
+    go into their error_msg.
+    """
     completed = subprocess.run(
         [
             sys.executable,
@@ -538,8 +569,10 @@ def test_http_server_warnings_stay_out_of_error_msg(tmp_path):
 
 
 def test_proxy_copy_does_not_recurse():
-    """A proxy made without __init__() (as copy.copy() does) must raise
-    AttributeError for its missing private attributes, not recurse."""
+    """
+    A proxy made without __init__() (as copy.copy() does) must raise
+    AttributeError for its missing private attributes, not recurse.
+    """
     proxy = _ThreadLocalStream("stdout", sys.__stdout__)
     copied = copy.copy(proxy)
     assert copied._stream is proxy._stream

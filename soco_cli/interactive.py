@@ -830,7 +830,8 @@ def _rescan(use_local_speaker_list=False, max_scan=False):
 
 
 def _exec(command_args: List[str]) -> bool:
-    """Runs a command as a subprocess, in its own shell.
+    """
+    Runs a command as a subprocess, in its own shell.
 
     Args:
         command_args (list): The command to execute.
@@ -883,7 +884,8 @@ def _exec_action(speaker_ip: str, action: str, args: List[str]) -> bool:
 
 
 def _exec_command_line(command_line: str) -> None:
-    """Runs a sonos command line as a subprocess, in its own shell.
+    """
+    Runs a sonos command line as a subprocess, in its own shell.
 
     Args:
         command_line (str): The command line to execute.
@@ -916,7 +918,8 @@ def _exec_loop(
     remaining_sequences: RewindableList,
     use_local: bool,
 ) -> bool:
-    """If there's a loop statement, run the actions in a subprocess.
+    """
+    If there's a loop statement, run the actions in a subprocess.
 
     Args:
         speaker (SoCo, None): The speaker to which the command is targeted, or

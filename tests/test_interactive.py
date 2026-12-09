@@ -1,4 +1,5 @@
-"""Tests for interactive.py.
+"""
+Tests for interactive.py.
 
 Covers pure helpers and logic-bearing functions that can be exercised
 without a running REPL or live Sonos network.
