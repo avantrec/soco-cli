@@ -123,3 +123,15 @@ def test_main_without_mcp_prints_install_hint(monkeypatch, capsys):
 
 def test_default_macro_file_is_in_config_dir():
     assert ServerConfig().macro_file == os.path.join(get_config_dir(), "macros.txt")
+
+
+def test_default_port_is_8001():
+    assert mcp_server._parse_args([]).port == 8001
+
+
+def test_version_works_without_mcp(monkeypatch, capsys):
+    monkeypatch.setattr(mcp_server, "MCP_AVAILABLE", False)
+    with pytest.raises(SystemExit) as e:
+        mcp_server.main(["--version"])
+    out = capsys.readouterr()
+    assert e.value.code == 0 and "soco-cli[mcp]" not in out.err and out.out.strip()

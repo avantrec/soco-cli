@@ -197,7 +197,7 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     parser.add_argument(
         "--host", default="127.0.0.1", help="HTTP transport: host to bind to"
     )
-    parser.add_argument("--port", type=int, default=8000, help="HTTP transport: port")
+    parser.add_argument("--port", type=int, default=8001, help="HTTP transport: port")
     parser.add_argument("--path", default="/mcp", help="HTTP transport: URL path")
     parser.add_argument(
         "-l",
@@ -230,14 +230,14 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
 
 
 def main(argv: Optional[List[str]] = None) -> None:
-    if not MCP_AVAILABLE:
-        print(INSTALL_HINT, file=sys.stderr)
-        sys.exit(1)
-
     args = _parse_args(argv)
     if args.version:
         print(__version__)
         sys.exit(0)
+
+    if not MCP_AVAILABLE:
+        print(INSTALL_HINT, file=sys.stderr)
+        sys.exit(1)
 
     logging.basicConfig(level=args.log_level.upper(), stream=sys.stderr)
 
