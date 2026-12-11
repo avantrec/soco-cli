@@ -644,6 +644,8 @@ The actions below search the Sonos Music library.
 - **`status_light` (or `light`)**: Returns the state of the speaker's status light, 'on' or 'off'.
 - **`status_light <on|off>` (or `light`)**: Switch the speaker's status light on or off.
 - **`sysinfo`**: Prints a table of information about all speakers in the system.
+- **`update <nowait>`**: Updates the speaker's software, if an update is available. Only the target speaker is updated. By default, waits for the update to complete, showing its progress (S2 speakers only), and then confirms the speaker's new software version; this can take several minutes. Use `nowait` to start the update and return immediately. Requires SoCo v0.33.0 or later.
+- **`update_status <cached>`**: Shows the speaker's installed software version, the latest version available for it, and whether an update is available. Use `cached` to use the update information the speaker already has, instead of asking the Sonos update server for the latest. Requires SoCo v0.33.0 or later.
 - **`zones` (or `visible_zones`, `rooms`, `visible_rooms`)**: Prints a simple list of comma separated visible zone/room names, each in double quotes.
 - **`all_zones`** (or **`all_rooms`**): As `zones`, but returns all devices, including ones not visible in the Sonos controller apps.
 

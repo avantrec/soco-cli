@@ -61,6 +61,7 @@ DESTRUCTIVE_ALWAYS = [
     "rename",
     "reindex",
     "end_session",
+    "update",
 ]
 
 # Actions that read a setting when called without arguments, and change it
@@ -90,6 +91,7 @@ BLOCKING = [
     "wait_end_track",
     "wait_stopped_for",
     "wait_stopped_for_not_pause",
+    "update",
 ]
 
 SEQUENCE_ONLY = sorted(COMMAND_LINE_ONLY) + [

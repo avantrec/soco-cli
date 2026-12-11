@@ -1671,6 +1671,24 @@
       "sequence_only": false
     },
     {
+      "aliases": [],
+      "blocking": true,
+      "category": "Speaker and Sonos System Information",
+      "description": "Updates the speaker's software, if an update is available. Only the target speaker is updated. By default, waits for the update to complete, showing its progress (S2 speakers only), and then confirms the speaker's new software version; this can take several minutes. Use `nowait` to start the update and return immediately. Requires SoCo v0.33.0 or later.",
+      "destructive": "always",
+      "name": "update",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Shows the speaker's installed software version, the latest version available for it, and whether an update is available. Use `cached` to use the update information the speaker already has, instead of asking the Sonos update server for the latest. Requires SoCo v0.33.0 or later.",
+      "destructive": "never",
+      "name": "update_status",
+      "sequence_only": false
+    },
+    {
       "aliases": [
         "visible_zones",
         "rooms",

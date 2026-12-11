@@ -2958,6 +2958,152 @@ def reboot_count(speaker, action, args, soco_function, use_local_speaker_list):
     return True
 
 
+# How long to wait for a speaker to come back with its new software version
+# after an update, and how often to check
+UPDATE_CONFIRM_TIMEOUT = 300
+UPDATE_CONFIRM_INTERVAL = 5
+
+
+def _get_update_status(speaker, cached_only=False):
+    """
+    Get a speaker's software update status, reporting any error.
+
+    Returns the UpdateStatus, or None if there's an error.
+    """
+    try:
+        status = speaker.check_for_update(cached_only=cached_only)
+    except AttributeError:
+        error_report("Software updates require SoCo v0.33.0 or later")
+        return None
+    except Exception as e:
+        error_report(
+            "Unable to check for a software update for '{}': {}".format(
+                speaker.player_name, e
+            )
+        )
+        return None
+    if status is None:
+        error_report(
+            "Speaker '{}' did not provide software update information".format(
+                speaker.player_name
+            )
+        )
+    return status
+
+
+@zero_or_one_parameter
+def update_status(speaker, action, args, soco_function, use_local_speaker_list):
+    if len(args) == 1 and args[0].lower() != "cached":
+        parameter_type_error(action, "'cached' (optional)")
+        return False
+    status = _get_update_status(speaker, cached_only=len(args) == 1)
+    if status is None:
+        return False
+    print("Installed version: {}".format(status.installed_version))
+    print("Latest version:    {}".format(status.latest_version))
+    print("Update available:  {}".format("yes" if status.update_available else "no"))
+    return True
+
+
+def _confirm_update(speaker, version):
+    """
+    Wait for a speaker to come back after an update, and check its version.
+    """
+    deadline = time.monotonic() + UPDATE_CONFIRM_TIMEOUT
+    installed = None
+    while True:
+        try:
+            installed = speaker.get_speaker_info(
+                refresh=True, timeout=UPDATE_CONFIRM_INTERVAL
+            )["software_version"]
+            if installed == version:
+                print("Updated to version {}".format(version))
+                return True
+        except Exception as e:
+            logging.info("Speaker not yet available after update: {}".format(e))
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(UPDATE_CONFIRM_INTERVAL)
+
+    if installed is None:
+        error_report(
+            "Speaker '{}' did not come back after the update".format(
+                speaker.player_name
+            )
+        )
+    else:
+        error_report(
+            "Speaker '{}' reports version {}, not {}".format(
+                speaker.player_name, installed, version
+            )
+        )
+    return False
+
+
+@zero_or_one_parameter
+def update(speaker, action, args, soco_function, use_local_speaker_list):
+    if len(args) == 1 and args[0].lower() != "nowait":
+        parameter_type_error(action, "'nowait' (optional)")
+        return False
+    wait = len(args) == 0
+
+    status = _get_update_status(speaker)
+    if status is None:
+        return False
+    if not status.update_available:
+        print(
+            "Speaker '{}' is up to date (version {})".format(
+                speaker.player_name, status.installed_version
+            )
+        )
+        return True
+
+    from soco.update import SoftwareUpdateError, monitor_update  # type: ignore
+
+    try:
+        speaker.begin_software_update(status.update_url)
+    except Exception as e:
+        error_report(
+            "Unable to start the software update for '{}': {}".format(
+                speaker.player_name, e
+            )
+        )
+        return False
+    print(
+        "Updating '{}' from version {} to {}".format(
+            speaker.player_name, status.installed_version, status.latest_version
+        ),
+        flush=True,
+    )
+
+    if not wait:
+        return True
+    if not status.supports_progress:
+        print("This speaker does not report update progress", flush=True)
+        return _confirm_update(speaker, status.latest_version)
+
+    # Report each phase, and progress in steps of 10%
+    last_reported = None
+    try:
+        for progress in monitor_update(speaker.ip_address):
+            reported = (progress.phase, progress.percent // 10)
+            if reported != last_reported:
+                last_reported = reported
+                print(
+                    "{:<12}{:>3}%".format(progress.phase, progress.percent), flush=True
+                )
+    except SoftwareUpdateError as e:
+        error_report(
+            "Software update of '{}' failed: {}".format(speaker.player_name, e)
+        )
+        return False
+    except OSError as e:
+        # The update carries on if progress monitoring fails
+        logging.info("Unable to monitor update progress: {}".format(e))
+
+    return _confirm_update(speaker, status.latest_version)
+
+
 @zero_parameters
 def switch_to_tv(speaker, action, args, soco_function, use_local_speaker_list):
     if speaker.is_soundbar:
@@ -3584,6 +3730,8 @@ actions = {
     "play_sharelink": SonosFunction(play_sharelink, "", True),
     "is_indexing": SonosFunction(is_indexing, "", False),
     "reboot_count": SonosFunction(reboot_count, "", False),
+    "update_status": SonosFunction(update_status, "", False),
+    "update": SonosFunction(update, "", False),
     "play_directory": SonosFunction(play_directory, "", True),
     "play_dir": SonosFunction(play_directory, "", True),
     "play_cd": SonosFunction(play_directory, "", True),  # Undocumented

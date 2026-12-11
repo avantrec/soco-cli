@@ -1,4 +1,11 @@
-v0.5.1    - MCP server: exit cleanly on CTRL-C, including during startup
+v0.5.1    - New actions for Sonos software updates (SoCo >= 0.33.0):
+            - 'update_status [cached]': show the installed and latest
+              software versions, and whether an update is available
+            - 'update [nowait]': update the speaker's software, showing
+              progress (S2 only) and confirming the new version, or just
+              start the update with 'nowait'
+          - Requires SoCo v0.33.0 or later
+          - MCP server: exit cleanly on CTRL-C, including during startup
             (no traceback, and no hang when stdin isn't a terminal),
             stopping any background commands
           - Fix crashes found by type checking, mostly when using the

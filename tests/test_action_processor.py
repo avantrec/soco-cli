@@ -48,6 +48,8 @@ from soco_cli.action_processor import (
     surround_volume,
     switch_to_tv,
     tv_audio_delay,
+    update,
+    update_status,
     volume_actions,
 )
 
@@ -1574,6 +1576,184 @@ class TestSpeechEnhanceLevel:
             actions["speech_enhance_level"].processing_function is speech_enhance_level
         )
         assert actions["speech_level"].processing_function is speech_enhance_level
+
+
+# ===========================================================================
+# update_status / update
+# ===========================================================================
+
+
+def _update_speaker(installed="96.0-78270", latest="97.2-81220", swgen=2):
+    from soco.update import UpdateStatus
+
+    speaker = _make_speaker(player_name="Kitchen", ip_address="192.168.0.10")
+    speaker.check_for_update.return_value = UpdateStatus(
+        installed, latest, "http://update/url", swgen
+    )
+    speaker.get_speaker_info.return_value = {"software_version": latest}
+    return speaker
+
+
+class TestUpdateStatus:
+    def test_update_available(self, capsys):
+        speaker = _update_speaker()
+        assert _call(update_status, speaker, []) is True
+        speaker.check_for_update.assert_called_once_with(cached_only=False)
+        out = capsys.readouterr().out
+        assert "Installed version: 96.0-78270" in out
+        assert "Latest version:    97.2-81220" in out
+        assert "Update available:  yes" in out
+
+    def test_up_to_date(self, capsys):
+        speaker = _update_speaker(installed="97.2-81220")
+        assert _call(update_status, speaker, []) is True
+        assert "Update available:  no" in capsys.readouterr().out
+
+    @pytest.mark.parametrize("arg", ["cached", "CACHED"])
+    def test_cached(self, arg):
+        speaker = _update_speaker()
+        assert _call(update_status, speaker, [arg]) is True
+        speaker.check_for_update.assert_called_once_with(cached_only=True)
+
+    def test_invalid_arg(self, capsys):
+        speaker = _update_speaker()
+        assert _call(update_status, speaker, ["foo"]) is False
+        speaker.check_for_update.assert_not_called()
+        assert "cached" in capsys.readouterr().err
+
+    def test_no_update_information(self, capsys):
+        speaker = _update_speaker()
+        speaker.check_for_update.return_value = None
+        assert _call(update_status, speaker, []) is False
+        assert "Kitchen" in capsys.readouterr().err
+
+    def test_check_fails(self, capsys):
+        from soco.update import UnsupportedModelError
+
+        speaker = _update_speaker()
+        speaker.check_for_update.side_effect = UnsupportedModelError(1, 3)
+        assert _call(update_status, speaker, []) is False
+        assert "doesn't support model 1.3" in capsys.readouterr().err
+
+
+class TestUpdate:
+    @pytest.fixture(autouse=True)
+    def _no_sleep(self, monkeypatch):
+        monkeypatch.setattr("soco_cli.action_processor.time.sleep", lambda _: None)
+
+    def _monitor(self, monkeypatch, progress=(), error=None):
+        from soco.update import UpdateProgress
+
+        def fake_monitor(ip_address):
+            assert ip_address == "192.168.0.10"
+            for phase, percent in progress:
+                yield UpdateProgress(phase, percent)
+            if error is not None:
+                raise error
+
+        monkeypatch.setattr("soco.update.monitor_update", fake_monitor)
+
+    def test_up_to_date(self, capsys):
+        speaker = _update_speaker(installed="97.2-81220")
+        assert _call(update, speaker, []) is True
+        speaker.begin_software_update.assert_not_called()
+        assert "up to date" in capsys.readouterr().out
+
+    def test_invalid_arg(self, capsys):
+        speaker = _update_speaker()
+        assert _call(update, speaker, ["foo"]) is False
+        speaker.check_for_update.assert_not_called()
+        assert "nowait" in capsys.readouterr().err
+
+    def test_nowait(self, monkeypatch, capsys):
+        self._monitor(monkeypatch, error=AssertionError("should not monitor"))
+        speaker = _update_speaker()
+        assert _call(update, speaker, ["nowait"]) is True
+        speaker.begin_software_update.assert_called_once_with("http://update/url")
+        speaker.get_speaker_info.assert_not_called()
+        assert "from version 96.0-78270 to 97.2-81220" in capsys.readouterr().out
+
+    def test_progress_and_confirm(self, monkeypatch, capsys):
+        progress = [
+            ("DOWNLOAD", 0),
+            ("DOWNLOAD", 5),
+            ("DOWNLOAD", 12),
+            ("FLASHWRITE", 60),
+            ("REBOOT", 95),
+        ]
+        self._monitor(monkeypatch, progress)
+        speaker = _update_speaker()
+        assert _call(update, speaker, []) is True
+        out = capsys.readouterr().out
+        assert "DOWNLOAD      0%" in out
+        assert "DOWNLOAD      5%" not in out
+        assert "DOWNLOAD     12%" in out
+        assert "FLASHWRITE   60%" in out
+        assert "REBOOT       95%" in out
+        assert "Updated to version 97.2-81220" in out
+
+    def test_update_error(self, monkeypatch, capsys):
+        from soco.update import SoftwareUpdateError
+
+        self._monitor(
+            monkeypatch, [("DOWNLOAD", 10)], SoftwareUpdateError("DOWNLOAD", "42")
+        )
+        speaker = _update_speaker()
+        assert _call(update, speaker, []) is False
+        speaker.get_speaker_info.assert_not_called()
+        assert "error code 42" in capsys.readouterr().err
+
+    def test_monitoring_fails_update_confirmed(self, monkeypatch, capsys):
+        self._monitor(monkeypatch, error=OSError("refused"))
+        speaker = _update_speaker()
+        assert _call(update, speaker, []) is True
+        assert "Updated to version 97.2-81220" in capsys.readouterr().out
+
+    def test_s1_no_progress(self, monkeypatch, capsys):
+        self._monitor(monkeypatch, error=AssertionError("should not monitor"))
+        speaker = _update_speaker(swgen=1)
+        # Unreachable while rebooting, then old version, then new version
+        speaker.get_speaker_info.side_effect = [
+            OSError("unreachable"),
+            {"software_version": "96.0-78270"},
+            {"software_version": "97.2-81220"},
+        ]
+        assert _call(update, speaker, []) is True
+        out = capsys.readouterr().out
+        assert "does not report update progress" in out
+        assert "Updated to version 97.2-81220" in out
+
+    def test_not_confirmed(self, monkeypatch, capsys):
+        import soco_cli.action_processor as ap
+
+        self._monitor(monkeypatch)
+        monkeypatch.setattr(ap, "UPDATE_CONFIRM_TIMEOUT", 0)
+        speaker = _update_speaker()
+        speaker.get_speaker_info.return_value = {"software_version": "96.0-78270"}
+        assert _call(update, speaker, []) is False
+        assert "reports version 96.0-78270, not 97.2-81220" in capsys.readouterr().err
+
+    def test_not_back(self, monkeypatch, capsys):
+        import soco_cli.action_processor as ap
+
+        self._monitor(monkeypatch)
+        monkeypatch.setattr(ap, "UPDATE_CONFIRM_TIMEOUT", 0)
+        speaker = _update_speaker()
+        speaker.get_speaker_info.side_effect = OSError("unreachable")
+        assert _call(update, speaker, []) is False
+        assert "did not come back" in capsys.readouterr().err
+
+    def test_begin_fails(self, capsys):
+        speaker = _update_speaker()
+        speaker.begin_software_update.side_effect = Exception("UPnP Error 800")
+        assert _call(update, speaker, ["nowait"]) is False
+        assert "UPnP Error 800" in capsys.readouterr().err
+
+    def test_actions_registered(self):
+        from soco_cli.action_processor import actions
+
+        assert actions["update"].processing_function is update
+        assert actions["update_status"].processing_function is update_status
 
 
 # ===========================================================================
