@@ -1,4 +1,5 @@
-v0.5.2    -
+v0.5.2    - Track listings omit an empty artist or album, rather than
+            showing 'Artist: ' or 'Album: ' with no value
 v0.5.1    - New actions for Sonos software updates (SoCo >= 0.33.0):
             - 'update_status [cached]': show the installed and latest
               software versions, and whether an update is available

@@ -167,14 +167,13 @@ def print_tracks(tracks, speaker=None, single_track=False, track_number=None):
     for track in tracks:
         # Assemble available track data
         info_items = OrderedDict()
-        try:
-            info_items["Artist"] = track.creator
-        except AttributeError:
-            pass
-        try:
-            info_items["Album"] = track.album
-        except AttributeError:
-            pass
+        # Skip an artist or album that is unset or empty
+        artist = getattr(track, "creator", None)
+        if artist:
+            info_items["Artist"] = artist
+        album = getattr(track, "album", None)
+        if album:
+            info_items["Album"] = album
         try:
             info_items["Title"] = track.title
         except AttributeError:
@@ -212,10 +211,7 @@ def print_tracks(tracks, speaker=None, single_track=False, track_number=None):
 def print_albums(albums, omit_first=False):
     item_number = 1
     for album in albums:
-        try:
-            artist = album.creator
-        except AttributeError:
-            artist = ""
+        artist = getattr(album, "creator", None) or ""
         try:
             title = album.title
         except AttributeError:

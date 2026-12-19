@@ -304,6 +304,16 @@ class TestPrintTracks:
         assert "Artist" not in out
         assert "Album" not in out
 
+    @pytest.mark.parametrize("value", ["", None])
+    def test_empty_attributes_are_skipped(self, capsys, value):
+        track = _make_track(title="Only Title", creator=value, album=value)
+        print_tracks([track])
+        out = capsys.readouterr().out
+        assert "Only Title" in out
+        assert "Artist" not in out
+        assert "Album" not in out
+        assert "None" not in out
+
     def test_podcast_track_renames_title_field(self, capsys):
         track = _make_track(
             title="Episode 1", item_class="object.item.audioItem.podcast"
@@ -382,6 +392,16 @@ class TestPrintAlbums:
         out = capsys.readouterr().out
         assert "Abbey Road" in out
         assert "Beatles" in out
+
+    def test_missing_or_none_artist_is_blank(self, capsys):
+        missing = self._make_album("Missing")
+        del missing.creator
+        albums = [missing, self._make_album("NoneArtist", None)]
+        print_albums(albums)
+        out = capsys.readouterr().out
+        assert "Album: Missing | Artist: \n" in out
+        assert "Album: NoneArtist | Artist: \n" in out
+        assert "None" not in out.replace("NoneArtist", "")
 
     def test_omit_first(self, capsys):
         albums = [self._make_album("First"), self._make_album("Second")]
