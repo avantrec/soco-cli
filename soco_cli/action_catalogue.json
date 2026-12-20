@@ -414,7 +414,7 @@
       ],
       "blocking": true,
       "category": "Playback Control",
-      "description": "Play MP3, M4A, MP4, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.",
+      "description": "Play MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.",
       "destructive": "never",
       "name": "play_file",
       "sequence_only": false
@@ -669,7 +669,7 @@
       ],
       "blocking": false,
       "category": "Queue Actions",
-      "description": "Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.",
+      "description": "Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.",
       "destructive": "never",
       "name": "add_uri_to_queue",
       "sequence_only": false

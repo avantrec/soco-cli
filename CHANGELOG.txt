@@ -1,5 +1,10 @@
 v0.5.2    - Track listings omit an empty artist or album, rather than
             showing 'Artist: ' or 'Album: ' with no value
+          - 'play_file' supports AAC files, on both S1 and S2, using
+            SoCo's MIME type support. Raw AAC files show no title or
+            duration, and seeking may not work
+          - 'play_file' web server: send the same Content-Type on every
+            platform, rather than relying on the host's MIME types
 v0.5.1    - New actions for Sonos software updates (SoCo >= 0.33.0):
             - 'update_status [cached]': show the installed and latest
               software versions, and whether an update is available

@@ -315,7 +315,7 @@ Albums from local music libraries can also be added to the queue using `sonos <s
 
 ### Audio Files on the Local Filesystem
 
-It's possible to play local audio files in **MP3, M4A, MP4, FLAC, OGG, WMA, WAV, and AIFF** formats directly on your Sonos speakers using the `play_file` (or `play_local_file`) action.
+It's possible to play local audio files in **MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, and AIFF** formats directly on your Sonos speakers using the `play_file` (or `play_local_file`) action. (Raw **AAC** files have no embedded track information, so Sonos shows no title or duration for them, and seeking within the track may not work.)
 
 **Example**: `sonos Lounge play_file mozart.mp3`
 
@@ -447,7 +447,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`pauseplay`** (or **`playpause`**): Inverts a playing/paused state: if a speaker is currently playing, it will be paused or stopped; if a speaker is paused or stopped, playback will be started.
 - **`play`** (or **`start`**): Start playback.
 - **`play_directory <directory_name> <options>`** (or **`play_dir`**, **`play_cd`**): Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.
-- **`play_file <filename> ...`** (or **`play_local_file`**): Play MP3, M4A, MP4, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.
+- **`play_file <filename> ...`** (or **`play_local_file`**): Play MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.
 - **`play_from_queue <track>`** (or **`play_queue`, `pfq`, `pq`**): Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played.
 - **`play_m3u <m3u_file> <options>`** (or **`play_local_m3u`**): Plays a local M3U/M3U8 playlist consisting of local audio files (in supported audio formats). Can be followed by options `p` to print each filename before it plays, and/or `s` to shuffle the playlist, or `r` to play a single, random track from the playlist. (If using multiple options, concatenate them: e.g., `ps`.) Example: `sonos Study play_m3u my_playlist.m3u ps`. Add the `i` option to invoke **interactive** mode, which allows use of the keyboard to go to the (N)ext track, to (P)ause, or to (R)esume playback.
 - **`play_mode` (or `mode`)**: Returns the play mode of the speaker, one of `NORMAL`, `REPEAT_ONE`, `REPEAT_ALL`, `SHUFFLE`, `SHUFFLE_REPEAT_ONE`, or `SHUFFLE_NOREPEAT`.
@@ -499,7 +499,7 @@ The available actions are:
 - **`add_playlist_to_queue <playlist_name> [<position>]`** (or **`queue_playlist`, `add_pl_to_queue`, `apq`**): Add `<playlist_name>` to the queue. Name matching is case-insensitive, and will work on partial matches.
 - **`add_library_playlist_to_queue <playlist_name> [<position>]`** (or **`alpq`**): As above, but targets local library imported playlists instead of Sonos playlists.
 - **`add_sharelink_to_queue <sharelink> [<sharelink2> ...] [<position>]`** (or **`sharelink`**): Add one or more **Spotify**, **Tidal**, **Deezer**, or **Apple Music** links (for tracks, albums, playlists, etc.) to the queue. Returns the queue position of the first track added. Multiple sharelinks are added in order; an optional position applies to the first, and the rest are appended.
-- **`add_uri_to_queue <uri> [<position>]`** (or **`auq`**): Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.
+- **`add_uri_to_queue <uri> [<position>]`** (or **`auq`**): Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.
 - **`clear_queue`** (or **`cq`**): Clears the current queue
 - **`list_queue`** (or **`lq`, `q`, `queue`**): List the tracks in the queue
 - **`list_queue <track_number>`** (or **`lq`, `q`, `queue`**): List the track in the queue at position `<track_number>`
