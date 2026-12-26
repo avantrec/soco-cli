@@ -81,6 +81,8 @@ ACTIONS_TO_EXEC = [
     "play_cd",
     "if_stopped",
     "if_playing",
+    "if_muted",
+    "if_not_muted",
 ]
 
 

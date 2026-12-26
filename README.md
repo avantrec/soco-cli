@@ -765,6 +765,8 @@ sonos <speaker> if_coordinator <action> <parameters>
 sonos <speaker> if_not_coordinator <action> <parameters>
 sonos <speaker> if_queue <action> <parameters>
 sonos <speaker> if_no_queue <action> <parameters>
+sonos <speaker> if_muted <action> <parameters>
+sonos <speaker> if_not_muted <action> <parameters>
 ```
 
 The `if_stopped` modifier will execute the action that follows it only if the speaker is not currently playing. If the speaker is playing, the action will be skipped, and the next command in the sequence (if applicable) will be executed immediately. For example, to set the volume of a speaker back to a default value only if the speaker is not playing, use:
@@ -778,6 +780,10 @@ Similarly, the `if_playing` modifier will execute the action that follows it onl
 The `if_coordinator` modifier will execute the action that follows only if the target speaker is a coordinator. The `if_not_coordinator` modifier will execute the action that follows only if the target speaker is not a coordinator. Note that many actions are automatically redirected to the coordinator speaker, so this modifier may not be required, depending on your use case.
 
 The `if_queue` modifier will execute the action that follows it only if the speaker's queue has one or more items in it. Similarly, the `if_no_queue` modifier will execute the following action only if the speaker's queue is empty.
+
+The `if_muted` modifier will execute the action that follows it only if the target speaker is muted, and the `if_not_muted` modifier only if it's not muted. For example, to skip an announcement if the speaker is muted, use:
+
+`sonos <speaker> if_not_muted announce doorbell.mp3`
 
 Modifiers can be combined and will be evaluated in left to right sequence. All modifiers must be true for the action to be invoked. E.g.:
 

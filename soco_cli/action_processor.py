@@ -2264,6 +2264,31 @@ def if_coordinator(speaker, action, args, soco_function, use_local_speaker_list)
 
 
 @one_or_more_parameters
+def if_muted(speaker, action, args, soco_function, use_local_speaker_list):
+    """
+    Perform the action only if the target speaker is (or is not) muted.
+    """
+    muted = speaker.mute
+    logging.info(
+        "Condition: '{}': Speaker '{}' mute state is {}".format(
+            action, speaker.player_name, muted
+        )
+    )
+    if muted != (action == "if_muted"):
+        logging.info("Action suppressed")
+        return True
+
+    action = args[0]
+    args = args[1:]
+    logging.info(
+        "Action invoked: '{} {} {}'".format(speaker.player_name, action, " ".join(args))
+    )
+    return process_action(
+        speaker, action, args, use_local_speaker_list=use_local_speaker_list
+    )
+
+
+@one_or_more_parameters
 def if_queue(speaker, action, args, soco_function, use_local_speaker_list):
     """
     Perform the action only if the queue is empty or non-empty
@@ -3583,6 +3608,8 @@ actions = {
     "if_not_coordinator": SonosFunction(if_coordinator, ""),
     "if_queue": SonosFunction(if_queue, ""),
     "if_no_queue": SonosFunction(if_queue, ""),
+    "if_muted": SonosFunction(if_muted, ""),
+    "if_not_muted": SonosFunction(if_muted, ""),
     "wait": SonosFunction(process_wait_action, ""),
     "wait_for": SonosFunction(process_wait_action, ""),
     "wait_until": SonosFunction(process_wait_action, ""),

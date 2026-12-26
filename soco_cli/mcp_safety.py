@@ -39,7 +39,8 @@ def _is_refused(entry: ActionEntry, has_args: bool) -> bool:
 
 def _is_conditional(entry: ActionEntry) -> bool:
     # The 'if_*' actions run their first argument as an action
-    # (action_processor: if_stopped_or_playing, if_coordinator, if_queue)
+    # (action_processor: if_stopped_or_playing, if_coordinator, if_queue,
+    # if_muted)
     return entry.name.startswith("if_")
 
 

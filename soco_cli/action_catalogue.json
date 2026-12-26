@@ -1890,6 +1890,24 @@
       "destructive": "never",
       "name": "if_no_queue",
       "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the target speaker is muted.",
+      "destructive": "never",
+      "name": "if_muted",
+      "sequence_only": true
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Sequencing",
+      "description": "Modifier: execute the action that follows only if the target speaker is not muted.",
+      "destructive": "never",
+      "name": "if_not_muted",
+      "sequence_only": true
     }
   ],
   "categories": [

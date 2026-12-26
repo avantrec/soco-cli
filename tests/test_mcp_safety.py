@@ -80,6 +80,8 @@ def test_check_command_line_refuses_destructive():
         "if_no_queue",
         "if_coordinator",
         "if_not_coordinator",
+        "if_muted",
+        "if_not_muted",
     ],
 )
 def test_conditional_does_not_hide_destructive_action(cond):
