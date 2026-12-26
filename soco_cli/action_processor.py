@@ -22,6 +22,7 @@ from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
 from soco_cli import alarms
+from soco_cli.announce import announce_file
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
 from soco_cli.play_local_file_lists import play_directory_files, play_m3u_file
 from soco_cli.speaker_info import print_speaker_table
@@ -167,14 +168,13 @@ def print_tracks(tracks, speaker=None, single_track=False, track_number=None):
     for track in tracks:
         # Assemble available track data
         info_items = OrderedDict()
-        try:
-            info_items["Artist"] = track.creator
-        except AttributeError:
-            pass
-        try:
-            info_items["Album"] = track.album
-        except AttributeError:
-            pass
+        # Skip an artist or album that is unset or empty
+        artist = getattr(track, "creator", None)
+        if artist:
+            info_items["Artist"] = artist
+        album = getattr(track, "album", None)
+        if album:
+            info_items["Album"] = album
         try:
             info_items["Title"] = track.title
         except AttributeError:
@@ -212,10 +212,7 @@ def print_tracks(tracks, speaker=None, single_track=False, track_number=None):
 def print_albums(albums, omit_first=False):
     item_number = 1
     for album in albums:
-        try:
-            artist = album.creator
-        except AttributeError:
-            artist = ""
+        artist = getattr(album, "creator", None) or ""
         try:
             title = album.title
         except AttributeError:
@@ -2267,6 +2264,31 @@ def if_coordinator(speaker, action, args, soco_function, use_local_speaker_list)
 
 
 @one_or_more_parameters
+def if_muted(speaker, action, args, soco_function, use_local_speaker_list):
+    """
+    Perform the action only if the target speaker is (or is not) muted.
+    """
+    muted = speaker.mute
+    logging.info(
+        "Condition: '{}': Speaker '{}' mute state is {}".format(
+            action, speaker.player_name, muted
+        )
+    )
+    if muted != (action == "if_muted"):
+        logging.info("Action suppressed")
+        return True
+
+    action = args[0]
+    args = args[1:]
+    logging.info(
+        "Action invoked: '{} {} {}'".format(speaker.player_name, action, " ".join(args))
+    )
+    return process_action(
+        speaker, action, args, use_local_speaker_list=use_local_speaker_list
+    )
+
+
+@one_or_more_parameters
 def if_queue(speaker, action, args, soco_function, use_local_speaker_list):
     """
     Perform the action only if the queue is empty or non-empty
@@ -2584,6 +2606,19 @@ def play_file(speaker, action, args, soco_function, use_local_speaker_list):
         if not result:
             return False
     return True
+
+
+@one_or_two_parameters
+def announce(speaker, action, args, soco_function, use_local_speaker_list):
+    """Play a local file as an announcement, leaving playback as it was"""
+    volume = None
+    if len(args) == 2:
+        try:
+            volume = int(args[1])
+        except ValueError:
+            parameter_type_error(action, "filename and integer volume (0 to 100)")
+            return False
+    return announce_file(speaker, args[0], volume)
 
 
 @one_or_two_parameters
@@ -3573,6 +3608,8 @@ actions = {
     "if_not_coordinator": SonosFunction(if_coordinator, ""),
     "if_queue": SonosFunction(if_queue, ""),
     "if_no_queue": SonosFunction(if_queue, ""),
+    "if_muted": SonosFunction(if_muted, ""),
+    "if_not_muted": SonosFunction(if_muted, ""),
     "wait": SonosFunction(process_wait_action, ""),
     "wait_for": SonosFunction(process_wait_action, ""),
     "wait_until": SonosFunction(process_wait_action, ""),
@@ -3639,6 +3676,7 @@ actions = {
     "rename": SonosFunction(rename, ""),
     "play_file": SonosFunction(play_file, "", True),
     "play_local_file": SonosFunction(play_file, "", True),
+    "announce": SonosFunction(announce, "", False),
     "play_m3u": SonosFunction(play_m3u, "", True),
     "play_local_m3u": SonosFunction(play_m3u, "", True),
     "add_uri_to_queue": SonosFunction(add_uri_to_queue, "", True),

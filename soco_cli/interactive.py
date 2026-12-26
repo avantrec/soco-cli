@@ -71,6 +71,7 @@ ACTIONS_TO_EXEC = [
     "wait_stopped_for_not_pause",
     "wsfnp",
     "wait_end_track",
+    "announce",
     "play_file",
     "play_local_file",
     "play_m3u",
@@ -80,6 +81,8 @@ ACTIONS_TO_EXEC = [
     "play_cd",
     "if_stopped",
     "if_playing",
+    "if_muted",
+    "if_not_muted",
 ]
 
 

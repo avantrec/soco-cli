@@ -31,7 +31,7 @@ from soco_cli.utils import (
 PORT_START = 54000
 PORT_END = 54099
 
-SUPPORTED_TYPES = ["MP3", "M4A", "MP4", "FLAC", "OGG", "WMA", "WAV", "AIFF"]
+SUPPORTED_TYPES = ["MP3", "M4A", "MP4", "FLAC", "OGG", "WMA", "WAV", "AIFF", "AAC"]
 
 MIME_TYPES = {
     "MP3": "audio/mpeg",
@@ -42,6 +42,7 @@ MIME_TYPES = {
     "WMA": "audio/x-ms-wma",
     "WAV": "audio/wav",
     "AIFF": "audio/aiff",
+    "AAC": "audio/aac",
 }
 
 
@@ -101,6 +102,10 @@ class MyHTTPHandler(RangeRequestHandler):
             # It's normal to hit some exceptions with Sonos
             logging.info("Exception ignored: {}".format(e))
 
+    def guess_type(self, path):  # type: ignore
+        # Use a consistent Content-Type, independent of the host's mime.types
+        return get_mime_type(path) or super().guess_type(path)
+
     def log_message(self, format, *args) -> None:
         # Suppress HTTP logging
         return
@@ -114,10 +119,6 @@ def http_server(
     handler = functools.partial(
         MyHTTPHandler, filename=filename, speaker_ips=speaker_ips, directory=directory
     )
-
-    # For possible future use: set up MIME types
-    # MyHTTPHandler.extensions_map[".m4a"] = "audio/x-m4a"
-    # MyHTTPHandler.extensions_map[".aac"] = "audio/aac"
 
     # Find an available port by trying ports in sequence
     for port in range(PORT_START, PORT_END + 1):
@@ -326,14 +327,16 @@ def play_local_file(speaker: SoCo, pathname: str, end_on_pause: bool = False) ->
     logging.info("Playing file '{}' from directory '{}'".format(filename, directory))
     logging.info("Playback URI: {}".format(uri))
 
+    # Supplying the MIME type causes SoCo to generate track metadata. This is
+    # required for the S2 app to display the track (with progress), and for
+    # Sonos to accept file types it doesn't infer from the extension (AAC).
+    title = path.splitext(filename)[0]
+    mime_type = get_mime_type(filename) or "audio/mpeg"
+
     queue_index = None
     if is_s2(speaker):
         # On S2, add the file to the end of the queue and play it from there.
-        # Supplying the MIME type causes SoCo to generate track metadata, which
-        # is required for the S2 app to display the track (with progress).
         # add_uri_to_queue() returns a 1-based position; play/remove are 0-based.
-        title = path.splitext(filename)[0]
-        mime_type = get_mime_type(filename) or "audio/mpeg"
         logging.info(
             "Add URI to queue for '{}' with title '{}', MIME type '{}'".format(
                 speaker.player_name, title, mime_type
@@ -345,8 +348,12 @@ def play_local_file(speaker: SoCo, pathname: str, end_on_pause: bool = False) ->
         logging.info("Playing file from queue index {}".format(queue_index))
         speaker.play_from_queue(queue_index)
     else:
-        logging.info("Send URI to '{}' for playback".format(speaker.player_name))
-        speaker.play_uri(uri)
+        logging.info(
+            "Send URI to '{}' for playback with title '{}', MIME type '{}'".format(
+                speaker.player_name, title, mime_type
+            )
+        )
+        speaker.play_uri(uri, title=title, mime_type=mime_type)
 
     logging.info("Setting flag to stop playback on CTRL-C")
     set_speaker_playing_local_file(speaker, queue_index, uri)

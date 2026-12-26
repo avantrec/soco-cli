@@ -315,7 +315,7 @@ Albums from local music libraries can also be added to the queue using `sonos <s
 
 ### Audio Files on the Local Filesystem
 
-It's possible to play local audio files in **MP3, M4A, MP4, FLAC, OGG, WMA, WAV, and AIFF** formats directly on your Sonos speakers using the `play_file` (or `play_local_file`) action.
+It's possible to play local audio files in **MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, and AIFF** formats directly on your Sonos speakers using the `play_file` (or `play_local_file`) action. (Raw **AAC** files have no embedded track information, so Sonos shows no title or duration for them, and seeking within the track may not work.)
 
 **Example**: `sonos Lounge play_file mozart.mp3`
 
@@ -326,6 +326,8 @@ On Sonos S2 systems, the file is temporarily added to the end of the speaker's q
 Unfortunately, one can pause but not fully stop playback when using the Sonos apps. Hence, stop playback by playing something else on Sonos, by issuing a 'CTRL-C' to the active `play_file` action, or by issuing `sonos <SPEAKER> stop` from another command line. Alternatively, use the `_end_on_pause_` option to terminate the `play_file` action if playback is paused.
 
 The host running SoCo-CLI must remain on and connected to the network during playback, in order to serve the file to the speaker. The internal HTTP server is active only for the duration of the `play_file` action. For security reasons, it will only serve the specified audio file, and only to the IP addresses of the Sonos speakers in the system.
+
+To play a short file, such as a doorbell sound, without ending what's already playing, use the `announce` action instead: `sonos Lounge announce doorbell.mp3`.
 
 Multiple files can be played in sequence by providing multiple audio file names as parameters.
 
@@ -433,6 +435,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 ### Playback Control
 
 - **`album_art`**: Return a URL to the album art for the current stream, if there's one available.
+- **`announce <filename> [<volume>]`**: Play a local MP3, OGG or WAV file as an announcement, mixed over whatever the speaker is playing, which carries on afterwards. The action returns when the announcement has finished. Use `<volume>` (0 to 100) to set the volume of the announcement only. Only the named speaker plays the announcement, even if it's in a group. Some older speakers (e.g., the Play:1 and Connect) can't mix in announcements. For these, what's playing is stopped, the announcement is played by the speaker's whole group, and then playback and volumes are restored. In this case, Spotify Connect, AirPlay, and queues started by Alexa can't be resumed. If the speaker is muted, the announcement may not be heard.
 - **`cross_fade`** (or **`crossfade`, `fade`**): Returns the cross fade setting of the speaker, 'on' or 'off'.
 - **`cross_fade <on|off>`** (or **`crossfade`, `fade`**): Sets the cross fade setting of the speaker to 'on' or 'off'.
 - **`cue_line_in <on | line_in_speaker | left_input, right_input | line_in_speaker right_input>`**: This functions in the same way as the `line_in` action below, but does not automatically start playback (and will stop playback if the speaker is currently playing from the selected Line In input). Can be used without supplying the `on` parameter.
@@ -447,7 +450,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`pauseplay`** (or **`playpause`**): Inverts a playing/paused state: if a speaker is currently playing, it will be paused or stopped; if a speaker is paused or stopped, playback will be started.
 - **`play`** (or **`start`**): Start playback.
 - **`play_directory <directory_name> <options>`** (or **`play_dir`**, **`play_cd`**): Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.
-- **`play_file <filename> ...`** (or **`play_local_file`**): Play MP3, M4A, MP4, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.
+- **`play_file <filename> ...`** (or **`play_local_file`**): Play MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.
 - **`play_from_queue <track>`** (or **`play_queue`, `pfq`, `pq`**): Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played.
 - **`play_m3u <m3u_file> <options>`** (or **`play_local_m3u`**): Plays a local M3U/M3U8 playlist consisting of local audio files (in supported audio formats). Can be followed by options `p` to print each filename before it plays, and/or `s` to shuffle the playlist, or `r` to play a single, random track from the playlist. (If using multiple options, concatenate them: e.g., `ps`.) Example: `sonos Study play_m3u my_playlist.m3u ps`. Add the `i` option to invoke **interactive** mode, which allows use of the keyboard to go to the (N)ext track, to (P)ause, or to (R)esume playback.
 - **`play_mode` (or `mode`)**: Returns the play mode of the speaker, one of `NORMAL`, `REPEAT_ONE`, `REPEAT_ALL`, `SHUFFLE`, `SHUFFLE_REPEAT_ONE`, or `SHUFFLE_NOREPEAT`.
@@ -499,7 +502,7 @@ The available actions are:
 - **`add_playlist_to_queue <playlist_name> [<position>]`** (or **`queue_playlist`, `add_pl_to_queue`, `apq`**): Add `<playlist_name>` to the queue. Name matching is case-insensitive, and will work on partial matches.
 - **`add_library_playlist_to_queue <playlist_name> [<position>]`** (or **`alpq`**): As above, but targets local library imported playlists instead of Sonos playlists.
 - **`add_sharelink_to_queue <sharelink> [<sharelink2> ...] [<position>]`** (or **`sharelink`**): Add one or more **Spotify**, **Tidal**, **Deezer**, or **Apple Music** links (for tracks, albums, playlists, etc.) to the queue. Returns the queue position of the first track added. Multiple sharelinks are added in order; an optional position applies to the first, and the rest are appended.
-- **`add_uri_to_queue <uri> [<position>]`** (or **`auq`**): Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.
+- **`add_uri_to_queue <uri> [<position>]`** (or **`auq`**): Adds a URI to the queue. If the URI is an HTTP(S) link to an audio file with a supported extension (MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, AIFF), it's queued as a track, using the filename as its title.
 - **`clear_queue`** (or **`cq`**): Clears the current queue
 - **`list_queue`** (or **`lq`, `q`, `queue`**): List the tracks in the queue
 - **`list_queue <track_number>`** (or **`lq`, `q`, `queue`**): List the track in the queue at position `<track_number>`
@@ -762,6 +765,8 @@ sonos <speaker> if_coordinator <action> <parameters>
 sonos <speaker> if_not_coordinator <action> <parameters>
 sonos <speaker> if_queue <action> <parameters>
 sonos <speaker> if_no_queue <action> <parameters>
+sonos <speaker> if_muted <action> <parameters>
+sonos <speaker> if_not_muted <action> <parameters>
 ```
 
 The `if_stopped` modifier will execute the action that follows it only if the speaker is not currently playing. If the speaker is playing, the action will be skipped, and the next command in the sequence (if applicable) will be executed immediately. For example, to set the volume of a speaker back to a default value only if the speaker is not playing, use:
@@ -775,6 +780,10 @@ Similarly, the `if_playing` modifier will execute the action that follows it onl
 The `if_coordinator` modifier will execute the action that follows only if the target speaker is a coordinator. The `if_not_coordinator` modifier will execute the action that follows only if the target speaker is not a coordinator. Note that many actions are automatically redirected to the coordinator speaker, so this modifier may not be required, depending on your use case.
 
 The `if_queue` modifier will execute the action that follows it only if the speaker's queue has one or more items in it. Similarly, the `if_no_queue` modifier will execute the following action only if the speaker's queue is empty.
+
+The `if_muted` modifier will execute the action that follows it only if the target speaker is muted, and the `if_not_muted` modifier only if it's not muted. For example, to skip an announcement if the speaker is muted, use:
+
+`sonos <speaker> if_not_muted announce doorbell.mp3`
 
 Modifiers can be combined and will be evaluated in left to right sequence. All modifiers must be true for the action to be invoked. E.g.:
 

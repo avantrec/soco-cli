@@ -79,6 +79,7 @@ DESTRUCTIVE_WITH_ARGS = [
 
 # Actions that can block for a long time.
 BLOCKING = [
+    "announce",
     "play_file",
     "play_m3u",
     "play_directory",
@@ -101,6 +102,8 @@ SEQUENCE_ONLY = sorted(COMMAND_LINE_ONLY) + [
     "if_stopped",
     "if_queue",
     "if_no_queue",
+    "if_muted",
+    "if_not_muted",
 ]
 
 # Hand-written entries for sequencing actions that the README documents in
@@ -206,5 +209,15 @@ EXTRA_ENTRIES = [
         "if_no_queue",
         [],
         "Modifier: execute the action that follows only if the speaker's queue is empty.",
+    ),
+    (
+        "if_muted",
+        [],
+        "Modifier: execute the action that follows only if the target speaker is muted.",
+    ),
+    (
+        "if_not_muted",
+        [],
+        "Modifier: execute the action that follows only if the target speaker is not muted.",
     ),
 ]
