@@ -9,7 +9,7 @@ v0.5.2    - Track listings omit an empty artist or album, rather than
             duration, and seeking may not work
           - 'play_file' web server: send the same Content-Type on every
             platform, rather than relying on the host's MIME types
-          - Requires SoCo v0.33.1 or later (bug fixes)
+          - Requires SoCo v0.33.3 or later (bug fixes)
 v0.5.1    - New actions for Sonos software updates (SoCo >= 0.33.0):
             - 'update_status [cached]': show the installed and latest
               software versions, and whether an update is available
