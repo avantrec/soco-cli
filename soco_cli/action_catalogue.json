@@ -292,7 +292,7 @@
       "aliases": [],
       "blocking": true,
       "category": "Playback Control",
-      "description": "Play a local MP3, OGG or WAV file as an announcement, mixed over whatever the speaker is playing, which carries on afterwards. The action returns when the announcement has finished. Use `<volume>` (0 to 100) to set the volume of the announcement only. Only the named speaker plays the announcement, even if it's in a group. Some older speakers (e.g., the Play:1 and Connect) can't mix in announcements. For these, what's playing is stopped, the announcement is played by the speaker's whole group, and then playback and volumes are restored. In this case, Spotify Connect, AirPlay, and queues started by Alexa can't be resumed.",
+      "description": "Play a local MP3, OGG or WAV file as an announcement, mixed over whatever the speaker is playing, which carries on afterwards. The action returns when the announcement has finished. Use `<volume>` (0 to 100) to set the volume of the announcement only. Only the named speaker plays the announcement, even if it's in a group. Some older speakers (e.g., the Play:1 and Connect) can't mix in announcements. For these, what's playing is stopped, the announcement is played by the speaker's whole group, and then playback and volumes are restored. In this case, Spotify Connect, AirPlay, and queues started by Alexa can't be resumed. If the speaker is muted, the announcement may not be heard.",
       "destructive": "never",
       "name": "announce",
       "sequence_only": false
