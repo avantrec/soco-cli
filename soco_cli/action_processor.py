@@ -22,6 +22,7 @@ from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
 from soco_cli import alarms
+from soco_cli.announce import announce_file
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
 from soco_cli.play_local_file_lists import play_directory_files, play_m3u_file
 from soco_cli.speaker_info import print_speaker_table
@@ -2583,6 +2584,19 @@ def play_file(speaker, action, args, soco_function, use_local_speaker_list):
 
 
 @one_or_two_parameters
+def announce(speaker, action, args, soco_function, use_local_speaker_list):
+    """Play a local file as an announcement, leaving playback as it was"""
+    volume = None
+    if len(args) == 2:
+        try:
+            volume = int(args[1])
+        except ValueError:
+            parameter_type_error(action, "filename and integer volume (0 to 100)")
+            return False
+    return announce_file(speaker, args[0], volume)
+
+
+@one_or_two_parameters
 def play_m3u(speaker, action, args, soco_function, use_local_speaker_list):
     m3u_file = args[0]
     options = "" if len(args) == 1 else args[1]
@@ -3635,6 +3649,7 @@ actions = {
     "rename": SonosFunction(rename, ""),
     "play_file": SonosFunction(play_file, "", True),
     "play_local_file": SonosFunction(play_file, "", True),
+    "announce": SonosFunction(announce, "", False),
     "play_m3u": SonosFunction(play_m3u, "", True),
     "play_local_m3u": SonosFunction(play_m3u, "", True),
     "add_uri_to_queue": SonosFunction(add_uri_to_queue, "", True),

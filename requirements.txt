@@ -7,3 +7,4 @@ rangehttpserver
 xmltodict
 fastapi; python_version >= "3.7"
 uvicorn; python_version >= "3.7"
+websocket-client

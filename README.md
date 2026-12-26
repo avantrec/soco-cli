@@ -327,6 +327,8 @@ Unfortunately, one can pause but not fully stop playback when using the Sonos ap
 
 The host running SoCo-CLI must remain on and connected to the network during playback, in order to serve the file to the speaker. The internal HTTP server is active only for the duration of the `play_file` action. For security reasons, it will only serve the specified audio file, and only to the IP addresses of the Sonos speakers in the system.
 
+To play a short file, such as a doorbell sound, without ending what's already playing, use the `announce` action instead: `sonos Lounge announce doorbell.mp3`.
+
 Multiple files can be played in sequence by providing multiple audio file names as parameters.
 
 **Example**: `sonos Lounge play_file one.mp3 two.mp3 three.mp3`
@@ -433,6 +435,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 ### Playback Control
 
 - **`album_art`**: Return a URL to the album art for the current stream, if there's one available.
+- **`announce <filename> [<volume>]`**: Play a local MP3, OGG or WAV file as an announcement, mixed over whatever the speaker is playing, which carries on afterwards. The action returns when the announcement has finished. Use `<volume>` (0 to 100) to set the volume of the announcement only. Only the named speaker plays the announcement, even if it's in a group. Some older speakers (e.g., the Play:1 and Connect) can't mix in announcements. For these, what's playing is stopped, the announcement is played by the speaker's whole group, and then playback and volumes are restored. In this case, Spotify Connect, AirPlay, and queues started by Alexa can't be resumed.
 - **`cross_fade`** (or **`crossfade`, `fade`**): Returns the cross fade setting of the speaker, 'on' or 'off'.
 - **`cross_fade <on|off>`** (or **`crossfade`, `fade`**): Sets the cross fade setting of the speaker to 'on' or 'off'.
 - **`cue_line_in <on | line_in_speaker | left_input, right_input | line_in_speaker right_input>`**: This functions in the same way as the `line_in` action below, but does not automatically start playback (and will stop playback if the speaker is currently playing from the selected Line In input). Can be used without supplying the `on` parameter.

@@ -15,6 +15,7 @@ import threading
 from collections.abc import Sequence
 from platform import python_version
 from time import sleep
+from typing import Callable, Optional
 
 import soco  # type: ignore
 
@@ -297,6 +298,29 @@ def set_speaker_playing_local_file(speaker, queue_index=None, uri=None):
     local_file_uri = uri
 
 
+# Called once if a signal ends the program, because os._exit() is used and
+# 'finally' blocks don't run
+_exit_cleanup = None  # type: Optional[Callable[[], None]]
+
+
+def set_exit_cleanup(func: Optional[Callable[[], None]]) -> None:
+    global _exit_cleanup
+    _exit_cleanup = func
+
+
+def _run_exit_cleanup() -> None:
+    func = _exit_cleanup
+    # Clear it first, so that a second signal exits immediately
+    set_exit_cleanup(None)
+    if func is None:
+        return
+    logging.info("Running cleanup before exit")
+    try:
+        func()
+    except Exception as e:
+        logging.info("Exception ignored: {}".format(e))
+
+
 def _queue_entry_has_uri(speaker, index, uri):
     queue = speaker.get_queue(start=index, max_items=1)
     return len(queue) == 1 and queue[0].resources and queue[0].resources[0].uri == uri
@@ -378,6 +402,8 @@ def sig_handler(signal_received, frame):
             remove_queue_entry(
                 speaker_playing_local_file, local_file_queue_index, local_file_uri
             )
+
+    _run_exit_cleanup()
 
     logging.info("Unsubscribing from event notifications")
     unsub_all_remembered_event_subs()

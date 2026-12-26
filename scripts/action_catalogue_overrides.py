@@ -79,6 +79,7 @@ DESTRUCTIVE_WITH_ARGS = [
 
 # Actions that can block for a long time.
 BLOCKING = [
+    "announce",
     "play_file",
     "play_m3u",
     "play_directory",

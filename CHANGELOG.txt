@@ -1,5 +1,9 @@
 v0.5.2    - Track listings omit an empty artist or album, rather than
             showing 'Artist: ' or 'Album: ' with no value
+          - New 'announce <filename> [<volume>]' action: plays a local MP3,
+            OGG or WAV file over whatever a speaker is playing, without
+            ending it. On older speakers that can't do that, it
+            stops what's playing and restores it afterwards
           - 'play_file' supports AAC files, on both S1 and S2, using
             SoCo's MIME type support. Raw AAC files show no title or
             duration, and seeking may not work
