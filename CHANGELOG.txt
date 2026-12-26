@@ -1,3 +1,4 @@
+v0.6.1    -
 v0.6.0    - New 'announce <filename> [<volume>]' action: plays a local MP3,
             OGG or WAV file over whatever a speaker is playing, without
             ending it. On older speakers that can't do that, it stops
