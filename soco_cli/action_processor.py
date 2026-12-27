@@ -108,6 +108,16 @@ def get_playlist(speaker, name, library=False):
     return find_by_name(playlists, name)
 
 
+def find_playlist_to_modify(speaker, name):
+    """
+    Find a single Sonos playlist by name, for actions that modify playlists.
+    Unlike get_playlist(), a fuzzy name match must be unique.
+    Returns a (playlist, error_message) tuple.
+    """
+    playlists = speaker.get_sonos_playlists(complete_result=True)
+    return find_unique_by_name(playlists, name, "playlist")
+
+
 def print_list_header(prefix, name):
     spacer = "  "
     title = "{} {}".format(prefix, name)
@@ -1528,8 +1538,7 @@ def playlist_operations(speaker, action, args, soco_function, use_local_speaker_
         return True
 
     if soco_function in ["clear_sonos_playlist", "remove_sonos_playlist"]:
-        playlists = speaker.get_sonos_playlists(complete_result=True)
-        playlist, msg = find_unique_by_name(playlists, name, "playlist")
+        playlist, msg = find_playlist_to_modify(speaker, name)
         if not playlist:
             error_report(msg)
             return False
@@ -1599,13 +1608,12 @@ def remove_from_playlist(speaker, action, args, soco_function, use_local_speaker
     except ValueError:
         parameter_type_error(action, "integer (track number)")
         return False
-    playlist = get_playlist(speaker, name)
-    if playlist:
-        speaker.remove_from_sonos_playlist(playlist, track_number - 1)
-        return True
-
-    error_report("Playlist '{}' not found".format(args[0]))
-    return False
+    playlist, msg = find_playlist_to_modify(speaker, name)
+    if not playlist:
+        error_report(msg)
+        return False
+    speaker.remove_from_sonos_playlist(playlist, track_number - 1)
+    return True
 
 
 @three_parameters
@@ -1619,9 +1627,9 @@ def move_in_playlist(speaker, action, args, soco_function, use_local_speaker_lis
             action, "playlist name, and two integers (track number, new position)"
         )
         return False
-    playlist = get_playlist(speaker, name)
+    playlist, msg = find_playlist_to_modify(speaker, name)
     if not playlist:
-        error_report("Playlist '{}' not found".format(name))
+        error_report(msg)
         return False
     size = speaker.music_library.browse(ml_item=playlist, max_items=1).total_matches
     if size == 0:

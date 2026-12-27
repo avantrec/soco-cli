@@ -1042,7 +1042,7 @@
       ],
       "blocking": false,
       "category": "Favourites and Playlists",
-      "description": "Move the track at `<track_number>` so that it is at `<new_position>` in a Sonos playlist. Track numbers start from 1. E.g., `move_in_playlist \"Party Mix\" 12 1` makes track 12 the first track in the playlist.",
+      "description": "Move the track at `<track_number>` so that it is at `<new_position>` in a Sonos playlist. Track numbers start from 1. E.g., `move_in_playlist \"Party Mix\" 12 1` makes track 12 the first track in the playlist. Playlist names are matched in the same way as for `clear_playlist`.",
       "destructive": "always",
       "name": "move_in_playlist",
       "sequence_only": false
@@ -1117,7 +1117,7 @@
       ],
       "blocking": false,
       "category": "Favourites and Playlists",
-      "description": "Remove a track from a Sonos playlist.",
+      "description": "Remove a track from a Sonos playlist. Playlist names are matched in the same way as for `clear_playlist`.",
       "destructive": "always",
       "name": "remove_from_playlist",
       "sequence_only": false

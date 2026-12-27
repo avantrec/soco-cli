@@ -196,3 +196,32 @@ def test_queueing_still_uses_the_first_match(speaker, jazz):
     speaker.queue_size = 0
     assert process_action(speaker, "add_playlist_to_queue", ["jaz"]) is True
     assert speaker.add_to_queue.call_args[0][0] is jazz[0]
+
+
+TRACK_CHANGES = [
+    ("remove_from_playlist", ["1"], "remove_from_sonos_playlist", (0,)),
+    ("move_in_playlist", ["1", "2"], "move_in_sonos_playlist", (0, 1)),
+]
+
+
+@pytest.mark.parametrize("action, args, method, _", TRACK_CHANGES)
+def test_ambiguous_name_is_refused_for_tracks(
+    speaker, jazz, capsys, action, args, method, _
+):
+    assert process_action(speaker, action, ["jaz"] + args) is False
+    assert "'jaz' matches more than one playlist" in capsys.readouterr().err
+    getattr(speaker, method).assert_not_called()
+
+
+@pytest.mark.parametrize("action, args, method, positions", TRACK_CHANGES)
+@pytest.mark.parametrize("name, index", [("Jazz", 2), ("classics", 1)])
+def test_exact_or_unique_name_is_accepted_for_tracks(
+    speaker, jazz, action, args, method, positions, name, index
+):
+    assert process_action(speaker, action, [name] + args) is True
+    getattr(speaker, method).assert_called_once_with(jazz[index], *positions)
+
+
+def test_remove_from_missing_playlist(speaker, capsys):
+    assert process_action(speaker, "remove_from_playlist", ["missing", "1"]) is False
+    assert "Playlist 'missing' not found" in capsys.readouterr().err
