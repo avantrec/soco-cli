@@ -1033,6 +1033,29 @@ def find_by_name(items, name):
     return None
 
 
+def find_unique_by_name(items, name, description):
+    """
+    Find an item by its .title attribute, for actions that change or delete it.
+    Unlike find_by_name(), a fuzzy match must be unique.
+
+    Returns an (item, error_message) tuple. The 'description' says what the
+    items are (e.g., 'playlist'), for use in the message.
+    """
+    for item in items:
+        if name == item.title:
+            logging.info("Strict match '{}' found".format(item.title))
+            return item, ""
+    matches = [item for item in items if name.lower() in item.title.lower()]
+    if len(matches) == 1:
+        logging.info("Fuzzy match '{}' found".format(matches[0].title))
+        return matches[0], ""
+    if len(matches) > 1:
+        return None, "'{}' matches more than one {}: {}".format(
+            name, description, ", ".join("'{}'".format(m.title) for m in matches)
+        )
+    return None, "{} '{}' not found".format(description.capitalize(), name)
+
+
 def queue_is_empty(speaker):
     """Return True and report error if the queue is empty, otherwise False."""
     if speaker.queue_size == 0:

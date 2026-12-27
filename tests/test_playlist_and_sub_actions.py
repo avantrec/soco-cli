@@ -157,3 +157,42 @@ def test_missing_playlist_is_an_error(speaker, capsys, action):
     assert "Playlist 'missing' not found" in capsys.readouterr().err
     speaker.clear_sonos_playlist.assert_not_called()
     speaker.remove_sonos_playlist.assert_not_called()
+
+
+CHANGES = [
+    ("clear_playlist", "clear_sonos_playlist"),
+    ("delete_playlist", "remove_sonos_playlist"),
+    ("remove_playlist", "remove_sonos_playlist"),
+]
+
+
+@pytest.fixture
+def jazz(speaker):
+    playlists = [MagicMock(), MagicMock(), MagicMock()]
+    for p, title in zip(playlists, ["Late Jazz", "Jazz Classics", "Jazz"]):
+        p.title = title
+    speaker.get_sonos_playlists.return_value = playlists
+    return playlists
+
+
+@pytest.mark.parametrize("action, method", CHANGES)
+def test_ambiguous_name_is_refused(speaker, jazz, capsys, action, method):
+    assert process_action(speaker, action, ["jaz"]) is False
+    assert (
+        "'jaz' matches more than one playlist: 'Late Jazz', 'Jazz Classics', 'Jazz'"
+        in capsys.readouterr().err
+    )
+    getattr(speaker, method).assert_not_called()
+
+
+@pytest.mark.parametrize("action, method", CHANGES)
+@pytest.mark.parametrize("name, index", [("Jazz", 2), ("classics", 1)])
+def test_exact_or_unique_name_is_accepted(speaker, jazz, action, method, name, index):
+    assert process_action(speaker, action, [name]) is True
+    getattr(speaker, method).assert_called_once_with(jazz[index])
+
+
+def test_queueing_still_uses_the_first_match(speaker, jazz):
+    speaker.queue_size = 0
+    assert process_action(speaker, "add_playlist_to_queue", ["jaz"]) is True
+    assert speaker.add_to_queue.call_args[0][0] is jazz[0]

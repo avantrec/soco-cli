@@ -7,6 +7,8 @@ v0.6.2    - New 'move_in_playlist <playlist_name> <track_number>
             playlist isn't found
           - Fix 'remove_from_playlist', 'clear_playlist' and 'delete_playlist'
             failing if the speaker is in a group but isn't its coordinator
+          - 'clear_playlist' and 'delete_playlist' now refuse a partial name
+            that matches more than one playlist
           - Requires SoCo v0.33.4 or later (bug fixes)
 v0.6.1    - New 'announce_all <filename> [<volume>]' action: plays an
             announcement on every speaker in a Sonos system, at about the

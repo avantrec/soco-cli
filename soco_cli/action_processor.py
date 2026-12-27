@@ -33,6 +33,7 @@ from soco_cli.utils import (
     error_report,
     event_unsubscribe,
     find_by_name,
+    find_unique_by_name,
     forget_event_sub,
     get_right_hand_speaker,
     get_speaker,
@@ -763,18 +764,7 @@ def find_favourite_to_modify(speaker, favourite, favourite_number=None):
         fs.sort(key=lambda x: x.title)
         return fs[favourite_number - 1], ""
 
-    for fav in fs:
-        if fav.title == favourite:
-            return fav, ""
-    matches = [fav for fav in fs if favourite.lower() in fav.title.lower()]
-    if len(matches) == 1:
-        logging.info("Fuzzy match '{}' found".format(matches[0].title))
-        return matches[0], ""
-    if len(matches) > 1:
-        return None, "'{}' matches more than one favourite: {}".format(
-            favourite, ", ".join("'{}'".format(fav.title) for fav in matches)
-        )
-    return None, "Favourite '{}' not found".format(favourite)
+    return find_unique_by_name(fs, favourite, "favourite")
 
 
 @one_parameter
@@ -1537,20 +1527,26 @@ def playlist_operations(speaker, action, args, soco_function, use_local_speaker_
         speaker.add_uri_to_queue(name, title=title, mime_type=mime_type)
         return True
 
+    if soco_function in ["clear_sonos_playlist", "remove_sonos_playlist"]:
+        playlists = speaker.get_sonos_playlists(complete_result=True)
+        playlist, msg = find_unique_by_name(playlists, name, "playlist")
+        if not playlist:
+            error_report(msg)
+            return False
+        getattr(speaker, soco_function)(playlist)
+        return True
+
     library = soco_function == "add_library_playlist_to_queue"
     playlist = get_playlist(speaker, name, library=library)
 
     if playlist is not None:
-        if soco_function in ["add_to_queue", "add_library_playlist_to_queue"]:
-            if len(args) == 2:
-                position = get_queue_insertion_position(speaker, args[1], action)
-            else:
-                position = speaker.queue_size + 1
-            result = speaker.add_to_queue(playlist, position=position)
-            save_queue_insertion_position(position)
-            print(result)
+        if len(args) == 2:
+            position = get_queue_insertion_position(speaker, args[1], action)
         else:
-            getattr(speaker, soco_function)(playlist)
+            position = speaker.queue_size + 1
+        result = speaker.add_to_queue(playlist, position=position)
+        save_queue_insertion_position(position)
+        print(result)
     else:
         error_report("Playlist '{}' not found".format(args[0]))
         return False

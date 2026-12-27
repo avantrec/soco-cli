@@ -929,7 +929,7 @@
       "aliases": [],
       "blocking": false,
       "category": "Favourites and Playlists",
-      "description": "Clear the Sonos playlist named `<playlist>`.",
+      "description": "Clear the Sonos playlist named `<playlist>`. An exact name match is used if there is one; otherwise a partial name match is used, but only if it matches a single playlist.",
       "destructive": "always",
       "name": "clear_playlist",
       "sequence_only": false
@@ -962,7 +962,7 @@
       ],
       "blocking": false,
       "category": "Favourites and Playlists",
-      "description": "Delete the Sonos playlist named `<playlist>`.",
+      "description": "Delete the Sonos playlist named `<playlist>`. Playlist names are matched in the same way as for `clear_playlist`.",
       "destructive": "always",
       "name": "delete_playlist",
       "sequence_only": false

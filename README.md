@@ -535,10 +535,10 @@ The following has issues and requires further development. For example, it's cur
 - **`add_playlist_to_favourites <playlist> [<title>]`** (or **`add_playlist_to_favorites`**, **`aptf`**): Add the Sonos playlist named `<playlist>` to the Sonos favourites. Optionally, supply a `<title>` for the favourite; otherwise the playlist name is used.
 - **`add_search_result_to_favourites <search_result_numbers> [<title>]`** (or **`add_search_result_to_favorites`**, **`asrf`**): Add one or more items (tracks, albums, artists) from the list of items returned by the last search performed to the Sonos favourites. Search result numbers are specified in the same way as for `queue_search_results`. Optionally, supply a `<title>` for the favourite when adding a single item.
 - **`add_sharelink_to_favourites <sharelink> <title>`** (or **`add_sharelink_to_favorites`**, **`asltf`**): Add an album, playlist or show from a music service sharelink (the same links as for `add_sharelink_to_queue`) to the Sonos favourites, using `<title>` as the favourite's title. Sharelinks for individual tracks are not supported. Spotify sharelinks use the non-US Spotify service.
-- **`clear_playlist <playlist>`**: Clear the Sonos playlist named `<playlist>`.
+- **`clear_playlist <playlist>`**: Clear the Sonos playlist named `<playlist>`. An exact name match is used if there is one; otherwise a partial name match is used, but only if it matches a single playlist.
 - **`create_playlist <playlist>`**: Create a Sonos playlist named `<playlist>`. (See also `save_queue` above).
 - **`cue_favourite <favourite_name>`** (or **`cue_favorite`, `cue_fav`, `cf`**): Cues up a Sonos favourite for playback. This is a convenience action that issues the sequence: `mute, play_favourite, stop, unmute`. It's useful for silently setting a speaker to a state where it's ready to play the nominated favourite. Mute and group mute states are preserved. 
-- **`delete_playlist <playlist>`** (or **`remove_playlist`**): Delete the Sonos playlist named `<playlist>`.
+- **`delete_playlist <playlist>`** (or **`remove_playlist`**): Delete the Sonos playlist named `<playlist>`. Playlist names are matched in the same way as for `clear_playlist`.
 - **`list_all_playlist_tracks`** (or **`lapt`**): Lists all tracks in all Sonos Playlists.
 - **`list_favs`** (or **`list_favorites`, `list_favourites`, `lf`**): Lists all Sonos favourites.
 - **`list_library_playlists`** (or **`llp`**): List all local library imported playlists.
