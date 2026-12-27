@@ -3,6 +3,8 @@
 from unittest.mock import MagicMock
 
 import pytest
+from soco import SoCo
+from soco.core import only_on_master
 
 from soco_cli import action_catalogue, utils
 from soco_cli.action_processor import process_action
@@ -111,3 +113,47 @@ def test_crossover_needs_an_amp(capsys, args):
 def test_moving_is_classed_as_a_destructive_action():
     entry = action_catalogue.lookup("mip")
     assert entry is not None and entry.destructive == "always"
+
+
+@pytest.mark.parametrize(
+    "action, args, method",
+    [
+        ("remove_from_playlist", ["Party Mix", "1"], "reorder_sonos_playlist"),
+        ("rfp", ["Party Mix", "1"], "reorder_sonos_playlist"),
+        ("clear_playlist", ["Party Mix"], "clear_sonos_playlist"),
+        ("delete_playlist", ["Party Mix"], "remove_sonos_playlist"),
+        ("remove_playlist", ["Party Mix"], "remove_sonos_playlist"),
+    ],
+)
+def test_playlists_can_be_changed_using_any_group_member(
+    monkeypatch, capsys, playlist, action, args, method
+):
+    # Use SoCo's own check that the speaker is a coordinator
+    coordinator = SoCo("192.0.2.1")
+    member = SoCo("192.0.2.2")
+    monkeypatch.setattr(SoCo, "is_coordinator", property(lambda s: s is coordinator))
+    group = MagicMock(coordinator=coordinator)
+    monkeypatch.setattr(SoCo, "group", property(lambda s: group))
+    monkeypatch.setattr(SoCo, "player_name", "Kitchen")
+    monkeypatch.setattr(
+        SoCo, "get_sonos_playlists", lambda s, complete_result=False: [playlist]
+    )
+    used = []
+    monkeypatch.setattr(
+        SoCo, method, only_on_master(lambda s, *args, **kwargs: used.append(s))
+    )
+    assert process_action(member, action, args) is True, capsys.readouterr().err
+    assert used == [coordinator]
+
+
+def test_clear_playlist(speaker, playlist):
+    assert process_action(speaker, "clear_playlist", ["Party Mix"]) is True
+    speaker.clear_sonos_playlist.assert_called_once_with(playlist)
+
+
+@pytest.mark.parametrize("action", ["clear_playlist", "delete_playlist"])
+def test_missing_playlist_is_an_error(speaker, capsys, action):
+    assert process_action(speaker, action, ["missing"]) is False
+    assert "Playlist 'missing' not found" in capsys.readouterr().err
+    speaker.clear_sonos_playlist.assert_not_called()
+    speaker.remove_sonos_playlist.assert_not_called()

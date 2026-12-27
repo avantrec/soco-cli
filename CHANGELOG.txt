@@ -1,6 +1,12 @@
 v0.6.2    - New 'move_in_playlist <playlist_name> <track_number>
             <new_position>' action, to reorder a Sonos playlist
           - New 'sub_crossover [<frequency>]' action (Sonos Amp only)
+          - Fix 'clear_playlist', which always reported that the playlist
+            wasn't found
+          - Fix 'delete_playlist' returning success to the HTTP API if the
+            playlist isn't found
+          - Fix 'remove_from_playlist', 'clear_playlist' and 'delete_playlist'
+            failing if the speaker is in a group but isn't its coordinator
           - Requires SoCo v0.33.4 or later (bug fixes)
 v0.6.1    - New 'announce_all <filename> [<volume>]' action: plays an
             announcement on every speaker in a Sonos system, at about the

@@ -1537,19 +1537,8 @@ def playlist_operations(speaker, action, args, soco_function, use_local_speaker_
         speaker.add_uri_to_queue(name, title=title, mime_type=mime_type)
         return True
 
-    if soco_function == "remove_sonos_playlist":
-        try:
-            playlist = get_playlist(speaker, name)
-            speaker.remove_sonos_playlist(playlist)
-        except SoCoUPnPException:
-            error_report("Playlist '{}' not found".format(name))
-        return True
-
-    playlist = None
-    if soco_function == "add_to_queue":
-        playlist = get_playlist(speaker, name)
-    elif soco_function == "add_library_playlist_to_queue":
-        playlist = get_playlist(speaker, name, library=True)
+    library = soco_function == "add_library_playlist_to_queue"
+    playlist = get_playlist(speaker, name, library=library)
 
     if playlist is not None:
         if soco_function in ["add_to_queue", "add_library_playlist_to_queue"]:
@@ -3615,16 +3604,20 @@ actions = {
     "separate_satellites": SonosFunction(
         no_args_no_output, "separate_satellite_speakers"
     ),
-    "delete_playlist": SonosFunction(playlist_operations, "remove_sonos_playlist"),
-    "remove_playlist": SonosFunction(playlist_operations, "remove_sonos_playlist"),
-    "clear_playlist": SonosFunction(playlist_operations, "clear_sonos_playlist"),
+    "delete_playlist": SonosFunction(
+        playlist_operations, "remove_sonos_playlist", True
+    ),
+    "remove_playlist": SonosFunction(
+        playlist_operations, "remove_sonos_playlist", True
+    ),
+    "clear_playlist": SonosFunction(playlist_operations, "clear_sonos_playlist", True),
     "create_playlist": SonosFunction(playlist_operations, "create_sonos_playlist"),
     # "add_uri_to_queue": SonosFunction(playlist_operations, "add_uri_to_queue"),
     "auq": SonosFunction(playlist_operations, "add_uri_to_queue", True),
     "remove_from_playlist": SonosFunction(
-        remove_from_playlist, "remove_from_sonos_playlist"
+        remove_from_playlist, "remove_from_sonos_playlist", True
     ),
-    "rfp": SonosFunction(remove_from_playlist, "remove_from_sonos_playlist"),
+    "rfp": SonosFunction(remove_from_playlist, "remove_from_sonos_playlist", True),
     "move_in_playlist": SonosFunction(move_in_playlist, "", True),
     "mip": SonosFunction(move_in_playlist, "", True),
     "favorite_radio_stations": SonosFunction(
