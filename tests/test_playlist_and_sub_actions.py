@@ -73,27 +73,11 @@ def test_coordinator_is_used_to_move(speaker):
 
 
 class FakeAmp:
-    """As in SoCo, the model must have been fetched before using the setting."""
-
     player_name = "Lounge"
     is_coordinator = True
 
     def __init__(self, crossover=80):
-        self._crossover = crossover
-        self._fetched = False
-
-    def get_speaker_info(self):
-        self._fetched = True
-
-    @property
-    def sub_crossover(self):
-        if not self._fetched:
-            raise KeyError("model_name")
-        return self._crossover
-
-    @sub_crossover.setter
-    def sub_crossover(self, value):
-        self._crossover = value
+        self.sub_crossover = crossover
 
 
 def test_reports_the_crossover(capsys):

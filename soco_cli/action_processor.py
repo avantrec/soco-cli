@@ -3281,8 +3281,6 @@ def sub_gain(speaker, action, args, soco_function, use_local_speaker_list):
 
 @zero_or_one_parameter
 def sub_crossover(speaker, action, args, soco_function, use_local_speaker_list):
-    # SoCo needs the model name to have been fetched already
-    speaker.get_speaker_info()
     crossover = speaker.sub_crossover
     if crossover is None:
         error_report(
