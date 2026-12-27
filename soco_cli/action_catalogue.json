@@ -199,6 +199,15 @@
       "aliases": [],
       "blocking": false,
       "category": "Volume and EQ Control",
+      "description": "`sub_crossover`: Reports the Sub crossover frequency, in Hz. Sonos Amp only. `sub_crossover <frequency>`: Sets the Sub crossover frequency, from `50` to `110` Hz. Sonos Amp only.",
+      "destructive": "never",
+      "name": "sub_crossover",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Volume and EQ Control",
       "description": "`sub_enabled`: Returns `on` if the zone's subwoofer is enabled, otherwise `off`. `sub_enabled <on|off>`: Enables or disables a zone's subwoofer.",
       "destructive": "with_args",
       "name": "sub_enabled",
@@ -1025,6 +1034,17 @@
       "description": "List the tracks in a given Sonos Playlist.",
       "destructive": "never",
       "name": "list_playlist_tracks",
+      "sequence_only": false
+    },
+    {
+      "aliases": [
+        "mip"
+      ],
+      "blocking": false,
+      "category": "Favourites and Playlists",
+      "description": "Move the track at `<track_number>` so that it is at `<new_position>` in a Sonos playlist. Track numbers start from 1. E.g., `move_in_playlist \"Party Mix\" 12 1` makes track 12 the first track in the playlist.",
+      "destructive": "always",
+      "name": "move_in_playlist",
       "sequence_only": false
     },
     {

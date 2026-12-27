@@ -415,6 +415,8 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`relative_volume <adjustment>` (or `rel_vol`, `rv`)**: Raises or lowers the volume by `<adjustment>`, which must be a number from -100 to 100.
 - **`speech_enhance_level`** (or **`speech_level`**): Returns the speech enhancement level of an Ultra soundbar (Arc Ultra, Beam Ultra), from `0` (off) to `4` (max).
 - **`speech_enhance_level <level>`** (or **`speech_level`**): Sets the speech enhancement level of an Ultra soundbar, from `0` (off) to `4` (max).
+- **`sub_crossover`**: Reports the Sub crossover frequency, in Hz. Sonos Amp only.
+- **`sub_crossover <frequency>`**: Sets the Sub crossover frequency, from `50` to `110` Hz. Sonos Amp only.
 - **`sub_enabled`**: Returns `on` if the zone's subwoofer is enabled, otherwise `off`.
 - **`sub_enabled <on|off>`**: Enables or disables a zone's subwoofer.
 - **`sub_gain`**: Reports the value of a Sub's gain (for speaker groups with a bonded Sub), from `-15` to `+15`.
@@ -543,6 +545,7 @@ The following has issues and requires further development. For example, it's cur
 - **`list_playlists`** (or **`playlists`, `lp`**): Lists the Sonos playlists.
 - **`list_library_playlist_tracks <playlist_name>`** (or **`llpt`**): List the tracks in a local library imported playlist.
 - **`list_playlist_tracks <playlist_name>`** (or **`lpt`**): List the tracks in a given Sonos Playlist.
+- **`move_in_playlist <playlist_name> <track_number> <new_position>`** (or **`mip`**): Move the track at `<track_number>` so that it is at `<new_position>` in a Sonos playlist. Track numbers start from 1. E.g., `move_in_playlist "Party Mix" 12 1` makes track 12 the first track in the playlist.
 - **`play_favourite <favourite_name>` (or `play_favorite`, `favourite`, `favorite`, `fav`, `pf`, `play_fav`)**: Plays the Sonos favourite identified by `<favourite_name>`. The name is loosely matched; if `<favourite_name>` is a (case insensitive) substring of a Sonos favourite, it will match. In the case of duplicates, the first match encountered will be used. If a queueable item, the favourite will be added to the end of the current queue and played. **Note: this currently works only for certain types of favourite: local library tracks and playlists, radio stations, single Spotify tracks, etc.**
 - **`play_favourite_number <number>`** (or **`play_favorite_number`**, **`pfn`**): Play a Sonos favourite by its index number in the list of favourites.  
 - **`play_favourite_radio_station <station_name>`** (or **`play_favorite_radio_station`, `pfrs`**): Play a favourite radio station in TuneIn's 'My Stations' list.
@@ -1394,7 +1397,7 @@ The server then listens on **127.0.0.1** (localhost only), port **8001**, at the
 AI assistants make mistakes, so by default the server won't let them change your stored Sonos settings or content. Without `--allow-destructive`, the general tools (`run_action`, `run_background`, `run_sequence` and `run_macro`) refuse any action that changes stored settings, with an error that mentions `--allow-destructive`. This covers:
 
 - Favourites: adding, removing and renaming (e.g., `add_current_to_favourites`, `remove_favourite`, `rename_favourite`).
-- Sonos playlists: creating, saving the queue as a playlist, deleting, clearing, and removing tracks (e.g., `create_playlist`, `save_queue`, `delete_playlist`).
+- Sonos playlists: creating, saving the queue as a playlist, deleting, clearing, and moving and removing tracks (e.g., `create_playlist`, `save_queue`, `delete_playlist`).
 - Alarms: creating, modifying, copying, moving, removing, enabling, disabling and snoozing (e.g., `create_alarm`, `remove_alarm`, `enable_alarm`).
 - The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
 - System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex` and `end_session`.

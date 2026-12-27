@@ -50,6 +50,7 @@ from soco_cli.utils import (
     save_queue_insertion_position,
     save_search,
     seconds_until,
+    three_parameters,
     two_parameters,
     unsub_remembered_event_sub,
     zero_one_or_two_parameters,
@@ -1620,6 +1621,34 @@ def remove_from_playlist(speaker, action, args, soco_function, use_local_speaker
 
     error_report("Playlist '{}' not found".format(args[0]))
     return False
+
+
+@three_parameters
+def move_in_playlist(speaker, action, args, soco_function, use_local_speaker_list):
+    name = args[0]
+    try:
+        track = int(args[1])
+        new_position = int(args[2])
+    except ValueError:
+        parameter_type_error(
+            action, "playlist name, and two integers (track number, new position)"
+        )
+        return False
+    playlist = get_playlist(speaker, name)
+    if not playlist:
+        error_report("Playlist '{}' not found".format(name))
+        return False
+    size = speaker.music_library.browse(ml_item=playlist, max_items=1).total_matches
+    if size == 0:
+        error_report("Playlist '{}' is empty".format(playlist.title))
+        return False
+    if not (1 <= track <= size and 1 <= new_position <= size):
+        error_report(
+            "Playlist positions must be between 1 and {} (inclusive)".format(size)
+        )
+        return False
+    speaker.move_in_sonos_playlist(playlist, track - 1, new_position - 1)
+    return True
 
 
 @zero_one_or_two_parameters
@@ -3251,6 +3280,32 @@ def sub_gain(speaker, action, args, soco_function, use_local_speaker_list):
 
 
 @zero_or_one_parameter
+def sub_crossover(speaker, action, args, soco_function, use_local_speaker_list):
+    # SoCo needs the model name to have been fetched already
+    speaker.get_speaker_info()
+    crossover = speaker.sub_crossover
+    if crossover is None:
+        error_report(
+            "Speaker '{}' isn't a Sonos Amp, so has no Sub crossover setting".format(
+                speaker.player_name
+            )
+        )
+        return False
+    if len(args) == 0:
+        print(crossover)
+        return True
+    try:
+        frequency = int(args[0])
+        if not 50 <= frequency <= 110:
+            raise ValueError
+    except ValueError:
+        error_report("Sub crossover must be an integer between 50 and 110 (Hz)")
+        return False
+    speaker.sub_crossover = frequency
+    return True
+
+
+@zero_or_one_parameter
 def speech_enhance_level(speaker, action, args, soco_function, use_local_speaker_list):
     level = speaker.speech_enhance_level
     if level is None:
@@ -3572,6 +3627,8 @@ actions = {
         remove_from_playlist, "remove_from_sonos_playlist"
     ),
     "rfp": SonosFunction(remove_from_playlist, "remove_from_sonos_playlist"),
+    "move_in_playlist": SonosFunction(move_in_playlist, "", True),
+    "mip": SonosFunction(move_in_playlist, "", True),
     "favorite_radio_stations": SonosFunction(
         list_numbered_things, "get_favorite_radio_stations"
     ),
@@ -3795,6 +3852,7 @@ actions = {
     "gve": SonosFunction(group_volume_equalise, "", True),
     "ungroup_all_in_group": SonosFunction(ungroup_all_in_group, "", True),
     "ugaig": SonosFunction(ungroup_all_in_group, "", True),
+    "sub_crossover": SonosFunction(sub_crossover, "", False),
     "sub_gain": SonosFunction(sub_gain, "", False),
     "speech_enhance_level": SonosFunction(speech_enhance_level, "", False),
     "speech_level": SonosFunction(speech_enhance_level, "", False),

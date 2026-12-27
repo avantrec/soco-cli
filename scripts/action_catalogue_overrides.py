@@ -35,6 +35,7 @@ DESTRUCTIVE_ALWAYS = [
     "save_queue",
     "delete_playlist",
     "clear_playlist",
+    "move_in_playlist",
     "remove_from_playlist",
     # Alarms
     "create_alarm",

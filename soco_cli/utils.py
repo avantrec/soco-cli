@@ -122,6 +122,16 @@ def one_or_two_parameters(f):
     return wrapper
 
 
+def three_parameters(f):
+    def wrapper(*args, **kwargs):
+        if len(args[2]) != 3:
+            parameter_number_error(args[1], "3")
+            return False
+        return f(*args, **kwargs)
+
+    return wrapper
+
+
 def two_parameters(f):
     def wrapper(*args, **kwargs):
         if len(args[2]) != 2:
