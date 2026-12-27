@@ -1,3 +1,4 @@
+v0.6.2    -
 v0.6.1    - New 'announce_all <filename> [<volume>]' action: plays an
             announcement on every speaker in a Sonos system, at about the
             same time
