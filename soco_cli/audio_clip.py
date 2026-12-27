@@ -43,15 +43,36 @@ class AudioClip:
 
     def __init__(self, speaker: SoCo):
         self._speaker = speaker
+        self._ws = None  # type: Any
         self._clip_id = None  # type: Optional[str]
         self._household_id = None  # type: Optional[str]
 
-    def play(self, url: str, volume: Optional[int]) -> None:
+    @property
+    def is_loaded(self) -> bool:
+        """Whether the speaker has accepted the clip, so it can be cancelled."""
+        return self._clip_id is not None
+
+    def prepare(self) -> None:
         """
-        Play the clip at 'url', returning when it has finished.
+        Connect to the speaker, so that play() can start the clip promptly.
 
         Raises ClipUnsupported if the speaker can't play clips, or ClipError
         for any other failure.
+        """
+        self._ws = self._connect()
+        try:
+            self._command(self._ws, "subscribe", {})
+        except (OSError, ValueError, websocket.WebSocketException) as e:
+            self.close()
+            raise ClipError("Lost contact with the speaker: {}".format(e)) from e
+        except BaseException:
+            self.close()
+            raise
+
+    def play(self, url: str, volume: Optional[int]) -> None:
+        """
+        Play the clip at 'url', returning when it has finished. Calls
+        prepare() if that hasn't been done, and raises the same exceptions.
         """
         options = {
             "name": "SoCo-CLI",
@@ -61,15 +82,21 @@ class AudioClip:
         if volume is not None:
             options["volume"] = volume
 
-        ws = self._connect()
+        if self._ws is None:
+            self.prepare()
         try:
-            self._command(ws, "subscribe", {})
-            self._clip_id = self._command(ws, "loadAudioClip", options).get("id")
+            self._clip_id = self._command(self._ws, "loadAudioClip", options).get("id")
             logging.info("Audio clip loaded: id = '{}'".format(self._clip_id))
-            self._wait_until_done(ws)
+            self._wait_until_done(self._ws)
         except (OSError, ValueError, websocket.WebSocketException) as e:
             raise ClipError("Lost contact with the speaker: {}".format(e)) from e
         finally:
+            self.close()
+
+    def close(self) -> None:
+        """Close the connection, if there is one."""
+        ws, self._ws = self._ws, None
+        if ws is not None:
             ws.close()
 
     def cancel(self) -> None:

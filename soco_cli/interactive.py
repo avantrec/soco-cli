@@ -72,6 +72,7 @@ ACTIONS_TO_EXEC = [
     "wsfnp",
     "wait_end_track",
     "announce",
+    "announce_all",
     "play_file",
     "play_local_file",
     "play_m3u",

@@ -3,7 +3,6 @@
 import functools
 import http.client
 import logging
-import socket
 import sys
 import time
 import urllib.parse
@@ -165,20 +164,6 @@ def get_server_ip(speaker: SoCo) -> Optional[str]:
         for ip in adapter.ips:
             if ip.is_IPv4 and ip.ip != "127.0.0.1":
                 address = str(ip.ip)  # A string, for IPv4 addresses
-                # Find an available port
-                for port in range(PORT_START, PORT_END + 1):
-                    try:
-                        logging.info("Checking if port {} is available".format(port))
-                        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                            s.bind((address, port))
-                            available_port = port
-                            logging.info("Port {} is available".format(port))
-                            break
-                    except socket.error:
-                        continue
-                else:
-                    logging.info("No available ports for IP address '{}'".format(ip.ip))
-                    continue
                 try:
                     logging.info(
                         "Checking target speaker's reachability from IP address '{}'".format(
@@ -189,7 +174,9 @@ def get_server_ip(speaker: SoCo) -> Optional[str]:
                         speaker.ip_address,
                         port=getattr(speaker, "port", 1400),
                         timeout=5.0,
-                        source_address=(address, available_port),
+                        # Let the system choose the port, so that several
+                        # speakers can be checked at the same time
+                        source_address=(address, 0),
                     )
                     http_connection.request("GET", "/status/info")
                     response = http_connection.getresponse()

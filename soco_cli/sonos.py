@@ -10,6 +10,7 @@ from signal import SIGINT, SIGTERM, signal
 
 from soco_cli.action_processor import list_actions
 from soco_cli.aliases import AliasManager
+from soco_cli.announce import announce_everywhere
 from soco_cli.api import get_all_speakers, run_command
 from soco_cli.check_for_update import print_update_status
 from soco_cli.cmd_parser import CLIParser
@@ -29,6 +30,7 @@ from soco_cli.utils import (
     logo,
     require_local_speaker_list,
     seconds_until,
+    set_api,
     set_speaker_list,
     sig_handler,
     version,
@@ -441,6 +443,13 @@ def main():
                     speakers = require_local_speaker_list().get_all_speakers() or []
                 else:
                     speakers = get_all_speakers(use_scan=True)
+                if action in ["announce", "announce_all"]:
+                    # Announcements are made on all speakers at the same time.
+                    # As in run_command(), errors mustn't end the program.
+                    set_api()
+                    cumulative_exit_code += announce_everywhere(speakers, args)
+                    sequence_pointer += 1
+                    continue
                 logging.info(
                     "Performing action '{}' on all visible speakers".format(action)
                 )

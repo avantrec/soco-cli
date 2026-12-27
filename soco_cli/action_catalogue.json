@@ -298,6 +298,15 @@
       "sequence_only": false
     },
     {
+      "aliases": [],
+      "blocking": true,
+      "category": "Playback Control",
+      "description": "As `announce`, but plays the announcement on every speaker in the target speaker's Sonos system, at about the same time. What's playing is never stopped: speakers that can't mix in announcements are skipped. There may be a slight echo between nearby rooms. If `<volume>` is given, it applies to every speaker. To include speakers in all of your Sonos systems (e.g., S1 and S2), use `sonos _all_ announce` instead.",
+      "destructive": "never",
+      "name": "announce_all",
+      "sequence_only": false
+    },
+    {
       "aliases": [
         "crossfade",
         "fade"

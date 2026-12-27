@@ -22,7 +22,7 @@ from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
 from soco_cli import alarms
-from soco_cli.announce import announce_file
+from soco_cli.announce import announce_file, announce_to_system, parse_announcement
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
 from soco_cli.play_local_file_lists import play_directory_files, play_m3u_file
 from soco_cli.speaker_info import print_speaker_table
@@ -2611,14 +2611,16 @@ def play_file(speaker, action, args, soco_function, use_local_speaker_list):
 @one_or_two_parameters
 def announce(speaker, action, args, soco_function, use_local_speaker_list):
     """Play a local file as an announcement, leaving playback as it was"""
-    volume = None
-    if len(args) == 2:
-        try:
-            volume = int(args[1])
-        except ValueError:
-            parameter_type_error(action, "filename and integer volume (0 to 100)")
-            return False
-    return announce_file(speaker, args[0], volume)
+    announcement = parse_announcement(action, args)
+    if not announcement:
+        return False
+    return announce_file(speaker, *announcement)
+
+
+@one_or_two_parameters
+def announce_all(speaker, action, args, soco_function, use_local_speaker_list):
+    """Play an announcement on every speaker in the system, at the same time"""
+    return announce_to_system(speaker, action, args)
 
 
 @one_or_two_parameters
@@ -3677,6 +3679,7 @@ actions = {
     "play_file": SonosFunction(play_file, "", True),
     "play_local_file": SonosFunction(play_file, "", True),
     "announce": SonosFunction(announce, "", False),
+    "announce_all": SonosFunction(announce_all, "", False),
     "play_m3u": SonosFunction(play_m3u, "", True),
     "play_local_m3u": SonosFunction(play_m3u, "", True),
     "add_uri_to_queue": SonosFunction(add_uri_to_queue, "", True),

@@ -1,4 +1,9 @@
-v0.6.1    -
+v0.6.1    - New 'announce_all <filename> [<volume>]' action: plays an
+            announcement on every speaker in a Sonos system, at about the
+            same time
+          - 'sonos _all_ announce' now plays on all speakers at about the
+            same time, instead of one after another. Older speakers that
+            can't play announcements over music are now skipped
 v0.6.0    - New 'announce <filename> [<volume>]' action: plays a local MP3,
             OGG or WAV file over whatever a speaker is playing, without
             ending it. On older speakers that can't do that, it stops

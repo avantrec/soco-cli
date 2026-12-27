@@ -1,5 +1,8 @@
 """Tests for play_local_file.py — testable portions only."""
 
+from unittest.mock import MagicMock
+
+from soco_cli import play_local_file
 from soco_cli.play_local_file import (
     MIME_TYPES,
     SUPPORTED_TYPES,
@@ -108,3 +111,17 @@ class TestGetUriTitleAndMimeType:
             "",
             None,
         )
+
+
+def test_reachability_check_lets_the_system_choose_the_port(monkeypatch):
+    # With a fixed port, simultaneous checks of several speakers would clash
+    ip = MagicMock(is_IPv4=True, ip="10.0.0.5", network_prefix=24)
+    monkeypatch.setattr(
+        play_local_file.ifaddr, "get_adapters", lambda: [MagicMock(ips=[ip])]
+    )
+    connection = MagicMock()
+    connection.return_value.getresponse.return_value.status = 200
+    monkeypatch.setattr(play_local_file.http.client, "HTTPConnection", connection)
+    speaker = MagicMock(ip_address="192.168.0.42", port=1400)
+    assert play_local_file.get_server_ip(speaker) == "10.0.0.5"
+    assert connection.call_args[1]["source_address"] == ("10.0.0.5", 0)

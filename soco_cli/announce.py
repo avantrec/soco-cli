@@ -6,8 +6,10 @@ import os
 import sys
 import time
 import urllib.parse
+from collections import namedtuple
 from os import path
-from typing import Any, List, Optional
+from threading import Condition, Event, Lock, Thread
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
     import fcntl
@@ -21,7 +23,12 @@ from soco.snapshot import Snapshot  # type: ignore
 from soco_cli.audio_clip import START_TIMEOUT, AudioClip, ClipError, ClipUnsupported
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
 from soco_cli.play_local_file import get_mime_type, get_server_ip, http_server
-from soco_cli.utils import error_report, set_exit_cleanup
+from soco_cli.utils import (
+    error_report,
+    parameter_number_error,
+    parameter_type_error,
+    set_exit_cleanup,
+)
 
 # The file types that Sonos can play as audio clips. Used for all speakers, so
 # that the action behaves in the same way everywhere.
@@ -30,24 +37,41 @@ ANNOUNCEMENT_TYPES = ["MP3", "OGG", "WAV"]
 POLL_INTERVAL = 0.2
 
 
-def announce_file(speaker: SoCo, pathname: str, volume: Optional[int]) -> bool:
+# When announcing to several speakers, how long to wait for them all to be ready
+# before starting, and for a clip that's still loading to become cancellable
+START_WAIT = 2.0
+CANCEL_WAIT = 2.0
+
+NONE_SUPPORTED = "No speakers support announcements over music"
+
+PLAYED = "played"
+SKIPPED = "skipped"
+FAILED = "failed"
+
+# The outcome for one speaker, when announcing to several
+AnnounceResult = namedtuple("AnnounceResult", ["name", "status", "message"])
+
+
+def check_announcement(pathname: str, volume: Optional[int]) -> Optional[str]:
+    """Return an error message if the parameters can't be used, or None."""
     if not path.isfile(pathname):
-        error_report("File '{}' not found".format(pathname))
+        return "File '{}' not found".format(pathname)
+    if path.splitext(pathname)[1][1:].upper() not in ANNOUNCEMENT_TYPES:
+        return "Unsupported file type for announcements; must be one of: {}".format(
+            ", ".join(ANNOUNCEMENT_TYPES)
+        )
+    if volume is not None and not 0 <= volume <= 100:
+        return "Announcement volume must be from 0 to 100"
+    return None
+
+
+def announce_file(speaker: SoCo, pathname: str, volume: Optional[int]) -> bool:
+    problem = check_announcement(pathname, volume)
+    if problem:
+        error_report(problem)
         return False
 
     directory, filename = path.split(path.abspath(pathname))
-
-    if path.splitext(filename)[1][1:].upper() not in ANNOUNCEMENT_TYPES:
-        error_report(
-            "Unsupported file type for announcements; must be one of: {}".format(
-                ", ".join(ANNOUNCEMENT_TYPES)
-            )
-        )
-        return False
-
-    if volume is not None and not 0 <= volume <= 100:
-        error_report("Announcement volume must be from 0 to 100")
-        return False
 
     server_ip = get_server_ip(speaker)
     if not server_ip:
@@ -86,6 +110,243 @@ def announce_file(speaker: SoCo, pathname: str, volume: Optional[int]) -> bool:
         error_report(error)
         return False
     return True
+
+
+def announce_to_speakers(
+    speakers: List[SoCo], pathname: str, volume: Optional[int]
+) -> List[AnnounceResult]:
+    """
+    Play a file on several speakers at about the same time, returning when all
+    have finished. Speakers that don't support audio clips are skipped, and
+    hidden speakers (e.g., in stereo pairs) are left out of the results.
+
+    The parameters must already have been checked. Nothing is printed here.
+    """
+    announcement = _MultiAnnouncement(speakers, pathname, volume)
+    set_exit_cleanup(announcement.cancel)
+    try:
+        announcement.run()
+    finally:
+        set_exit_cleanup(None)
+        announcement.stop_servers()
+    return sorted(announcement.results, key=lambda r: r.name)
+
+
+def parse_announcement(
+    action: str, args: List[str]
+) -> Optional[Tuple[str, Optional[int]]]:
+    """
+    Return the filename and volume from an action's parameters. If they can't
+    be parsed, report the error and return None.
+    """
+    if len(args) not in [1, 2]:
+        parameter_number_error(action, "1 or 2")
+        return None
+    volume = None
+    if len(args) == 2:
+        try:
+            volume = int(args[1])
+        except ValueError:
+            parameter_type_error(action, "filename and integer volume (0 to 100)")
+            return None
+    return args[0], volume
+
+
+def _parse_and_check(
+    action: str, args: List[str]
+) -> Optional[Tuple[str, Optional[int]]]:
+    announcement = parse_announcement(action, args)
+    if announcement:
+        problem = check_announcement(*announcement)
+        if problem:
+            error_report(problem)
+            return None
+    return announcement
+
+
+def announce_to_system(speaker: SoCo, action: str, args: List[str]) -> bool:
+    """
+    Announce on every speaker in the same system as 'speaker'. Prints only
+    errors.
+    """
+    announcement = _parse_and_check(action, args)
+    if not announcement:
+        return False
+    results = announce_to_speakers(list(speaker.visible_zones), *announcement)
+    failures = [
+        "'{}': {}".format(r.name, r.message) for r in results if r.status == FAILED
+    ]
+    if failures:
+        error_report("Announcement failed on {}".format("; ".join(failures)))
+        return False
+    if not any(r.status == PLAYED for r in results):
+        error_report(NONE_SUPPORTED)
+        return False
+    return True
+
+
+def announce_everywhere(speakers: List[SoCo], args: List[str]) -> int:
+    """
+    Announce on all of the speakers given, for the '_all_' speaker name.
+    Prints a line for each speaker, and returns the exit code.
+    """
+    announcement = _parse_and_check("announce", args)
+    if not announcement:
+        return 1
+    results = announce_to_speakers(speakers, *announcement)
+    if not results:
+        error_report("No speakers found")
+        return 1
+    for result in results:
+        if result.status == PLAYED:
+            print("{}: OK".format(result.name), flush=True)
+        elif result.status == SKIPPED:
+            print(
+                "{}: skipped (doesn't support announcements over music)".format(
+                    result.name
+                ),
+                flush=True,
+            )
+        else:
+            print(
+                "{}: Error: announcement failed: {}".format(
+                    result.name, result.message
+                ),
+                file=sys.stderr,
+                flush=True,
+            )
+    if all(r.status == SKIPPED for r in results):
+        error_report(NONE_SUPPORTED)
+        return 1
+    return 1 if any(r.status == FAILED for r in results) else 0
+
+
+class _MultiAnnouncement:
+    """
+    One announcement on several speakers, with a thread for each.
+
+    The threads must not print or call error_report(): output is captured per
+    thread, and error_report() can exit the program.
+    """
+
+    def __init__(self, speakers: List[SoCo], pathname: str, volume: Optional[int]):
+        self.results = []  # type: List[AnnounceResult]
+        self._speakers = speakers
+        self._directory, filename = path.split(path.abspath(pathname))
+        self._url_filename = urllib.parse.quote(filename)
+        self._volume = volume
+        self._cancelled = Event()
+        self._playing = []  # type: List[AudioClip]
+        # Shared with the web servers, and extended as speakers are contacted
+        self._permitted_ips = []  # type: List[str]
+        self._servers = {}  # type: Dict[str, Any]
+        self._servers_lock = Lock()
+        self._preparing = len(speakers)
+        self._all_ready = Condition()
+        self._start_deadline = 0.0
+
+    def run(self) -> None:
+        self._start_deadline = time.monotonic() + START_WAIT
+        threads = [
+            Thread(target=self._announce, args=(speaker,), daemon=True)
+            for speaker in self._speakers
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            # On Windows, signals aren't handled during a join() with no timeout
+            while thread.is_alive():
+                thread.join(POLL_INTERVAL)
+
+    def cancel(self) -> None:
+        """Stop all of the clips. Can be called from a signal handler."""
+        self._cancelled.set()
+        threads = [
+            Thread(target=self._cancel_clip, args=(clip,), daemon=True)
+            for clip in list(self._playing)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    def stop_servers(self) -> None:
+        for server in self._servers.values():
+            server.shutdown()
+
+    def _announce(self, speaker: SoCo) -> None:
+        name = speaker.ip_address
+        status, message = PLAYED, ""
+        clip = AudioClip(speaker)
+        try:
+            try:
+                # These can fail or be slow, so mustn't be done in advance
+                if not speaker.is_visible:
+                    return
+                name = speaker.player_name
+                clip.prepare()
+                url = self._get_url(speaker)
+            finally:
+                self._set_ready()
+            self._wait_for_others()
+            # Add the clip before checking, so that cancel() can't miss it
+            self._playing.append(clip)
+            if self._cancelled.is_set():
+                raise ClipError("Cancelled")
+            clip.play(url, self._volume)
+        except ClipUnsupported as e:
+            logging.info("Audio clips not supported on '{}': {}".format(name, e))
+            status = SKIPPED
+        except Exception as e:
+            logging.info("Announcement failed on '{}': {}".format(name, e))
+            status, message = FAILED, str(e)
+        finally:
+            if clip in self._playing:
+                self._playing.remove(clip)
+            clip.close()
+        self.results.append(AnnounceResult(name, status, message))
+
+    def _get_url(self, speaker: SoCo) -> str:
+        server_ip = get_server_ip(speaker)
+        if not server_ip:
+            raise ClipError("Can't determine an IP address for web server")
+        # Include hidden speakers (e.g., in stereo pairs)
+        ips = {zone.ip_address for zone in speaker.all_zones}  # type: Set[str]
+        with self._servers_lock:
+            self._permitted_ips.extend(ips.difference(self._permitted_ips))
+            if server_ip not in self._servers:
+                server = http_server(
+                    server_ip, self._directory, self._url_filename, self._permitted_ips
+                )
+                if not server:
+                    raise ClipError("Cannot create HTTP server")
+                self._servers[server_ip] = server
+            port = self._servers[server_ip].server_port
+        return "http://{}:{}/{}".format(server_ip, port, self._url_filename)
+
+    def _set_ready(self) -> None:
+        with self._all_ready:
+            self._preparing -= 1
+            self._all_ready.notify_all()
+
+    def _wait_for_others(self) -> None:
+        with self._all_ready:
+            self._all_ready.wait_for(
+                lambda: self._preparing == 0,
+                timeout=max(0.0, self._start_deadline - time.monotonic()),
+            )
+
+    def _cancel_clip(self, clip: AudioClip) -> None:
+        # A clip that has been requested, but not yet accepted, has no ID
+        deadline = time.monotonic() + CANCEL_WAIT
+        while (
+            clip in self._playing and not clip.is_loaded and time.monotonic() < deadline
+        ):
+            time.sleep(0.02)
+        try:
+            clip.cancel()
+        except Exception as e:
+            logging.info("Can't cancel a clip: {}".format(e))
 
 
 class _GroupLock:

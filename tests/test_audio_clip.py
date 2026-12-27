@@ -297,3 +297,49 @@ def test_cancel_before_a_clip_is_loaded_does_nothing(connect):
     sock = connect()
     AudioClip(SPEAKER).cancel()
     assert sock.calls == []
+
+
+def test_prepare_subscribes_without_loading_a_clip(connect):
+    sock = connect(reply("subscribe"))
+    AudioClip(SPEAKER).prepare()
+    assert [h["command"] for h, _ in sock.sent] == ["subscribe"]
+    assert not sock.closed
+
+
+def test_play_uses_the_prepared_connection(connect):
+    sock = connect(reply("subscribe"), loaded(), status(("ours", "DONE")))
+    clip = AudioClip(SPEAKER)
+    clip.prepare()
+    clip.play(URL, None)
+    assert len(sock.calls) == 1
+    assert [h["command"] for h, _ in sock.sent] == ["subscribe", "loadAudioClip"]
+    assert sock.closed
+
+
+def test_failed_prepare_closes_the_connection(connect):
+    sock = connect(
+        reply("subscribe", False, {"errorCode": "ERROR_UNSUPPORTED_NAMESPACE"})
+    )
+    with pytest.raises(ClipUnsupported):
+        AudioClip(SPEAKER).prepare()
+    assert sock.closed
+
+
+def test_lost_connection_in_prepare_is_a_clip_error(connect):
+    sock = connect(ConnectionResetError("reset"))
+    with pytest.raises(ClipError):
+        AudioClip(SPEAKER).prepare()
+    assert sock.closed
+
+
+def test_close_after_prepare(connect):
+    sock = connect(reply("subscribe"))
+    clip = AudioClip(SPEAKER)
+    clip.prepare()
+    clip.close()
+    clip.close()
+    assert sock.closed
+
+
+def test_close_without_prepare():
+    AudioClip(SPEAKER).close()

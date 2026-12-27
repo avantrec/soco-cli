@@ -272,6 +272,8 @@ There is a limited set of operations where it can be desirable to operate on all
 
 Note that `_all_` can be used with every `sonos` operation: no checking is performed to ensure that the use of `all` is appropriate, so use with caution.
 
+Operations are performed on one speaker at a time, except that `sonos _all_ announce <filename> [<volume>]` plays the announcement on all speakers at about the same time. Speakers that can't mix in announcements are skipped, as with the `announce_all` action. (If `announce` follows a conditional action, as in `sonos _all_ if_not_muted announce`, it's performed on one speaker at a time.)
+
 ### Redirection of Actions to Coordinator Devices
 
 If an action is applied to a non-coordinator device, there are some cases where the action is automatically redirected to the coordinator. For example, if `lounge` is the coordinator speaker and `kitchen` is a grouped speaker:
@@ -436,6 +438,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 
 - **`album_art`**: Return a URL to the album art for the current stream, if there's one available.
 - **`announce <filename> [<volume>]`**: Play a local MP3, OGG or WAV file as an announcement, mixed over whatever the speaker is playing, which carries on afterwards. The action returns when the announcement has finished. Use `<volume>` (0 to 100) to set the volume of the announcement only. Only the named speaker plays the announcement, even if it's in a group. Some older speakers (e.g., the Play:1 and Connect) can't mix in announcements. For these, what's playing is stopped, the announcement is played by the speaker's whole group, and then playback and volumes are restored. In this case, Spotify Connect, AirPlay, and queues started by Alexa can't be resumed. If the speaker is muted, the announcement may not be heard.
+- **`announce_all <filename> [<volume>]`**: As `announce`, but plays the announcement on every speaker in the target speaker's Sonos system, at about the same time. What's playing is never stopped: speakers that can't mix in announcements are skipped. There may be a slight echo between nearby rooms. If `<volume>` is given, it applies to every speaker. To include speakers in all of your Sonos systems (e.g., S1 and S2), use `sonos _all_ announce` instead.
 - **`cross_fade`** (or **`crossfade`, `fade`**): Returns the cross fade setting of the speaker, 'on' or 'off'.
 - **`cross_fade <on|off>`** (or **`crossfade`, `fade`**): Sets the cross fade setting of the speaker to 'on' or 'off'.
 - **`cue_line_in <on | line_in_speaker | left_input, right_input | line_in_speaker right_input>`**: This functions in the same way as the `line_in` action below, but does not automatically start playback (and will stop playback if the speaker is currently playing from the selected Line In input). Can be used without supplying the `on` parameter.
