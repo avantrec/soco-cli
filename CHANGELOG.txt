@@ -1,3 +1,4 @@
+v0.6.3    -
 v0.6.2    - New 'move_in_playlist <playlist_name> <track_number>
             <new_position>' action, to reorder a Sonos playlist
           - New 'sub_crossover [<frequency>]' action (Sonos Amp only)
