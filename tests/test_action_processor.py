@@ -172,6 +172,12 @@ class TestFilterTrackInfo:
         result = filter_track_info({"z_key": 1, "a_key": 2, "m_key": 3}, [])
         assert list(result.keys()) == ["A_key", "M_key", "Z_key"]
 
+    def test_music_service_fields_are_never_shown(self):
+        result = filter_track_info(
+            {"account_serial": "3", "service_id": "9", "title": "T"}, []
+        )
+        assert result == {"Title": "T"}
+
     def test_capitalize_only_first_char(self):
         # str.capitalize() uppercases first char only; doesn't affect rest
         result = filter_track_info({"album_art": "url"}, [])

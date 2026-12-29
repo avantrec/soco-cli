@@ -82,12 +82,17 @@ pp = pprint.PrettyPrinter(width=120)
 SONOS_MAX_ITEMS = 66000
 
 
+# Music service details that SoCo v0.34.0 adds to the track info. They're not
+# useful in the output of 'track', so they're never shown.
+HIDDEN_TRACK_INFO_FIELDS = ("account_serial", "service_id")
+
+
 def filter_track_info(track_info, excluded_fields):
     """Return a capitalised-key dict of track_info entries, excluding specified fields."""
     return {
         item.capitalize(): track_info[item]
         for item in sorted(track_info)
-        if item not in excluded_fields
+        if item not in excluded_fields and item not in HIDDEN_TRACK_INFO_FIELDS
     }
 
 
