@@ -82,12 +82,12 @@ class AliasManager:
                 line = f.readline()
                 while line != "":
                     if not line.startswith("#") and line != "\n":
-                        if line.count("=") != 1:
+                        if "=" not in line:
                             print("Malformed alias ... ignored")
                             print(line, end="")
                         else:
-                            alias = line.split("=")
-                            self.create_alias(alias[0], alias[1])
+                            name, _, actions = line.partition("=")
+                            self.create_alias(name, actions)
                     line = f.readline()
             self.save_aliases()
             return True

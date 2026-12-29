@@ -149,6 +149,24 @@ class TestFileRoundTrip:
         finally:
             os.unlink(tmpfile)
 
+    def test_round_trip_with_equals_in_actions(self):
+        actions = "play_sharelink https://open.spotify.com/album/abc?si=123"
+        am = AliasManager()
+        am.create_alias("pl", actions)
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
+            tmpfile = f.name
+        try:
+            am.save_aliases_to_file(tmpfile)
+
+            am2 = AliasManager()
+            with patch.object(am2, "save_aliases"):
+                am2.load_aliases_from_file(tmpfile)
+
+            assert am2.action("pl") == actions
+        finally:
+            os.unlink(tmpfile)
+
     def test_saved_file_has_header_comment(self):
         am = AliasManager()
         am.create_alias("vol", "volume 50")
@@ -182,7 +200,7 @@ class TestFileRoundTrip:
             os.unlink(tmpfile)
 
     def test_load_malformed_line_skipped(self, capsys):
-        # Line without exactly one '=' is malformed and skipped
+        # Line without any '=' is malformed and skipped
         content = "malformed_no_equals\nvol = volume 50\n"
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write(content)
