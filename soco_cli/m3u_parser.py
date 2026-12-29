@@ -40,9 +40,11 @@ def parse_m3u(m3u_file: str) -> List[Track]:
         for line in infile:
             line = line.strip()
             if line.startswith("#EXTINF:"):
-                # pull length and title from #EXTINF line
-                length, title = line.split("#EXTINF:")[1].split(",", 1)
-                song = Track(length, title, None)
+                # pull length and title from #EXTINF line; a malformed
+                # line without a comma keeps its length and has no title
+                # instead of crashing the whole playlist parse
+                length, separator, title = line[len("#EXTINF:") :].partition(",")
+                song = Track(length or None, title if separator else None, None)
             elif line.startswith("#"):
                 # Comment line
                 pass
