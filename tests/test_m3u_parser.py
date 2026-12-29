@@ -175,3 +175,27 @@ class TestParseMp3u:
             os.unlink(path)
         assert tracks == []
         capsys.readouterr()  # suppress output
+
+    def test_extinf_without_comma_does_not_crash(self):
+        content = "#EXTM3U\n#EXTINF:300\n/music/track.mp3\n"
+        path = _write_tempfile(content)
+        try:
+            tracks = parse_m3u(path)
+        finally:
+            os.unlink(path)
+        assert len(tracks) == 1
+        assert tracks[0].length == "300"
+        assert tracks[0].title is None
+        assert tracks[0].path == "/music/track.mp3"
+
+    def test_empty_extinf_does_not_crash(self):
+        content = "#EXTM3U\n#EXTINF:\n/music/track.mp3\n"
+        path = _write_tempfile(content)
+        try:
+            tracks = parse_m3u(path)
+        finally:
+            os.unlink(path)
+        assert len(tracks) == 1
+        assert tracks[0].length is None
+        assert tracks[0].title is None
+        assert tracks[0].path == "/music/track.mp3"
