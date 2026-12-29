@@ -8,6 +8,7 @@ that can be exercised without a live Sonos network.
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+from soco.data_structures import DidlFavorite, to_didl_string
 from soco.exceptions import FavoritesAlreadyAddedError, FavoritesFullError
 from soco.favorites import Favorites
 
@@ -1250,7 +1251,12 @@ def _use_real_favorites(speaker):
     the UPnP call, and return the mock CreateObject.
     """
     soco = MagicMock()
-    soco.contentDirectory.CreateObject.return_value = {"ObjectID": "FV:2/99"}
+    # Speakers return the new favourite, and SoCo reads it from v0.34.0
+    favourite = DidlFavorite("Title", "FV:2", "FV:2/99")
+    soco.contentDirectory.CreateObject.return_value = {
+        "ObjectID": "FV:2/99",
+        "Result": to_didl_string(favourite),
+    }
     speaker.favorites = Favorites(soco)
     return soco.contentDirectory.CreateObject
 
