@@ -4,6 +4,7 @@ v0.6.3    - 'track' doesn't show the music service ID and account number that
             bonded Sub, instead of removing it with the surround speakers
           - Fix a crash when an M3U playlist has an '#EXTINF' line without a
             comma
+          - Fix aliases containing '=' being dropped when loaded from a file
 v0.6.2    - New 'move_in_playlist <playlist_name> <track_number>
             <new_position>' action, to reorder a Sonos playlist
           - New 'sub_crossover [<frequency>]' action (Sonos Amp only)
