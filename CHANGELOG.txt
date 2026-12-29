@@ -1,5 +1,7 @@
 v0.6.3    - 'track' doesn't show the music service ID and account number that
             SoCo v0.34.0 will add to its track information
+          - With SoCo v0.34.0 or later, 'separate_satellite_speakers' keeps a
+            bonded Sub, instead of removing it with the surround speakers
           - Fix a crash when an M3U playlist has an '#EXTINF' line without a
             comma
 v0.6.2    - New 'move_in_playlist <playlist_name> <track_number>
