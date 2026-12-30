@@ -74,6 +74,7 @@ DESTRUCTIVE_WITH_ARGS = [
     "status_light",
     "buttons",
     "fixed_volume",
+    "volume_limit",
     "trueplay",
     "tv_audio_delay",
     "sub_enabled",

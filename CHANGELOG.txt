@@ -1,3 +1,5 @@
+v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
+            go (requires SoCo v0.34.0 or later)
 v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of each
             playlist
           - 'alarms' and 'alarms_spec' now show names such as 'R&B' correctly,

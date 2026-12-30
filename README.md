@@ -441,6 +441,8 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`trueplay <on|off>`**: Sets whether a speaker's Trueplay profile is enabled. Can only be set to 'on' for speakers that have a current Trueplay tuning profile available.
 - **`volume` (or `vol`, `v`)**: Returns the current volume setting of the speaker (0 to 100).
 - **`volume <volume>` (or `vol`, `v`)**: Sets the volume of the speaker to `<volume>` (0 to 100).
+- **`volume_limit`**: Returns the volume limit of the speaker, from 1 to 100, where 100 means no limit. Requires SoCo v0.34.0 or later.
+- **`volume_limit <limit>`**: Sets the volume limit of the speaker, from `1` to `100`. The limit applies to the whole room (e.g., both speakers in a stereo pair). It doesn't change the values that the `volume` action uses: the volume can still be set from 0 to 100.
 
 ### Playback Control
 
@@ -1512,7 +1514,7 @@ AI assistants make mistakes, so by default the server won't let them change your
 - The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
 - Scenes: saving and deleting (`save_scene`, `delete_scene`). Applying a scene is allowed.
 - System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex` and `end_session`.
-- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
+- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
 
 The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros, and `run_background` doesn't accept the `:` separator in its arguments (use `run_sequence` for multi-step commands).
 

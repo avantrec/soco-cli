@@ -771,6 +771,13 @@
  "volume 10": [
   ""
  ],
+ "volume_limit": [
+  "90",
+  ""
+ ],
+ "volume_limit 50": [
+  ""
+ ],
  "zones": [
   "\"Gym\", \"Study\", \"Attic\", \"Kitchen\"",
   ""

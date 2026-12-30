@@ -291,6 +291,15 @@
     {
       "aliases": [],
       "blocking": false,
+      "category": "Volume and EQ Control",
+      "description": "`volume_limit`: Returns the volume limit of the speaker, from 1 to 100, where 100 means no limit. Requires SoCo v0.34.0 or later. `volume_limit <limit>`: Sets the volume limit of the speaker, from `1` to `100`. The limit applies to the whole room (e.g., both speakers in a stereo pair). It doesn't change the values that the `volume` action uses: the volume can still be set from 0 to 100.",
+      "destructive": "with_args",
+      "name": "volume_limit",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
       "category": "Playback Control",
       "description": "Return a URL to the album art for the current stream, if there's one available.",
       "destructive": "never",

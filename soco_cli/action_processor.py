@@ -3752,6 +3752,34 @@ def sub_crossover(speaker, action, args, soco_function, use_local_speaker_list):
 
 
 @zero_or_one_parameter
+def volume_limit(speaker, action, args, soco_function, use_local_speaker_list):
+    try:
+        # Without the property, setting it would appear to work but do nothing
+        limit = getattr(speaker, "volume_limit", None)
+    except SoCoUPnPException as e:
+        logging.info("Reading the volume limit failed: {}".format(e))
+        error_report(
+            "Speaker '{}' doesn't support a volume limit".format(speaker.player_name)
+        )
+        return False
+    if limit is None:
+        error_report("Action '{}' requires SoCo v0.34.0 or later".format(action))
+        return False
+    if len(args) == 0:
+        report(limit)
+        return True
+    try:
+        limit = int(args[0])
+        if not 1 <= limit <= 100:
+            raise ValueError
+    except ValueError:
+        error_report("Volume limit must be an integer between 1 and 100")
+        return False
+    speaker.volume_limit = limit
+    return True
+
+
+@zero_or_one_parameter
 def speech_enhance_level(speaker, action, args, soco_function, use_local_speaker_list):
     level = speaker.speech_enhance_level
     if level is None:
@@ -4312,6 +4340,7 @@ actions = {
     "ungroup_all_in_group": SonosFunction(ungroup_all_in_group, "", True),
     "ugaig": SonosFunction(ungroup_all_in_group, "", True),
     "sub_crossover": SonosFunction(sub_crossover, "", False),
+    "volume_limit": SonosFunction(volume_limit, "", False),
     "sub_gain": SonosFunction(sub_gain, "", False),
     "speech_enhance_level": SonosFunction(speech_enhance_level, "", False),
     "speech_level": SonosFunction(speech_enhance_level, "", False),
