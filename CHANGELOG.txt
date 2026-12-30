@@ -12,6 +12,8 @@ v0.7.0    - New '--json' option, to print the result of each action as a line of
             comma
           - Fix 'list_queue <track_number>' marking the wrong track as current
           - Fix aliases containing '=' being dropped when loaded from a file
+          - Fix alarms still showing the old favourite after being changed to
+            'CHIME'
 v0.6.2    - New 'move_in_playlist <playlist_name> <track_number>
             <new_position>' action, to reorder a Sonos playlist
           - New 'sub_crossover [<frequency>]' action (Sonos Amp only)
