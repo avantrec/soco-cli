@@ -257,6 +257,10 @@
   "yes",
   ""
  ],
+ "height_channel_level": [
+  "-1",
+  ""
+ ],
  "info": [
   "  balance = (100, 80)",
   "  bass = -2",
@@ -352,6 +356,29 @@
  ],
  "line-in": [
   "off (PLAYING)",
+  ""
+ ],
+ "line_in_autoplay": [
+  "off",
+  ""
+ ],
+ "line_in_autoplay_group": [
+  "on",
+  ""
+ ],
+ "line_in_autoplay_group off": [
+  ""
+ ],
+ "line_in_autoplay_volume": [
+  "off",
+  ""
+ ],
+ "line_in_level": [
+  "4 6",
+  ""
+ ],
+ "line_in_name": [
+  "CD Player",
   ""
  ],
  "loudness": [
@@ -497,6 +524,9 @@
   "off",
   ""
  ],
+ "reset_eq": [
+  ""
+ ],
  "search-albums": [
   "",
   "  Sonos Music Library Album Search: a",
@@ -597,6 +627,10 @@
   ""
  ],
  "sub_gain 1": [
+  ""
+ ],
+ "sub_polarity": [
+  "inverted",
   ""
  ],
  "surround_enabled": [
@@ -756,6 +790,18 @@
   ""
  ],
  "tv_audio_delay 2": [
+  ""
+ ],
+ "tv_autoplay": [
+  "off",
+  ""
+ ],
+ "tv_autoplay_group": [
+  "on",
+  ""
+ ],
+ "tv_autoplay_volume": [
+  "20",
   ""
  ],
  "update-status": [

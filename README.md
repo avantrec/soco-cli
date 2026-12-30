@@ -407,6 +407,8 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`group_volume` (or `group_vol`, `gv`)**: Returns the current group volume setting of the speaker's group (0 to 100).
 - **`group_volume <volume>` (or `group_vol`, `gv`)**: Sets the group volume of the speaker's group to `<volume>` (0 to 100). This action operates in the same way as the group volume slider in the Sonos apps. The volume applied to each speaker in the group is scaled by the speaker's current volume.
 - **`group_volume_equalize <volume>` (or `group_volume_equalise`, `gve`)**: Sets the volume of all speakers in a group to the same absolute `<volume>` (0-100).
+- **`height_channel_level`**: Returns the level of the speaker's upward-facing (height) channels, from -10 to 10. For speakers with a height setting, such as the Era 300. Requires SoCo v0.34.0 or later.
+- **`height_channel_level <level>`**: Sets the level of the height channels, from `-10` to `10`.
 - **`loudness`**: Returns the loudness setting of the speaker, 'on' or 'off'.
 - **`loudness <on|off>`**: Sets the loudness setting of the speaker to 'on' or 'off'.
 - **`mute`**: Returns the mute setting of the speaker, 'on' or 'off'.
@@ -419,6 +421,7 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`relative_sub_gain <adjustment>` (or `rel_sub_gain`, `rsg`)**: Increase or reduce a Sub's gain setting by `<adjustment>`, a value between -15 and 15.
 - **`relative_treble <adjustment>` (or `rel_treble`, `rt`)**: Increase or reduce the treble setting by `<adjustment>`, a value between -10 and 10.
 - **`relative_volume <adjustment>` (or `rel_vol`, `rv`)**: Raises or lowers the volume by `<adjustment>`, which must be a number from -100 to 100.
+- **`reset_eq`**: Resets the bass, treble, loudness and balance settings of the speaker to their defaults, which can differ between speakers (e.g., the default for loudness is 'off' on a Sonos Connect). This applies to the whole room (e.g., both speakers in a stereo pair). Requires SoCo v0.34.0 or later.
 - **`speech_enhance_level`** (or **`speech_level`**): Returns the speech enhancement level of an Ultra soundbar (Arc Ultra, Beam Ultra), from `0` (off) to `4` (max).
 - **`speech_enhance_level <level>`** (or **`speech_level`**): Sets the speech enhancement level of an Ultra soundbar, from `0` (off) to `4` (max).
 - **`sub_crossover`**: Reports the Sub crossover frequency, in Hz. Sonos Amp only.
@@ -427,6 +430,8 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`sub_enabled <on|off>`**: Enables or disables a zone's subwoofer.
 - **`sub_gain`**: Reports the value of a Sub's gain (for speaker groups with a bonded Sub), from `-15` to `+15`.
 - **`sub_gain <gain>`**: Sets the value of a Sub's gain, from `-15` to `+15`.
+- **`sub_polarity`**: Returns the polarity (phase) of the Sub, `normal` or `inverted`. Requires SoCo v0.34.0 or later.
+- **`sub_polarity <normal|inverted>`**: Sets the polarity of the Sub. This can't be changed while Trueplay is on.
 - **`surround_enabled`**: Returns `on` if the zone's surround speakers are enabled, otherwise `off`.
 - **`surround_enabled <on|off>`**: Enables or disables a zone's surround speakers.
 - **`surround_full_volume_enabled`**: Reports whether surround speakers are in full volume mode (on) or ambient mode (off).
@@ -457,6 +462,16 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`get_uri`**: Get the URI of the current track or stream. (Note: the output format is subject to change.)  
 - **`line_in`**: Returns a speaker's Line-In state, 'on' if its input is set to a Line-In source, 'off' otherwise, plus the current playback state (e.g., `on (PAUSED_PLAYBACK)`).
 - **`line_in <on | line_in_speaker | left_input, right_input | line_in_speaker right_input>`**: Switch a speaker to a Line-In input. Playback is started automatically. A speaker can be switched to its own Line-In input (`<on>`), **or** the Line-In input of another `<line_in_speaker>` (if applicable). For the case where there is a stereo pair of Play:5 or Five speakers, the left hand speaker's Line-In source is selected using `left_input` (default), and the right-hand speaker's Line-In input is selected using `right_input`. (Complicated example: `sonos Bedroom line_in Lounge right_input`, switches the Bedroom to the right-hand input of the stereo pair in the Lounge, and starts playback.)
+- **`line_in_autoplay`**: Returns the name of the room that starts playing when a source is connected to the speaker's line-in, or 'off'. Requires SoCo v0.34.0 or later.
+- **`line_in_autoplay <on|off|speaker>`**: Sets the room that starts playing when a source is connected to the speaker's line-in: the speaker's own room (`on`), no room (`off`), or the room of another `<speaker>` in the same Sonos system.
+- **`line_in_autoplay_group`**: Returns whether rooms that are grouped with the autoplay room play as well, 'on' or 'off'. If it's 'off', the autoplay room can leave its group to play on its own. Requires SoCo v0.34.0 or later.
+- **`line_in_autoplay_group <on|off>`**: Sets whether rooms that are grouped with the autoplay room play as well.
+- **`line_in_autoplay_volume`**: Returns the volume that's set when autoplay starts (0 to 100), or 'off' if the volume isn't changed. Requires SoCo v0.34.0 or later.
+- **`line_in_autoplay_volume <volume|off>`**: Sets the volume to use when autoplay starts, or `off` to leave the volume as it is.
+- **`line_in_level`**: Returns the input level (gain) of the speaker's line-in, from 0 to 12. If the left and right levels are different, returns both. Requires SoCo v0.34.0 or later.
+- **`line_in_level <level> [<right_level>]`**: Sets the input level of the speaker's line-in, from `0` to `12`. Sets both channels to `<level>`, unless `<right_level>` is supplied.
+- **`line_in_name`**: Returns the name of the speaker's line-in source, as shown in the Sonos apps. Requires SoCo v0.34.0 or later.
+- **`line_in_name <name>`**: Sets the name of the speaker's line-in source.
 - **`next`**: Move to the next track (if applicable for the current audio source).
 - **`pause`**: Pause playback (if applicable for the audio source).
 - **`pause_all`**: Pause playback on all speakers in the system. (Note: only pauses speakers that are in the same Sonos Household.)
@@ -489,6 +504,12 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`track_follow_compact`** (or **`tfc`**): As `track_follow`, but with a more compact single line representation for each track.
 - **`tv_audio_delay`**: Returns the current setting for the audio delay for TV sources, an integer from 0 to 5. (Sonos does not specify the units used for adjustment.) Only applicable to devices with TV inputs.
 - **`tv_audio_delay <delay>`**: Sets the audio delay for TV sources; `delay` must be an integer from 0 to 5.
+- **`tv_autoplay`**: The same as `line_in_autoplay`, but for the TV input of a soundbar. Requires SoCo v0.34.0 or later.
+- **`tv_autoplay <on|off|speaker>`**: The same as `line_in_autoplay`, but for the TV input of a soundbar.
+- **`tv_autoplay_group`**: The same as `line_in_autoplay_group`, but for the TV input of a soundbar. Requires SoCo v0.34.0 or later.
+- **`tv_autoplay_group <on|off>`**: The same as `line_in_autoplay_group`, but for the TV input of a soundbar.
+- **`tv_autoplay_volume`**: The same as `line_in_autoplay_volume`, but for the TV input of a soundbar. Requires SoCo v0.34.0 or later.
+- **`tv_autoplay_volume <volume|off>`**: The same as `line_in_autoplay_volume`, but for the TV input of a soundbar.
 
 ### Queue Actions
 
@@ -863,6 +884,9 @@ Durations are in seconds unless stated otherwise, and settings that are on or of
 | Actions that report on/off or yes/no, such as `mute`, `shuffle` and `is_indexing`; `mic_enabled` | `true` or `false` |
 | Actions that report a number, such as `volume`, `bass`, `sub_gain` and `queue_length` | Number |
 | `state`, `play_mode`, `repeat`, `get_uri`, `get_channel`, `album_art`, `audio_format` | Text |
+| `line_in_level` | `left`, `right` |
+| `line_in_autoplay`, `tv_autoplay` | The name of the room, or `null` if it's off |
+| `line_in_autoplay_volume`, `tv_autoplay_volume` | Number, or `null` if it's off |
 | `sleep_timer` | The number of seconds left, or 0 if the timer isn't set |
 | `ramp_to_volume` | The number of seconds that the change will take |
 | Actions that add to the queue, such as `add_playlist_to_queue` | The queue position |
@@ -1514,8 +1538,8 @@ AI assistants make mistakes, so by default the server won't let them change your
 - Alarms: creating, modifying, copying, moving, removing, enabling, disabling and snoozing (e.g., `create_alarm`, `remove_alarm`, `enable_alarm`).
 - The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
 - Scenes: saving and deleting (`save_scene`, `delete_scene`). Applying a scene is allowed.
-- System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex` and `end_session`.
-- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
+- System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex`, `reset_eq` and `end_session`.
+- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `line_in_level`, `line_in_name`, `height_channel_level`, `sub_polarity`, the `line_in_autoplay` and `tv_autoplay` actions, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
 
 The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros, and `run_background` doesn't accept the `:` separator in its arguments (use `run_sequence` for multi-step commands).
 

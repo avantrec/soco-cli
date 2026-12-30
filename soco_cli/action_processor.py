@@ -23,7 +23,7 @@ from soco.exceptions import NotSupportedException, SoCoUPnPException  # type: ig
 from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
-from soco_cli import alarms, json_output, scenes
+from soco_cli import alarms, json_output, scenes, speaker_settings
 from soco_cli.announce import announce_file, announce_to_system, parse_announcement
 from soco_cli.json_output import collecting, hms_to_seconds, json_mode, report
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
@@ -4394,6 +4394,21 @@ actions = {
     "ugaig": SonosFunction(ungroup_all_in_group, "", True),
     "sub_crossover": SonosFunction(sub_crossover, "", False),
     "volume_limit": SonosFunction(volume_limit, "", False),
+    "line_in_level": SonosFunction(speaker_settings.line_in_level, "", False),
+    "line_in_name": SonosFunction(speaker_settings.line_in_name, "", False),
+    "line_in_autoplay": SonosFunction(speaker_settings.autoplay, "", False),
+    "line_in_autoplay_group": SonosFunction(speaker_settings.autoplay_group, "", False),
+    "line_in_autoplay_volume": SonosFunction(
+        speaker_settings.autoplay_volume, "", False
+    ),
+    "tv_autoplay": SonosFunction(speaker_settings.autoplay, "", False),
+    "tv_autoplay_group": SonosFunction(speaker_settings.autoplay_group, "", False),
+    "tv_autoplay_volume": SonosFunction(speaker_settings.autoplay_volume, "", False),
+    "reset_eq": SonosFunction(speaker_settings.reset_eq, "", False),
+    "height_channel_level": SonosFunction(
+        speaker_settings.height_channel_level, "", False
+    ),
+    "sub_polarity": SonosFunction(speaker_settings.sub_polarity, "", False),
     "sub_gain": SonosFunction(sub_gain, "", False),
     "speech_enhance_level": SonosFunction(speech_enhance_level, "", False),
     "speech_level": SonosFunction(speech_enhance_level, "", False),

@@ -1,0 +1,218 @@
+"""
+Actions for the line-in, TV autoplay and sound settings.
+
+These need SoCo v0.34.0 or later. With older versions, setting one of SoCo's
+properties would appear to work but do nothing, so each action checks first.
+"""
+
+from typing import Any, Optional
+
+from soco_cli.json_output import report
+from soco_cli.utils import (
+    error_report,
+    get_speaker,
+    parameter_type_error,
+    zero_one_or_two_parameters,
+    zero_or_one_parameter,
+    zero_parameters,
+)
+
+LINE_IN_FEATURES = ["RCA_LINE_IN", "35MM_LINE_IN", "USB_LINEIN", "INTERNAL_LINEIN"]
+
+
+def _soco_is_supported(speaker: Any, action: str) -> bool:
+    # SoCo's 'features' property was added in v0.34.0
+    if getattr(speaker, "features", None) is None:
+        error_report("Action '{}' requires SoCo v0.34.0 or later".format(action))
+        return False
+    return True
+
+
+def _autoplay_source(action: str) -> str:
+    """SoCo's name for the input that an action is for."""
+    return "TV" if action.lower().startswith("tv_") else "Line"
+
+
+def _has_input(speaker: Any, action: str) -> bool:
+    if not _soco_is_supported(speaker, action):
+        return False
+    if _autoplay_source(action) == "TV":
+        if not speaker.is_soundbar:
+            error_report("Speaker '{}' has no TV input".format(speaker.player_name))
+            return False
+        return True
+    # A feature is None if the speaker doesn't say whether it has it
+    if all(speaker.features[feature] is False for feature in LINE_IN_FEATURES):
+        error_report("Speaker '{}' has no line-in".format(speaker.player_name))
+        return False
+    return True
+
+
+def _integer(value: str, minimum: int, maximum: int) -> Optional[int]:
+    try:
+        number = int(value)
+    except ValueError:
+        return None
+    return number if minimum <= number <= maximum else None
+
+
+@zero_one_or_two_parameters
+def line_in_level(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _has_input(speaker, action):
+        return False
+    if len(args) == 0:
+        left, right = speaker.line_in_level
+        report(
+            {"left": left, "right": right},
+            str(left) if left == right else "{} {}".format(left, right),
+        )
+        return True
+    levels = [_integer(arg, 0, 12) for arg in args]
+    if None in levels:
+        parameter_type_error(action, "integer 0 to 12")
+        return False
+    speaker.line_in_level = (levels[0], levels[-1])
+    return True
+
+
+@zero_or_one_parameter
+def line_in_name(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _has_input(speaker, action):
+        return False
+    name, icon = speaker.line_in_attributes
+    if len(args) == 0:
+        report(name)
+        return True
+    if args[0].strip() == "":
+        error_report("The line-in name cannot be empty")
+        return False
+    speaker.line_in_attributes = (args[0], icon)
+    return True
+
+
+@zero_or_one_parameter
+def autoplay(speaker, action, args, soco_function, use_local_speaker_list):
+    """The room that starts playing when a source is connected to the input"""
+    if not _has_input(speaker, action):
+        return False
+    source = _autoplay_source(action)
+    if len(args) == 0:
+        uid = speaker.get_autoplay_room_uuid(source)
+        if not uid:
+            report(None, "off")
+            return True
+        for zone in speaker.all_zones:
+            if zone.uid == uid:
+                report(zone.player_name)
+                return True
+        # The room is no longer in the system, or is offline
+        report(uid)
+        return True
+    if args[0].lower() == "off":
+        speaker.set_autoplay_room_uuid(source, "")
+        return True
+    if args[0].lower() == "on":
+        speaker.set_autoplay_room_uuid(source, speaker.uid)
+        return True
+    room = get_speaker(args[0], use_local_speaker_list)
+    if not room:
+        error_report("Speaker '{}' not found".format(args[0]))
+        return False
+    if room.uid not in {zone.uid for zone in speaker.all_zones}:
+        error_report(
+            "Speaker '{}' isn't in the same Sonos system as '{}'".format(
+                room.player_name, speaker.player_name
+            )
+        )
+        return False
+    speaker.set_autoplay_room_uuid(source, room.uid)
+    return True
+
+
+@zero_or_one_parameter
+def autoplay_group(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _has_input(speaker, action):
+        return False
+    source = _autoplay_source(action)
+    if len(args) == 0:
+        enabled = speaker.get_autoplay_linked_zones(source)
+        report(enabled, "on" if enabled else "off")
+        return True
+    if args[0].lower() not in ["on", "off"]:
+        parameter_type_error(action, "on|off")
+        return False
+    speaker.set_autoplay_linked_zones(source, args[0].lower() == "on")
+    return True
+
+
+@zero_or_one_parameter
+def autoplay_volume(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _has_input(speaker, action):
+        return False
+    source = _autoplay_source(action)
+    if len(args) == 0:
+        if speaker.get_use_autoplay_volume(source):
+            report(speaker.get_autoplay_volume(source))
+        else:
+            report(None, "off")
+        return True
+    if args[0].lower() == "off":
+        speaker.set_use_autoplay_volume(source, False)
+        return True
+    volume = _integer(args[0], 0, 100)
+    if volume is None:
+        parameter_type_error(action, "integer 0 to 100, or off")
+        return False
+    speaker.set_autoplay_volume(source, volume)
+    speaker.set_use_autoplay_volume(source, True)
+    return True
+
+
+@zero_parameters
+def reset_eq(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _soco_is_supported(speaker, action):
+        return False
+    speaker.reset_basic_eq()
+    return True
+
+
+@zero_or_one_parameter
+def height_channel_level(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _soco_is_supported(speaker, action):
+        return False
+    level = speaker.height_channel_level
+    if level is None:
+        error_report(
+            "Speaker '{}' has no height channel setting".format(speaker.player_name)
+        )
+        return False
+    if len(args) == 0:
+        report(level)
+        return True
+    level = _integer(args[0], -10, 10)
+    if level is None:
+        parameter_type_error(action, "integer -10 to 10")
+        return False
+    speaker.height_channel_level = level
+    return True
+
+
+@zero_or_one_parameter
+def sub_polarity(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _soco_is_supported(speaker, action):
+        return False
+    inverted = speaker.sub_polarity
+    if inverted is None:
+        error_report("Speaker '{}' has no Sub".format(speaker.player_name))
+        return False
+    if len(args) == 0:
+        report("inverted" if inverted else "normal")
+        return True
+    if args[0].lower() not in ["normal", "inverted"]:
+        parameter_type_error(action, "normal|inverted")
+        return False
+    if speaker.trueplay:
+        error_report("The Sub polarity can't be changed while Trueplay is on")
+        return False
+    speaker.sub_polarity = args[0].lower() == "inverted"
+    return True

@@ -1,5 +1,11 @@
 v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             go
+          - New line-in actions: 'line_in_level', 'line_in_name', and
+            'line_in_autoplay', which sets the room that starts playing when a
+            source is connected. Also 'line_in_autoplay_group' and
+            'line_in_autoplay_volume', and 'tv_autoplay' actions for soundbars
+          - New sound actions: 'reset_eq', 'height_channel_level' and
+            'sub_polarity'
           - 'play_favourite' plays each favourite the right way for its type.
             Single tracks are now added to the queue, as albums are, and
             shortcuts are refused with a clear error
