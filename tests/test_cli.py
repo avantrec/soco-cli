@@ -1,9 +1,23 @@
+"""
+Tests that use a real Sonos speaker, and change its volume, mute, bass and
+loudness settings. They only run on request:
+
+    SOCO_CLI_LIVE_TESTS=1 pytest tests/test_cli.py
+"""
+
+import os
 import unittest
 
+import pytest
 import soco  # type: ignore
 
 from soco_cli import action_processor as ap
 from soco_cli.api import run_command
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("SOCO_CLI_LIVE_TESTS") != "1",
+    reason="changes a real speaker's settings; set SOCO_CLI_LIVE_TESTS=1 to run",
+)
 
 speaker_1 = soco.SoCo("192.168.0.42")
 speaker_2 = soco.SoCo("192.168.0.39")
