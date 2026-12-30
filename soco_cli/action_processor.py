@@ -2089,11 +2089,22 @@ def balance(speaker, action, args, soco_function, use_local_speaker_list):
     return True
 
 
-@zero_parameters
+@zero_or_one_parameter
 def reindex(speaker, action, args, soco_function, use_local_speaker_list):
+    full = len(args) == 1
+    if full:
+        if args[0].lower() != "full":
+            parameter_type_error(action, "full")
+            return False
+        if not speaker_settings.soco_is_supported(speaker, "reindex full"):
+            return False
     if not speaker.music_library.library_updating:
-        speaker.music_library.start_library_update()
-        report("started", "Library reindex started")
+        if full:
+            speaker.music_library.start_library_update(full=True)
+            report("started", "Full library reindex started")
+        else:
+            speaker.music_library.start_library_update()
+            report("started", "Library reindex started")
     else:
         report("in_progress", "A library reindex is already in progress")
     return True
@@ -4135,6 +4146,9 @@ actions = {
     "treble": SonosFunction(eq, "treble"),
     "balance": SonosFunction(balance, "balance"),
     "reindex": SonosFunction(reindex, "start_library_update"),
+    "reindex_time": SonosFunction(speaker_settings.reindex_time, "", False),
+    "add_library_share": SonosFunction(speaker_settings.add_library_share, "", False),
+    "features": SonosFunction(speaker_settings.features, "", False),
     "info": SonosFunction(info, "get_info"),
     "groups": SonosFunction(groups, "groups"),
     "pair": SonosFunction(group_or_pair, "create_stereo_pair"),

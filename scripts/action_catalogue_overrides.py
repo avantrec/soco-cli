@@ -65,6 +65,7 @@ DESTRUCTIVE_ALWAYS = [
     "separate_satellites",
     "rename",
     "reindex",
+    "add_library_share",
     "end_session",
     "update",
 ]
@@ -76,6 +77,7 @@ DESTRUCTIVE_WITH_ARGS = [
     "buttons",
     "fixed_volume",
     "volume_limit",
+    "reindex_time",
     "line_in_level",
     "line_in_name",
     "line_in_autoplay",

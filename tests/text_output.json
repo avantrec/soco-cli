@@ -15,6 +15,9 @@
   "1",
   ""
  ],
+ "add_library_share //nas/a": [
+  ""
+ ],
  "alarm-specs": [
   "",
   "| Alarm ID   | Speaker   | Alarm Spec                                           |",
@@ -199,6 +202,11 @@
   "    1: Radio 3",
   "    2: Radio 4",
   "",
+  ""
+ ],
+ "features": [
+  "35MM_LINE_IN",
+  "WIFI",
   ""
  ],
  "fixed_volume": [
@@ -503,6 +511,14 @@
  ],
  "reindex": [
   "Library reindex started",
+  ""
+ ],
+ "reindex-full": [
+  "Full library reindex started",
+  ""
+ ],
+ "reindex_time": [
+  "03:30",
   ""
  ],
  "reindexing": [

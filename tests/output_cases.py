@@ -89,6 +89,7 @@ ALBUMS_JSON = [
 
 class Library:
     library_updating = False
+    daily_index_refresh_time = time(3, 30)
 
     def __init__(self, empty=False):
         self.empty = empty
@@ -116,7 +117,10 @@ class Library:
     def get_artists(self, complete_result=False):
         return self._list([item("Bach"), item("Händel")], "artists")
 
-    def start_library_update(self):
+    def start_library_update(self, full=False):
+        pass
+
+    def add_library_share(self, share):
         pass
 
     def get_music_library_information(
@@ -213,6 +217,7 @@ def make_speaker(name="Gym", ip="192.168.0.42", info=None, state="PLAYING", **ch
         features={
             "RCA_LINE_IN": False,
             "35MM_LINE_IN": True,
+            "WIFI": True,
             "USB_LINEIN": False,
             "INTERNAL_LINEIN": False,
         },
@@ -572,6 +577,8 @@ for _action, _result in [
     ("height_channel_level", -1),
     ("sub_polarity", "inverted"),
     ("reset_eq", None),
+    ("reindex_time", "03:30"),
+    ("features", ["35MM_LINE_IN", "WIFI"]),
     ("surround_volume_music", 4),
     ("surround_volume_tv", -3),
     ("speech_enhance_level", 2),
@@ -604,6 +611,7 @@ for _args in [
     "sub_crossover 90",
     "volume_limit 50",
     "line_in_autoplay_group off",
+    "add_library_share //nas/a",
     "surround_volume_tv 1",
     "speech_enhance_level 1",
     "tv_audio_delay 2",
@@ -850,6 +858,7 @@ _INFO.update(
     is_visible=True,
     sub_gain=5,
 )
+case("reindex-full", "reindex full", make_speaker, "started")
 case("info", "info", make_speaker, _INFO)
 case("sysinfo", "sysinfo", home_with_problems, SYSINFO_JSON)
 case("alarms", "alarms", alarm_home, ALARMS_JSON)

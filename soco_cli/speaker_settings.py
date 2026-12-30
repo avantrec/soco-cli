@@ -1,16 +1,21 @@
 """
-Actions for the line-in, TV autoplay and sound settings.
+Actions for the line-in, TV autoplay, sound and music library settings.
 
 These need SoCo v0.34.0 or later. With older versions, setting one of SoCo's
 properties would appear to work but do nothing, so each action checks first.
 """
 
+import re
+from datetime import datetime
 from typing import Any, Optional
+
+from soco.exceptions import SoCoUPnPException  # type: ignore
 
 from soco_cli.json_output import report
 from soco_cli.utils import (
     error_report,
     get_speaker,
+    one_parameter,
     parameter_type_error,
     zero_one_or_two_parameters,
     zero_or_one_parameter,
@@ -20,7 +25,7 @@ from soco_cli.utils import (
 LINE_IN_FEATURES = ["RCA_LINE_IN", "35MM_LINE_IN", "USB_LINEIN", "INTERNAL_LINEIN"]
 
 
-def _soco_is_supported(speaker: Any, action: str) -> bool:
+def soco_is_supported(speaker: Any, action: str) -> bool:
     # SoCo's 'features' property was added in v0.34.0
     if getattr(speaker, "features", None) is None:
         error_report("Action '{}' requires SoCo v0.34.0 or later".format(action))
@@ -34,7 +39,7 @@ def _autoplay_source(action: str) -> str:
 
 
 def _has_input(speaker: Any, action: str) -> bool:
-    if not _soco_is_supported(speaker, action):
+    if not soco_is_supported(speaker, action):
         return False
     if _autoplay_source(action) == "TV":
         if not speaker.is_soundbar:
@@ -170,7 +175,7 @@ def autoplay_volume(speaker, action, args, soco_function, use_local_speaker_list
 
 @zero_parameters
 def reset_eq(speaker, action, args, soco_function, use_local_speaker_list):
-    if not _soco_is_supported(speaker, action):
+    if not soco_is_supported(speaker, action):
         return False
     speaker.reset_basic_eq()
     return True
@@ -178,7 +183,7 @@ def reset_eq(speaker, action, args, soco_function, use_local_speaker_list):
 
 @zero_or_one_parameter
 def height_channel_level(speaker, action, args, soco_function, use_local_speaker_list):
-    if not _soco_is_supported(speaker, action):
+    if not soco_is_supported(speaker, action):
         return False
     level = speaker.height_channel_level
     if level is None:
@@ -199,7 +204,7 @@ def height_channel_level(speaker, action, args, soco_function, use_local_speaker
 
 @zero_or_one_parameter
 def sub_polarity(speaker, action, args, soco_function, use_local_speaker_list):
-    if not _soco_is_supported(speaker, action):
+    if not soco_is_supported(speaker, action):
         return False
     inverted = speaker.sub_polarity
     if inverted is None:
@@ -215,4 +220,54 @@ def sub_polarity(speaker, action, args, soco_function, use_local_speaker_list):
         error_report("The Sub polarity can't be changed while Trueplay is on")
         return False
     speaker.sub_polarity = args[0].lower() == "inverted"
+    return True
+
+
+@zero_parameters
+def features(speaker, action, args, soco_function, use_local_speaker_list):
+    if not soco_is_supported(speaker, action):
+        return False
+    names = sorted(name for name, present in speaker.features.items() if present)
+    report(names, "\n".join(names))
+    return True
+
+
+@zero_or_one_parameter
+def reindex_time(speaker, action, args, soco_function, use_local_speaker_list):
+    """The time of the daily update of the music library"""
+    if not soco_is_supported(speaker, action):
+        return False
+    library = speaker.music_library
+    if len(args) == 0:
+        daily = library.daily_index_refresh_time
+        if daily is None:
+            report(None, "off")
+        else:
+            report(daily.strftime("%H:%M"))
+        return True
+    if args[0].lower() == "off":
+        library.daily_index_refresh_time = None
+        return True
+    try:
+        daily = datetime.strptime(args[0], "%H:%M").time()
+    except ValueError:
+        parameter_type_error(action, "HH:MM, or off")
+        return False
+    library.daily_index_refresh_time = daily
+    return True
+
+
+@one_parameter
+def add_library_share(speaker, action, args, soco_function, use_local_speaker_list):
+    if not soco_is_supported(speaker, action):
+        return False
+    share = args[0]
+    if not re.match("//[^/]+/[^/]", share):
+        parameter_type_error(action, "a shared folder, as //server/folder")
+        return False
+    try:
+        speaker.music_library.add_library_share(share)
+    except (ValueError, SoCoUPnPException) as e:
+        error_report("Can't add '{}' to the music library: {}".format(share, e))
+        return False
     return True

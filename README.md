@@ -684,6 +684,7 @@ The actions below search the Sonos Music library.
 - **`battery`**: Shows the battery status for Sonos speakers that contain batteries.
 - **`buttons`**: Returns whether the speaker's control buttons are enabled, 'on' or 'off'.
 - **`buttons <on|off>`**: Sets whether the speaker's control buttons are on or off.
+- **`features`**: Lists the hardware features that the speaker reports, such as `BLE`, `MICROPHONE` and `RCA_LINE_IN`. The names are Sonos's own. Requires SoCo v0.34.0 or later.
 - **`groups`**: Lists all groups in the Sonos system. Also includes single speakers as groups of one, and paired/bonded sets as groups.
 - **`groupstatus`**: Indicates whether the speaker is part of a group, and whether it's part of a stereo pair or bonded home theatre configuration. Note that first can override the second: if a paired/bonded coordinator speaker is also part of a group, the group will be reported but not the paired/bonded status.
 - **`has_satellites`**: Returns `yes` if the zone/room has satellite (surround) speakers bonded, otherwise `no`.
@@ -692,9 +693,13 @@ The actions below search the Sonos Music library.
 - **`is_indexing`**: Reports on whether the system is currently in the process of reindexing its local libraries: possible responses are `yes` or `no`.
 - **`is_satellite`**: Returns `yes` if the target device is a satellite (surround) speaker, otherwise `no`.
 - **`is_subwoofer`**: Returns `yes` if the target device is a subwoofer, otherwise `no`.
+- **`add_library_share <share>`**: Adds a shared folder to the music library, e.g., `//server/Music`. It must be a shared folder that doesn't need a username or password. Won't replace a folder that's already in the library. Use `reindex` afterwards to update the library. Requires SoCo v0.34.0 or later.
 - **`libraries`** (or **`shares`**): List the local music library shares.
 - **`mic_enabled`**: Reports whether a voice-enabled speaker's microphone is active. Returns `True` or `False`. If the speaker does not have a microphone, or if voice services are not enabled, an error will be reported. (Note that the microphone state is not under software control, so this action can only be used to inspect its state, not to change it.)
 - **`reindex`**: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway.
+- **`reindex full`**: As above, but rebuilds the whole index. Requires SoCo v0.34.0 or later.
+- **`reindex_time`**: Returns the time of the daily update of the music library (HH:MM), or 'off'. Requires SoCo v0.34.0 or later.
+- **`reindex_time <HH:MM|off>`**: Sets the time of the daily update of the music library, in 24-hour format, or turns it `off`. This applies to the whole Sonos system.
 - **`reboot_count`**: Returns the number of times a speaker has been rebooted.
 - **`rename <new_name>`**: Rename the speaker.
 - **`state`** (or **`status`, `playback`, `playback_state`**): Returns the current playback state for the speaker, one of: `PAUSED_PLAYBACK`, `PLAYING`, `STOPPED`, or `TRANSITIONING`.
@@ -892,8 +897,9 @@ Durations are in seconds unless stated otherwise, and settings that are on or of
 | Actions that add to the queue, such as `add_playlist_to_queue` | The queue position |
 | `copy_alarm` | The ID of the new alarm |
 | `reindex` | `started` or `in_progress` |
+| `reindex_time` | The time (HH:MM), or `null` if it's off |
 | `line_in`, without parameters | `line_in` (`true` or `false`), `state` |
-| `zones`, `all_zones`, `libraries`, `available_actions` | List of text |
+| `zones`, `all_zones`, `libraries`, `features`, `available_actions` | List of text |
 | `list_favourites`, `list_playlists`, `list_library_playlists`, `favourite_radio_stations` | List of `position`, `title` |
 | `list_queue` | List of tracks (see below), each with `current` |
 | `list_playlist_tracks`, `list_library_playlist_tracks`, `search_tracks` | List of tracks |
@@ -1538,8 +1544,8 @@ AI assistants make mistakes, so by default the server won't let them change your
 - Alarms: creating, modifying, copying, moving, removing, enabling, disabling and snoozing (e.g., `create_alarm`, `remove_alarm`, `enable_alarm`).
 - The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
 - Scenes: saving and deleting (`save_scene`, `delete_scene`). Applying a scene is allowed.
-- System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex`, `reset_eq` and `end_session`.
-- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `line_in_level`, `line_in_name`, `height_channel_level`, `sub_polarity`, the `line_in_autoplay` and `tv_autoplay` actions, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
+- System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex`, `add_library_share`, `reset_eq` and `end_session`.
+- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `reindex_time`, `line_in_level`, `line_in_name`, `height_channel_level`, `sub_polarity`, the `line_in_autoplay` and `tv_autoplay` actions, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
 
 The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros, and `run_background` doesn't accept the `:` separator in its arguments (use `run_sequence` for multi-step commands).
 

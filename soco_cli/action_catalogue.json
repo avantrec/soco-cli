@@ -1704,6 +1704,15 @@
       "aliases": [],
       "blocking": false,
       "category": "Speaker and Sonos System Information",
+      "description": "Lists the hardware features that the speaker reports, such as `BLE`, `MICROPHONE` and `RCA_LINE_IN`. The names are Sonos's own. Requires SoCo v0.34.0 or later.",
+      "destructive": "never",
+      "name": "features",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
       "description": "Lists all groups in the Sonos system. Also includes single speakers as groups of one, and paired/bonded sets as groups.",
       "destructive": "never",
       "name": "groups",
@@ -1773,6 +1782,15 @@
       "sequence_only": false
     },
     {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "Adds a shared folder to the music library, e.g., `//server/Music`. It must be a shared folder that doesn't need a username or password. Won't replace a folder that's already in the library. Use `reindex` afterwards to update the library. Requires SoCo v0.34.0 or later.",
+      "destructive": "always",
+      "name": "add_library_share",
+      "sequence_only": false
+    },
+    {
       "aliases": [
         "shares"
       ],
@@ -1796,9 +1814,18 @@
       "aliases": [],
       "blocking": false,
       "category": "Speaker and Sonos System Information",
-      "description": "Start a reindex of the local music libraries. Will not proceed if a reindex is already underway.",
+      "description": "`reindex`: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway. `reindex full`: As above, but rebuilds the whole index. Requires SoCo v0.34.0 or later.",
       "destructive": "always",
       "name": "reindex",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "`reindex_time`: Returns the time of the daily update of the music library (HH:MM), or 'off'. Requires SoCo v0.34.0 or later. `reindex_time <HH:MM|off>`: Sets the time of the daily update of the music library, in 24-hour format, or turns it `off`. This applies to the whole Sonos system.",
+      "destructive": "with_args",
+      "name": "reindex_time",
       "sequence_only": false
     },
     {
