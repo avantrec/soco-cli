@@ -1,4 +1,4 @@
-v0.6.3    - New '--json' option, to print the result of each action as a line of
+v0.7.0    - New '--json' option, to print the result of each action as a line of
             JSON. Also available in the HTTP API, using '?json=true', and in
             the Python API, using 'run_command(..., json_output=True)'
           - 'track' doesn't show the music service ID and account number that
