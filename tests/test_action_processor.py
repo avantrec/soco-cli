@@ -1866,8 +1866,9 @@ class TestPlayFavouriteCore:
         speaker.add_to_queue.return_value = 3
         result, msg = play_favourite_core(speaker, "Radio 4")
         assert result is True
-        speaker.add_to_queue.assert_called_once_with(fav, as_next=True)
-        speaker.play_from_queue.assert_called_once_with(3, start=True)
+        speaker.add_to_queue.assert_called_once_with(fav.reference, as_next=True)
+        # add_to_queue() counts from 1, and play_from_queue() from 0
+        speaker.play_from_queue.assert_called_once_with(2, start=True)
 
     def test_both_strategies_fail_returns_error(self):
         fav = _make_favourite("Radio 4")
@@ -2163,3 +2164,19 @@ def test_list_queue_does_not_mark_another_track_as_current(capsys):
     }
     assert list_queue(speaker, "list_queue", ["1"], "", False) is True
     assert "*" not in capsys.readouterr().out
+
+
+# ===========================================================================
+# add_favourite_to_queue
+# ===========================================================================
+
+
+def test_add_favourite_to_queue_adds_the_item_it_refers_to(capsys):
+    # Speakers reject the favourite itself
+    fav = _make_favourite("Kind of Blue")
+    speaker = MagicMock(queue_size=4)
+    speaker.music_library.get_sonos_favorites.return_value = [fav]
+    with patch("soco_cli.action_processor.save_queue_insertion_position"):
+        assert _call(add_favourite_to_queue, speaker, ["Kind of Blue"]) is True
+    speaker.add_to_queue.assert_called_once_with(fav.reference, position=5)
+    assert capsys.readouterr().out == "5\n"

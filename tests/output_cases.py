@@ -97,7 +97,10 @@ class Library:
         return Results([] if self.empty else items, search_type)
 
     def get_sonos_favorites(self, complete_result=False):
-        return self._list([item("Radio 4"), item("Radio 3")])
+        favourites = [item("Radio 4"), item("Radio 3")]
+        for favourite in favourites:
+            favourite.reference = item(favourite.title)
+        return self._list(favourites)
 
     get_favorite_radio_stations = get_playlists = get_sonos_favorites
 

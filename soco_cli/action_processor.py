@@ -904,8 +904,9 @@ def play_favourite_core(speaker, favourite, favourite_number=None):
         try:
             # Add to the end of the current queue and play
             logging.info("Trying 'add_to_queue()'")
-            index = speaker.add_to_queue(the_fav, as_next=True)
-            speaker.play_from_queue(index, start=True)
+            # (Speakers reject the favourite itself)
+            position = speaker.add_to_queue(the_fav.reference, as_next=True)
+            speaker.play_from_queue(position - 1, start=True)
             return True, ""
         except Exception as e2:
             msg = "1: {} | 2: {}".format(str(e1), str(e2))
@@ -1217,7 +1218,7 @@ def add_favourite_to_queue(
             position = speaker.queue_size + 1
         try:
             # Print the queue position and return
-            speaker.add_to_queue(the_fav, position=position)
+            speaker.add_to_queue(the_fav.reference, position=position)
             save_queue_insertion_position(position)
             report(position)
             return True

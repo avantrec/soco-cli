@@ -1,4 +1,5 @@
-v0.7.1    -
+v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
+            Error 800' for favourites such as albums and playlists
 v0.7.0    - New '--json' option, to print the result of each action as a line of
             JSON. Also available in the HTTP API, using '?json=true', and in
             the Python API, using 'run_command(..., json_output=True)'
