@@ -3,10 +3,10 @@
 from unittest.mock import MagicMock
 
 import pytest
-from soco.alarms import Alarms
+from soco.alarms import Alarm, Alarms
 from soco.core import _ArgsSingleton
 
-from soco_cli.alarms import _get_alarms
+from soco_cli.alarms import _get_alarms, _modify_alarm_object
 
 ALARM_XML = (
     '<Alarms><Alarm ID="{id}" StartTime="07:00:00" Duration="02:00:00"'
@@ -60,3 +60,16 @@ def test_get_alarms_keeps_households_separate():
 
     # Re-querying household A still returns only A's alarms
     assert {alarm.alarm_id for alarm in _get_alarms(speaker_a)} == {"5"}
+
+
+def test_modify_alarm_to_chime_clears_favourite_metadata():
+    alarm = Alarm(
+        zone=MagicMock(),
+        program_uri="x-sonosapi-stream:s1",
+        program_metadata="<DIDL-Lite><dc:title>Radio 4</dc:title></DIDL-Lite>",
+    )
+
+    assert _modify_alarm_object(MagicMock(), alarm, "_,_,_,_,CHIME,_,_,_")
+
+    assert alarm.program_uri is None
+    assert alarm.program_metadata == ""
