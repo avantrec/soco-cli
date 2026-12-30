@@ -16,6 +16,7 @@ from soco_cli.api import get_all_speakers, run_command
 from soco_cli.check_for_update import print_update_status
 from soco_cli.cmd_parser import CLIParser
 from soco_cli.interactive import interactive_loop
+from soco_cli.scenes import one_speaker_per_system
 from soco_cli.speakers import Speakers
 from soco_cli.track_follow import track_follow
 from soco_cli.utils import (
@@ -48,6 +49,9 @@ ENV_SPKR = "SPKR"
 
 # Local speaker cache environment variable
 ENV_LOCAL = "USE_LOCAL_CACHE"
+
+# With '_all_', these are performed once for each Sonos system
+SCENE_ACTIONS = ["save_scene", "apply_scene", "list_scenes", "delete_scene"]
 
 
 def main():
@@ -476,6 +480,9 @@ def main():
                         cumulative_exit_code += announce_everywhere(speakers, args)
                     sequence_pointer += 1
                     continue
+                if action in SCENE_ACTIONS:
+                    # These act on a whole Sonos system
+                    speakers = one_speaker_per_system(speakers)
                 logging.info(
                     "Performing action '{}' on all visible speakers".format(action)
                 )

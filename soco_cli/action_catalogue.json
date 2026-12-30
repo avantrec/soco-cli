@@ -1300,6 +1300,42 @@
       "sequence_only": false
     },
     {
+      "aliases": [],
+      "blocking": false,
+      "category": "Scenes",
+      "description": "Restores a scene. Rooms have their volumes and mute states set before they join a group. If one of a group's rooms is already playing, and isn't following another room, the others join it, so that the music carries on. A group that already has the right rooms isn't changed. Music stops in a room that has to leave the room it's following. If a room that's leading a group has to leave it, one of the rooms left behind can take over its queue, replacing its own. Rooms that aren't in the scene are left alone, except that they're removed from groups with rooms that are. If a room is missing or can't be changed, the rest of the scene is still applied, and the action then reports an error.",
+      "destructive": "never",
+      "name": "apply_scene",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Scenes",
+      "description": "Deletes a scene.",
+      "destructive": "always",
+      "name": "delete_scene",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Scenes",
+      "description": "Lists the scenes, with the groups, and the volume and mute state of each room.",
+      "destructive": "never",
+      "name": "list_scenes",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Scenes",
+      "description": "Saves the present state of every room as a scene. **Replaces any existing scene with the same name.**",
+      "destructive": "always",
+      "name": "save_scene",
+      "sequence_only": false
+    },
+    {
       "aliases": [
         "list_alarms"
       ],
@@ -1946,6 +1982,7 @@
     "Favourites and Playlists",
     "TuneIn Radio Station Favourites",
     "Grouping, Stereo Pairing, and Surround (Satellite) Speakers",
+    "Scenes",
     "Alarms",
     "Music Library Search Functions",
     "Speaker and Sonos System Information",

@@ -23,7 +23,7 @@ from soco.exceptions import NotSupportedException, SoCoUPnPException  # type: ig
 from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
-from soco_cli import alarms, json_output
+from soco_cli import alarms, json_output, scenes
 from soco_cli.announce import announce_file, announce_to_system, parse_announcement
 from soco_cli.json_output import collecting, hms_to_seconds, json_mode, report
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
@@ -3574,6 +3574,68 @@ def ungroup_all_in_group(speaker, action, args, soco_function, use_local_speaker
     return True
 
 
+def _scene_name(action, args):
+    name = args[0].strip()
+    if not name:
+        parameter_type_error(action, "a scene name")
+    return name
+
+
+def _scene_not_found(name):
+    error_report("Scene '{}' not found".format(name))
+    return False
+
+
+@one_parameter
+def save_scene(speaker, action, args, soco_function, use_local_speaker_list):
+    name = _scene_name(action, args)
+    if not name:
+        return False
+    scenes.store_scene(speaker.household_id, scenes.capture(speaker, name))
+    return True
+
+
+@one_parameter
+def apply_scene(speaker, action, args, soco_function, use_local_speaker_list):
+    name = _scene_name(action, args)
+    if not name:
+        return False
+    scene = scenes.find_scene(speaker.household_id, name)
+    if scene is None:
+        return _scene_not_found(name)
+    problems = scenes.apply(speaker, scene)
+    if problems:
+        error_report(
+            "Scene '{}' was only partly applied: {}".format(
+                scene.name, "; ".join(problems)
+            )
+        )
+        return False
+    return True
+
+
+@zero_parameters
+def list_scenes(speaker, action, args, soco_function, use_local_speaker_list):
+    saved = scenes.load_scenes(speaker.household_id)
+    if json_mode():
+        report([scenes.scene_to_dict(scene) for scene in saved])
+    elif saved:
+        print()
+        print("\n\n".join(scenes.scene_to_text(scene) for scene in saved))
+        print()
+    return True
+
+
+@one_parameter
+def delete_scene(speaker, action, args, soco_function, use_local_speaker_list):
+    name = _scene_name(action, args)
+    if not name:
+        return False
+    if not scenes.remove_scene(speaker.household_id, name):
+        return _scene_not_found(name)
+    return True
+
+
 @zero_or_one_parameter
 def sub_gain(speaker, action, args, soco_function, use_local_speaker_list):
     if speaker.sub_gain is None:
@@ -4170,6 +4232,10 @@ actions = {
     "group_volume_equalise": SonosFunction(group_volume_equalise, "", True),
     "group_volume_equalize": SonosFunction(group_volume_equalise, "", True),
     "gve": SonosFunction(group_volume_equalise, "", True),
+    "save_scene": SonosFunction(save_scene, "", False),
+    "apply_scene": SonosFunction(apply_scene, "", False),
+    "list_scenes": SonosFunction(list_scenes, "", False),
+    "delete_scene": SonosFunction(delete_scene, "", False),
     "ungroup_all_in_group": SonosFunction(ungroup_all_in_group, "", True),
     "ugaig": SonosFunction(ungroup_all_in_group, "", True),
     "sub_crossover": SonosFunction(sub_crossover, "", False),

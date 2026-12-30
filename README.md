@@ -31,6 +31,7 @@
       * [Favourites and Playlists](#favourites-and-playlists)
       * [TuneIn Radio Station Favourites](#tunein-radio-station-favourites)
       * [Grouping, Stereo Pairing, and Surround (Satellite) Speakers](#grouping-stereo-pairing-and-surround-satellite-speakers)
+      * [Scenes](#scenes)
       * [Alarms](#alarms)
       * [Music Library Search Functions](#music-library-search-functions)
       * [Speaker and Sonos System Information](#speaker-and-sonos-system-information)
@@ -142,7 +143,7 @@ Please see the CHANGELOG.txt file for a list of the user-facing changes in each 
 
 ### Configuration Directory
 
-SoCo-CLI stores its persistent data (shell history, aliases, the cached speaker list, saved search results, etc.) in a configuration directory, chosen as follows:
+SoCo-CLI stores its persistent data (shell history, aliases, the cached speaker list, saved search results, scenes, etc.) in a configuration directory, chosen as follows:
 
 1. If the `SOCO_CLI_CONFIG_DIR` environment variable is set, its value is used.
 2. If the directory `.soco-cli` already exists in your home directory, it continues to be used. Existing installations are therefore unaffected.
@@ -276,6 +277,8 @@ There is a limited set of operations where it can be desirable to operate on all
 Note that `_all_` can be used with every `sonos` operation: no checking is performed to ensure that the use of `all` is appropriate, so use with caution.
 
 Operations are performed on one speaker at a time, except that `sonos _all_ announce <filename> [<volume>]` plays the announcement on all speakers at about the same time. Speakers that can't mix in announcements are skipped, as with the `announce_all` action. (If `announce` follows a conditional action, as in `sonos _all_ if_not_muted announce`, it's performed on one speaker at a time.)
+
+The scene actions (e.g., `sonos _all_ save_scene Evening`) are performed once for each of your Sonos systems, not once for each speaker, unless they follow a conditional action.
 
 ### Redirection of Actions to Coordinator Devices
 
@@ -581,6 +584,24 @@ The following operate on the stations in TuneIn's 'My Radio Stations' list.
 - **`ungroup_all_in_group` (or `ugaig`)**: Ungroups all speakers in a group.
 - **`unpair`**: Separate a stereo pair. Can be applied to either speaker in the pair.
 
+### Scenes
+
+A scene records which rooms are grouped, and each room's volume and mute state, so that you can put them back later with one command. What's playing isn't saved, but can be started in the same command:
+
+```
+sonos Kitchen save_scene Evening
+sonos Kitchen apply_scene Evening : Kitchen play_favourite "Radio 4"
+```
+
+- **`apply_scene <name>`**: Restores a scene. Rooms have their volumes and mute states set before they join a group. If one of a group's rooms is already playing, and isn't following another room, the others join it, so that the music carries on. A group that already has the right rooms isn't changed. Music stops in a room that has to leave the room it's following. If a room that's leading a group has to leave it, one of the rooms left behind can take over its queue, replacing its own. Rooms that aren't in the scene are left alone, except that they're removed from groups with rooms that are. If a room is missing or can't be changed, the rest of the scene is still applied, and the action then reports an error.
+- **`delete_scene <name>`**: Deletes a scene.
+- **`list_scenes`**: Lists the scenes, with the groups, and the volume and mute state of each room.
+- **`save_scene <name>`**: Saves the present state of every room as a scene. **Replaces any existing scene with the same name.**
+
+Scene names ignore case. A scene belongs to the Sonos system of the speaker that's named in the command, which can be any speaker in that system. If you have separate S1 and S2 systems, use `_all_` as the speaker name to save or apply a scene in both, e.g., `sonos _all_ apply_scene Evening`.
+
+Rooms are identified by their speakers, so renaming a room doesn't affect its scenes. The volume isn't saved or changed for speakers with a fixed volume. Stereo pairs and surround speakers aren't part of a scene. If the groups have just been changed, saving or applying a scene can take several seconds longer, because it waits for all of the speakers to report the change. Scenes are stored in `scenes.json` in the [configuration directory](#configuration-directory).
+
 ### Alarms
 
 Some SoCo-CLI alarm actions below require an **alarm specification** (`alarm_spec`), a comma-separated list of exactly **eight** parameters (without spaces next to the commas), which defines all the properties of an alarm. The parameters are as follows:
@@ -856,6 +877,7 @@ Durations are in seconds unless stated otherwise, and settings that are on or of
 | `search_library` | `albums_by_artist`, `albums`, `tracks` |
 | `last_search` | List of tracks or albums |
 | `groups` | List of `coordinator`, `members` |
+| `list_scenes` | List of `name`, `groups` (as for the `groups` action), `rooms` (list of `name`, `volume`, `mute`) |
 | `groupstatus` | `grouped`, `bonded`, `is_coordinator`, `coordinator`, `coordinator_ip` |
 | `alarms`, `alarms_zone` | List of `id`, `speaker`, `start_time`, `duration`, `recurrence`, `enabled`, `title`, `play_mode`, `volume`, `include_grouped` |
 | `alarms_spec`, `alarms_spec_zone` | List of `id`, `speaker`, `spec` |
@@ -1479,6 +1501,7 @@ AI assistants make mistakes, so by default the server won't let them change your
 - Sonos playlists: creating, saving the queue as a playlist, deleting, clearing, and moving and removing tracks (e.g., `create_playlist`, `save_queue`, `delete_playlist`).
 - Alarms: creating, modifying, copying, moving, removing, enabling, disabling and snoozing (e.g., `create_alarm`, `remove_alarm`, `enable_alarm`).
 - The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
+- Scenes: saving and deleting (`save_scene`, `delete_scene`). Applying a scene is allowed.
 - System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex` and `end_session`.
 - Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
 

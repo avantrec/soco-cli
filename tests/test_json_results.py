@@ -59,7 +59,16 @@ wait_stop_not_pause wait_stopped_for wait_stopped_for_not_pause
 """.split()
 
 # Tested separately, below and in test_announce_all.py
-TESTED_ELSEWHERE = ["add_sharelink_to_queue", "announce_all", "copy_alarm"]
+# and in test_scene_actions.py
+TESTED_ELSEWHERE = [
+    "add_sharelink_to_queue",
+    "announce_all",
+    "apply_scene",
+    "copy_alarm",
+    "delete_scene",
+    "list_scenes",
+    "save_scene",
+]
 
 # No speaker name in a command line, so no output
 SEQUENCE_ACTIONS = json_output.WAIT_ACTIONS + json_output.LOOP_ACTIONS

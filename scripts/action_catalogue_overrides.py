@@ -54,6 +54,9 @@ DESTRUCTIVE_ALWAYS = [
     "remove_last_track_from_queue",
     "move_in_queue",
     "reorder_queue",
+    # Scenes
+    "save_scene",
+    "delete_scene",
     # System
     "pair",
     "unpair",
