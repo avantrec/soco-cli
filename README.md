@@ -1207,7 +1207,7 @@ sonos-http-api-server -l --subnets=192.168.0.1/24
 All requests are simple HTTP `GET` requests. Request URLs have the form:
 
 ```
-http://<server>:<port>/<speaker_name>/<action>[/parameter_1/parameter_2/parameter_3]
+http://<server>:<port>/<speaker_name>/<action>[/parameter_1/parameter_2/...]
 ```
 
 - **`<server>`** is the IP address or hostname of the server on which the HTTP API server is running.
@@ -1218,6 +1218,10 @@ http://<server>:<port>/<speaker_name>/<action>[/parameter_1/parameter_2/paramete
 
 Strings with characters that are invalid within URLs should be substituted by their URL-friendly replacements  (e.g., space should be replaced by `%20`, comma by `%2C`, apostrophe by `%27`, and colon by `%3A`).
 
+Each `/` starts a new parameter, so use `%2F` for a slash that's part of a parameter (e.g., `play_favourite/AC%2FDC`).
+
+Actions that take a file, directory or URL (e.g., `play_file`, `play_directory`, `play_uri`, `add_uri_to_queue`, `sharelink`) also accept it with ordinary slashes. In that case it takes up the rest of the request, so if you need to add another parameter, replace every `/` in the path or URL with `%2F`. There's no need to do this for one parameter that follows an audio or M3U filename, such as the volume for `announce`.
+
 Usage examples:
 
 ```
@@ -1226,6 +1230,9 @@ http://192.168.0.100:8000/Study/volume/50
 http://192.168.0.100:8000/Front%20Reception/pause
 http://192.168.0.100:8000/Kitchen/group/Hallway
 http://192.168.0.100:8000/Kitchen/line_in/Lounge/right_input
+http://192.168.0.100:8000/Kitchen/play_file//home/me/music/track.mp3
+http://192.168.0.100:8000/Kitchen/announce//home/me/sounds/doorbell.mp3/40
+http://192.168.0.100:8000/Kitchen/play_directory/%2Fhome%2Fme%2Fmusic/s
 ```
 
 ### Return Values

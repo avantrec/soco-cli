@@ -15,10 +15,11 @@ from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
-from typing import Any, Dict, List, Tuple  # noqa: F401
+from typing import Any, Dict, List, Mapping, Tuple  # noqa: F401
+from urllib.parse import unquote
 
 import uvicorn  # type: ignore
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 
 from soco_cli.__init__ import __version__ as version  # type: ignore
 from soco_cli.api import get_all_speaker_names
@@ -46,6 +47,34 @@ PREFIX_MACRO = PREFIX + "Macro: "
 MACROS: Dict[str, str] = {}
 MACRO_FILE = ""
 ASYNC_PREFIX = "async_"
+
+# The actions whose first parameter is an audio or M3U file, by all their names
+FILE_ACTIONS = frozenset([
+    "announce",
+    "announce_all",
+    "play_file",
+    "play_local_file",
+    "play_local_m3u",
+    "play_m3u",
+])
+
+# The other actions whose first parameter is a directory or a URL
+PATH_ACTIONS = frozenset([
+    "add_sharelink_to_favorites",
+    "add_sharelink_to_favourites",
+    "add_sharelink_to_queue",
+    "add_uri_to_queue",
+    "asltf",
+    "auq",
+    "play_cd",
+    "play_dir",
+    "play_directory",
+    "play_sharelink",
+    "play_uri",
+    "pu",
+    "sharelink",
+    "uri",
+])
 
 # The '?json=true' option, for the action endpoints
 JSON_OPTION = Query(
@@ -446,49 +475,85 @@ def run_macro_12(
     return {"command": command, "result": result}
 
 
+def _split_parameters(action: str, scope: Mapping[str, Any]) -> List[str]:
+    """
+    Get an action's parameters from the URL of a request, given its ASGI scope.
+
+    Each part of the URL is a parameter, and '%2F' is a slash within one. This
+    needs the undecoded URL, in which they're still different.
+
+    The actions that take a path or a URL also accept one with plain slashes.
+    Its parts are joined, except for a parameter that follows a filename.
+    """
+    # The URL is '/speaker/action/parameters'
+    parts = scope.get("raw_path", b"").decode("latin-1").split("/", 3)
+    if len(parts) == 4:
+        parameters = [unquote(part) for part in parts[3].split("/")]
+    else:
+        parts = scope["path"].split("/", 3)
+        parameters = parts[3].split("/") if len(parts) == 4 else []
+
+    if action.startswith(ASYNC_PREFIX):
+        action = action[len(ASYNC_PREFIX) :]
+    if len(parameters) < 2 or action not in FILE_ACTIONS | PATH_ACTIONS:
+        return parameters
+    if "/" in parameters[0]:
+        # The path is encoded, so it's complete
+        return parameters
+
+    last = parameters[-1]
+    if action in FILE_ACTIONS and (
+        last == "_end_on_pause_"
+        or ("." not in last and _is_audio_or_m3u_file(parameters[-2]))
+    ):
+        return ["/".join(parameters[:-1]), last]
+    return ["/".join(parameters)]
+
+
+def _is_audio_or_m3u_file(name: str) -> bool:
+    return is_supported_type(name) or name.lower().endswith((".m3u", ".m3u8"))
+
+
+def _run_action(speaker: str, action: str, request: Request, json_output: bool) -> Dict:
+    return command_core(
+        speaker,
+        action,
+        *_split_parameters(action, request.scope),
+        use_local=USE_LOCAL,
+        json_output=json_output,
+    )
+
+
+# The parameters are taken from the undecoded URL, whichever of these endpoints
+# matches. The separate endpoints are for the documentation at '/docs'.
 @sc_app.get("/{speaker}/{action}")
-def action_0(speaker: str, action: str, json_output: bool = JSON_OPTION) -> Dict:
-    return command_core(speaker, action, use_local=USE_LOCAL, json_output=json_output)
+def action_0(
+    speaker: str, action: str, request: Request, json_output: bool = JSON_OPTION
+) -> Dict:
+    return _run_action(speaker, action, request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}")
 def action_1(
-    speaker: str, action: str, arg_1: str, json_output: bool = JSON_OPTION
+    speaker: str,
+    action: str,
+    arg_1: str,
+    request: Request,
+    json_output: bool = JSON_OPTION,
 ) -> Dict:
-    return command_core(
-        speaker, action, arg_1, use_local=USE_LOCAL, json_output=json_output
-    )
-
-
-@sc_app.get("/{speaker}/{action}/{arg_1:path}")
-def action_1_path(
-    speaker: str, action: str, arg_1: str, json_output: bool = JSON_OPTION
-) -> Dict:
-    """
-    Handle the case where 'arg_1' is a path.
-    """
-
-    # Handle special case of _end_on_pause_ being appended to a file path
-    # instead of being treated as a separate argument.
-    arg_2 = "_end_on_pause_"
-    if arg_1.endswith("/" + arg_2):
-        arg_1 = arg_1[: -(len(arg_2) + 1)]
-        return command_core(
-            speaker, action, arg_1, arg_2, use_local=USE_LOCAL, json_output=json_output
-        )
-
-    return command_core(
-        speaker, action, arg_1, use_local=USE_LOCAL, json_output=json_output
-    )
+    return _run_action(speaker, action, request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}/{arg_2}")
 def action_2(
-    speaker: str, action: str, arg_1: str, arg_2: str, json_output: bool = JSON_OPTION
+    speaker: str,
+    action: str,
+    arg_1: str,
+    arg_2: str,
+    request: Request,
+    json_output: bool = JSON_OPTION,
 ) -> Dict:
-    return command_core(
-        speaker, action, arg_1, arg_2, use_local=USE_LOCAL, json_output=json_output
-    )
+    return _run_action(speaker, action, request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}/{arg_2}/{arg_3}")
@@ -498,17 +563,24 @@ def action_3(
     arg_1: str,
     arg_2: str,
     arg_3: str,
+    request: Request,
     json_output: bool = JSON_OPTION,
 ) -> Dict:
-    return command_core(
-        speaker,
-        action,
-        arg_1,
-        arg_2,
-        arg_3,
-        use_local=USE_LOCAL,
-        json_output=json_output,
-    )
+    return _run_action(speaker, action, request, json_output)
+
+
+@sc_app.get("/{speaker}/{action}/{args:path}")
+def action_any(
+    speaker: str,
+    action: str,
+    args: str,
+    request: Request,
+    json_output: bool = JSON_OPTION,
+) -> Dict:
+    """
+    Handle more parameters, and paths and URLs with plain slashes.
+    """
+    return _run_action(speaker, action, request, json_output)
 
 
 def args_processor() -> None:

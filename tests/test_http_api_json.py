@@ -72,7 +72,10 @@ def test_speaker_not_found_has_no_result(server, monkeypatch):
 @pytest.mark.parametrize(
     "path, args",
     [
+        ("/gym/track", []),
         ("/gym/list_queue/2", ["2"]),
+        ("/gym/add_playlist_to_queue/Zen/2", ["Zen", "2"]),
+        ("/gym/move_in_playlist/Zen/5/1", ["Zen", "5", "1"]),
         ("/gym/add_uri_to_queue/http://a/b.mp3", ["http://a/b.mp3"]),
     ],
 )
@@ -87,14 +90,6 @@ def test_every_route_takes_the_option(server, monkeypatch, path, args):
     assert server.get(path + "?json=true").json()["result"] == [1]
     server.get(path)
     assert calls == [(args, True), (args, False)]
-
-
-def test_routes_for_more_parameters_take_the_option(server):
-    # Requests don't reach these routes at present: the one for paths matches first
-    two = http_api.action_2("gym", "add_playlist_to_queue", "Zen", "2", True)
-    assert two["result"] == 2
-    three = http_api.action_3("gym", "volume", "1", "2", "3", True)
-    assert (three["exit_code"], three["result"]) == (1, None)
 
 
 def test_async_actions_are_refused(server, monkeypatch):
