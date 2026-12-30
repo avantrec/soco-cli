@@ -1050,6 +1050,23 @@ def find_by_name(items, name):
     return None
 
 
+def how_to_play_favourite(favourite):
+    """
+    Find out how a Sonos favourite is played.
+
+    Returns "direct" (e.g., a radio station), "queue" (e.g., an album) or
+    "shortcut" (it can only be browsed, not played). Returns None if this isn't
+    known, which includes all favourites with SoCo versions before v0.34.0.
+    """
+    try:
+        if not favourite.is_playable:
+            return "shortcut"
+        return "queue" if favourite.is_queueable else "direct"
+    except Exception as e:
+        logging.info("Can't tell how to play '{}': {}".format(favourite.title, e))
+        return None
+
+
 def find_unique_by_name(items, name, description):
     """
     Find an item by its .title attribute, for actions that change or delete it.

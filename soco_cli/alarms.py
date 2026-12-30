@@ -18,6 +18,7 @@ from soco_cli.json_output import hms_to_seconds, json_mode, report
 from soco_cli.utils import (
     convert_true_false,
     error_report,
+    how_to_play_favourite,
     one_parameter,
     parameter_type_error,
     two_parameters,
@@ -689,6 +690,13 @@ def set_program_data(speaker: SoCo, alarm: Alarm, fav: str) -> bool:
             logging.info(
                 "Found Sonos Favourite match for '{}' = '{}'".format(fav, s_fav.title)
             )
+            if how_to_play_favourite(s_fav) == "shortcut" or not s_fav.resources:
+                error_report(
+                    "'{}' is a shortcut, so it can't be used for an alarm".format(
+                        s_fav.title
+                    )
+                )
+                return False
             alarm.program_metadata = s_fav.resource_meta_data
             # Assume there's only one 'resources' object in the list
             logging.info("Using URI = {}".format(s_fav.resources[0].uri))

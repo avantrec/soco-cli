@@ -97,6 +97,8 @@ def _make_favourite(title, uri="http://example.com/stream", meta="<meta/>"):
     fav.title = title
     fav.get_uri.return_value = uri
     fav.resource_meta_data = meta
+    # As for SoCo versions before v0.34.0, so its type isn't known
+    del fav.is_playable, fav.is_queueable
     return fav
 
 

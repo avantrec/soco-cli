@@ -44,6 +44,7 @@ from soco_cli.utils import (
     forget_event_sub,
     get_right_hand_speaker,
     get_speaker,
+    how_to_play_favourite,
     one_or_more_parameters,
     one_or_two_parameters,
     one_parameter,
@@ -425,7 +426,6 @@ def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
 @zero_parameters
 def list_numbered_things(speaker, action, args, soco_function, use_local_speaker_list):
     if soco_function in [
-        "get_sonos_favorites",
         "get_favorite_radio_stations",
         "get_playlists",
         # "get_tracks",
@@ -435,18 +435,54 @@ def list_numbered_things(speaker, action, args, soco_function, use_local_speaker
         things = getattr(speaker, soco_function)(complete_result=True)
     things_list = [thing.title for thing in things]
     things_list.sort()
+    _print_numbered_list(enumerate(things_list, start=1))
+    return True
+
+
+def _print_numbered_list(numbered_titles):
     if json_mode():
-        report([
-            {"position": index, "title": title}
-            for index, title in enumerate(things_list, start=1)
-        ])
-        return True
+        report(
+            [{"position": number, "title": title} for number, title in numbered_titles]
+        )
+        return
     print()
-    index = 0
-    for thing in things_list:
-        index += 1
-        print("{:5d}: {}".format(index, thing))
+    for number, title in numbered_titles:
+        print("{:5d}: {}".format(number, title))
     print()
+
+
+FAVOURITE_TYPES = [
+    "stations",
+    "playlists",
+    "albums",
+    "tracks",
+    "audiobooks",
+    "shows",
+    "shortcuts",
+    "misc",
+]
+
+
+@zero_or_one_parameter
+def list_favourites(speaker, action, args, soco_function, use_local_speaker_list):
+    favourites = speaker.music_library.get_sonos_favorites(complete_result=True)
+    # The order must be the same as for the 'play_favourite_number' action
+    numbered = list(enumerate(sorted(favourites, key=lambda f: f.title), start=1))
+    if len(args) == 1:
+        favourite_type = args[0].lower()
+        if favourite_type not in FAVOURITE_TYPES:
+            parameter_type_error(action, "one of: " + ", ".join(FAVOURITE_TYPES))
+            return False
+        try:
+            wanted = speaker.music_library.get_sonos_favorites(
+                complete_result=True, category=favourite_type
+            )
+        except TypeError:
+            error_report("Listing favourites by type requires SoCo v0.34.0 or later")
+            return False
+        wanted_ids = {f.item_id for f in wanted}
+        numbered = [(n, f) for n, f in numbered if f.item_id in wanted_ids]
+    _print_numbered_list([(n, f.title) for n, f in numbered])
     return True
 
 
@@ -903,31 +939,41 @@ def play_favourite_core(speaker, favourite, favourite_number=None):
         the_fav = find_by_name(fs, favourite)
 
     if the_fav:
-        # play_uri works for some favourites
-        # TODO: this is broken and we should test for the
-        #       type of favourite
-        try:
-            uri = the_fav.get_uri()
-            metadata = the_fav.resource_meta_data
-            logging.info(
-                "Trying 'play_uri()': URI={}, Metadata={}".format(uri, metadata)
+        route = how_to_play_favourite(the_fav)
+        if route == "shortcut":
+            return False, "'{}' is a shortcut, so it can't be played".format(
+                the_fav.title
             )
-            speaker.play_uri(uri=uri, meta=metadata)
-            return True, ""
-        except Exception as e:
-            e1 = e
 
-        # Other favourites will be added to the queue, then played
-        try:
-            # Add to the end of the current queue and play
-            logging.info("Trying 'add_to_queue()'")
-            # (Speakers reject the favourite itself)
-            position = speaker.add_to_queue(the_fav.reference, as_next=True)
-            speaker.play_from_queue(position - 1, start=True)
-            return True, ""
-        except Exception as e2:
-            msg = "1: {} | 2: {}".format(str(e1), str(e2))
-            return False, msg
+        # Try both ways if the right one isn't known
+        errors = []
+        if route in ["direct", None]:
+            try:
+                uri = the_fav.get_uri()
+                metadata = the_fav.resource_meta_data
+                logging.info(
+                    "Trying 'play_uri()': URI={}, Metadata={}".format(uri, metadata)
+                )
+                speaker.play_uri(uri=uri, meta=metadata)
+                return True, ""
+            except Exception as e:
+                errors.append(str(e))
+
+        if route in ["queue", None]:
+            try:
+                # Add to the end of the current queue and play
+                logging.info("Trying 'add_to_queue()'")
+                # (Speakers reject the favourite itself)
+                position = speaker.add_to_queue(the_fav.reference, as_next=True)
+                speaker.play_from_queue(position - 1, start=True)
+                return True, ""
+            except Exception as e:
+                errors.append(str(e))
+
+        if len(errors) == 1:
+            return False, errors[0]
+        return False, "1: {} | 2: {}".format(*errors)
+
     msg = "Favourite '{}' not found".format(favourite)
     return False, msg
 
@@ -1226,9 +1272,16 @@ def add_favourite_to_queue(
     speaker, action, args, soco_function, use_local_speaker_list
 ):
     favourite = args[0]
-    fs = speaker.music_library.get_sonos_favorites()
+    fs = speaker.music_library.get_sonos_favorites(complete_result=True)
     the_fav = find_by_name(fs, favourite)
     if the_fav:
+        if how_to_play_favourite(the_fav) in ["direct", "shortcut"]:
+            error_report(
+                "'{}' can't be added to the queue: only tracks, albums and playlists can".format(
+                    the_fav.title
+                )
+            )
+            return False
         if len(args) == 2:
             position = get_queue_insertion_position(speaker, args[1], action)
         else:
@@ -3989,10 +4042,10 @@ actions = {
     "list_playlists": SonosFunction(list_numbered_things, "get_sonos_playlists"),
     "playlists": SonosFunction(list_numbered_things, "get_sonos_playlists"),
     "lp": SonosFunction(list_numbered_things, "get_sonos_playlists"),
-    "list_favourites": SonosFunction(list_numbered_things, "get_sonos_favorites"),
-    "list_favorites": SonosFunction(list_numbered_things, "get_sonos_favorites"),
-    "list_favs": SonosFunction(list_numbered_things, "get_sonos_favorites"),
-    "lf": SonosFunction(list_numbered_things, "get_sonos_favorites"),
+    "list_favourites": SonosFunction(list_favourites, ""),
+    "list_favorites": SonosFunction(list_favourites, ""),
+    "list_favs": SonosFunction(list_favourites, ""),
+    "lf": SonosFunction(list_favourites, ""),
     "volume": SonosFunction(volume_actions, "volume"),
     "vol": SonosFunction(volume_actions, "volume"),
     "v": SonosFunction(volume_actions, "volume"),

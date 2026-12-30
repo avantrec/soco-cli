@@ -881,7 +881,7 @@
       ],
       "blocking": false,
       "category": "Queue Actions",
-      "description": "Add a Sonos Favourite to the queue. Optionally, `play_next` or `next` can be added to add the favourite as the next track or playlist to be played. Returns the queue position of the favourite.",
+      "description": "Add a Sonos Favourite to the queue. It must be a track, album or playlist. Optionally, `play_next` or `next` can be added to add the favourite as the next track or playlist to be played. Returns the queue position of the favourite.",
       "destructive": "never",
       "name": "add_favourite_to_queue",
       "sequence_only": false
@@ -995,7 +995,7 @@
       ],
       "blocking": false,
       "category": "Favourites and Playlists",
-      "description": "Lists all Sonos favourites.",
+      "description": "`list_favourites`: Lists all Sonos favourites. `list_favourites <type>`: Lists the Sonos favourites of one type: `stations`, `playlists`, `albums`, `tracks`, `audiobooks`, `shows`, `shortcuts` or `misc`. Each favourite has the same number as in the full list, for use with `play_favourite_number`. Requires SoCo v0.34.0 or later.",
       "destructive": "never",
       "name": "list_favourites",
       "sequence_only": false
@@ -1067,7 +1067,7 @@
       ],
       "blocking": false,
       "category": "Favourites and Playlists",
-      "description": "Plays the Sonos favourite identified by `<favourite_name>`. The name is loosely matched; if `<favourite_name>` is a (case insensitive) substring of a Sonos favourite, it will match. In the case of duplicates, the first match encountered will be used. If a queueable item, the favourite will be added to the end of the current queue and played. **Note: this currently works only for certain types of favourite: local library tracks and playlists, radio stations, single Spotify tracks, etc.**",
+      "description": "Plays the Sonos favourite identified by `<favourite_name>`. The name is loosely matched; if `<favourite_name>` is a (case insensitive) substring of a Sonos favourite, it will match. In the case of duplicates, the first match encountered will be used. Radio stations and audiobooks are played directly. Tracks, albums and playlists are added to the end of the current queue and played from there. Favourites that are shortcuts for browsing (e.g., 'Discover Sonos Radio') can't be played.",
       "destructive": "never",
       "name": "play_favourite",
       "sequence_only": false

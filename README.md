@@ -535,7 +535,7 @@ The available actions are:
 
 The following has issues and requires further development. For example, it's currently possible to add radio stations to the queue!
 
-- **`add_favourite_to_queue <favourite> [<position>]` (or `add_favorite_to_queue`, `add_fav_to_queue`, `afq`)**: Add a Sonos Favourite to the queue. Optionally, `play_next` or `next` can be added to add the favourite as the next track or playlist to be played. Returns the queue position of the favourite.
+- **`add_favourite_to_queue <favourite> [<position>]` (or `add_favorite_to_queue`, `add_fav_to_queue`, `afq`)**: Add a Sonos Favourite to the queue. It must be a track, album or playlist. Optionally, `play_next` or `next` can be added to add the favourite as the next track or playlist to be played. Returns the queue position of the favourite.
 
 ### Favourites and Playlists
 
@@ -549,12 +549,13 @@ The following has issues and requires further development. For example, it's cur
 - **`delete_playlist <playlist>`** (or **`remove_playlist`**): Delete the Sonos playlist named `<playlist>`. Playlist names are matched in the same way as for `clear_playlist`.
 - **`list_all_playlist_tracks`** (or **`lapt`**): Lists all tracks in all Sonos Playlists.
 - **`list_favourites`** (or **`list_favorites`, `list_favs`, `lf`**): Lists all Sonos favourites.
+- **`list_favourites <type>`** (or **`list_favorites`, `list_favs`, `lf`**): Lists the Sonos favourites of one type: `stations`, `playlists`, `albums`, `tracks`, `audiobooks`, `shows`, `shortcuts` or `misc`. Each favourite has the same number as in the full list, for use with `play_favourite_number`. Requires SoCo v0.34.0 or later.
 - **`list_library_playlists`** (or **`llp`**): List all local library imported playlists.
 - **`list_playlists`** (or **`playlists`, `lp`**): Lists the Sonos playlists.
 - **`list_library_playlist_tracks <playlist_name>`** (or **`llpt`**): List the tracks in a local library imported playlist.
 - **`list_playlist_tracks <playlist_name>`** (or **`lpt`**): List the tracks in a given Sonos Playlist.
 - **`move_in_playlist <playlist_name> <track_number> <new_position>`** (or **`mip`**): Move the track at `<track_number>` so that it is at `<new_position>` in a Sonos playlist. Track numbers start from 1. E.g., `move_in_playlist "Party Mix" 12 1` makes track 12 the first track in the playlist. Playlist names are matched in the same way as for `clear_playlist`.
-- **`play_favourite <favourite_name>` (or `play_favorite`, `favourite`, `favorite`, `fav`, `pf`, `play_fav`)**: Plays the Sonos favourite identified by `<favourite_name>`. The name is loosely matched; if `<favourite_name>` is a (case insensitive) substring of a Sonos favourite, it will match. In the case of duplicates, the first match encountered will be used. If a queueable item, the favourite will be added to the end of the current queue and played. **Note: this currently works only for certain types of favourite: local library tracks and playlists, radio stations, single Spotify tracks, etc.**
+- **`play_favourite <favourite_name>` (or `play_favorite`, `favourite`, `favorite`, `fav`, `pf`, `play_fav`)**: Plays the Sonos favourite identified by `<favourite_name>`. The name is loosely matched; if `<favourite_name>` is a (case insensitive) substring of a Sonos favourite, it will match. In the case of duplicates, the first match encountered will be used. Radio stations and audiobooks are played directly. Tracks, albums and playlists are added to the end of the current queue and played from there. Favourites that are shortcuts for browsing (e.g., 'Discover Sonos Radio') can't be played.
 - **`play_favourite_number <number>`** (or **`play_favorite_number`**, **`pfn`**): Play a Sonos favourite by its index number in the list of favourites.  
 - **`play_favourite_radio_station <station_name>`** (or **`play_favorite_radio_station`, `pfrs`**): Play a favourite radio station in TuneIn's 'My Stations' list.
 - **`remove_favourite <favourite_name>`** (or **`remove_favorite`**, **`rmf`**): Remove a favourite from the Sonos favourites list. An exact name match is used if there is one; otherwise a partial name match is used, but only if it matches a single favourite.
