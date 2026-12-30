@@ -557,6 +557,8 @@ def _modify_alarm_object(speaker: SoCo, alarm: Alarm, parms_string: str) -> bool
     if not fav == "_":
         if fav.lower() == "chime":
             alarm.program_uri = None
+            # Clear the metadata of any previous favourite
+            alarm.program_metadata = ""
         else:
             if not set_program_data(speaker, alarm, fav):
                 return False
