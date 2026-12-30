@@ -19,6 +19,7 @@ from typing import Callable, Optional
 
 import soco  # type: ignore
 
+from soco_cli import json_output
 from soco_cli.__init__ import __version__  # type: ignore
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
 from soco_cli.match_speaker_names import speaker_name_matches
@@ -64,6 +65,7 @@ def set_single_keystroke(sk):
 def error_report(msg):
     # Print to stderr
     print("Error:", msg, file=sys.stderr, flush=True)
+    json_output.set_failed()
     # Use os._exit() to avoid the catch-all 'except'
     if not (INTERACTIVE or API):
         logging.info("Exiting program using os._exit(1)")
@@ -419,7 +421,7 @@ def sig_handler(signal_received, frame):
     unsub_all_remembered_event_subs()
 
     logging.info("Exiting program using 'os._exit(0)'")
-    print("", flush=True)
+    print("", file=json_output.message_stream(), flush=True)
     os._exit(0)
 
 

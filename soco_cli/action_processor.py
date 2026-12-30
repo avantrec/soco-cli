@@ -8,6 +8,8 @@ and needs to be converted to a Class.
 import copy
 import logging
 import pprint
+import re
+import sys
 import time
 from collections import OrderedDict
 from datetime import datetime, timedelta
@@ -21,11 +23,16 @@ from soco.exceptions import NotSupportedException, SoCoUPnPException  # type: ig
 from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
-from soco_cli import alarms
+from soco_cli import alarms, json_output
 from soco_cli.announce import announce_file, announce_to_system, parse_announcement
+from soco_cli.json_output import collecting, hms_to_seconds, json_mode, report
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
 from soco_cli.play_local_file_lists import play_directory_files, play_m3u_file
-from soco_cli.speaker_info import print_speaker_table
+from soco_cli.speaker_info import (
+    collect_speakers,
+    print_speaker_table,
+    speaker_to_dict,
+)
 from soco_cli.speakers import speaker_address
 from soco_cli.utils import (
     convert_to_seconds,
@@ -234,6 +241,57 @@ def print_tracks(
     return True
 
 
+def _item_type(item):
+    item_class = getattr(item, "item_class", None) or ""
+    if "audioItem.podcast" in item_class:
+        return "podcast"
+    if "audioItem.audioBook" in item_class:
+        return "audiobook"
+    return "track"
+
+
+def track_to_dict(item, position):
+    """The JSON output for a track in a list."""
+    resources = getattr(item, "resources", None)
+    return {
+        "position": position,
+        "type": _item_type(item),
+        "title": getattr(item, "title", None) or None,
+        "artist": getattr(item, "creator", None) or None,
+        "album": getattr(item, "album", None) or None,
+        "uri": (resources[0].uri or None) if resources else None,
+    }
+
+
+def album_to_dict(item, position):
+    """The JSON output for an album in a list."""
+    return {
+        "position": position,
+        "title": getattr(item, "title", None) or None,
+        "artist": getattr(item, "creator", None) or None,
+    }
+
+
+def artist_to_dict(item, position):
+    """The JSON output for an artist in a list."""
+    return {"position": position, "name": item.title}
+
+
+def to_dicts(items, item_to_dict):
+    return [item_to_dict(item, index) for index, item in enumerate(items, start=1)]
+
+
+def report_list(prefix, name, items, item_to_dict, print_items):
+    """Report a list of items, with a header made from 'prefix' and 'name' in the text."""
+    if json_mode():
+        report(to_dicts(items, item_to_dict))
+        return
+    print()
+    print_list_header(prefix, name)
+    print_items(items)
+    print()
+
+
 def print_albums(albums, omit_first=False):
     item_number = 1
     for album in albums:
@@ -268,8 +326,8 @@ def on_off_action(speaker, action, args, soco_function, use_local_speaker_list):
         soco_function = "mute"
     np = len(args)
     if np == 0:
-        state = "on" if getattr(speaker, soco_function) else "off"
-        print(state)
+        state = bool(getattr(speaker, soco_function))
+        report(state, "on" if state else "off")
     elif np == 1:
         arg = args[0].lower()
         if arg == "on":
@@ -285,8 +343,8 @@ def on_off_action(speaker, action, args, soco_function, use_local_speaker_list):
 @zero_parameters
 def true_false_action(speaker, action, args, soco_function, use_local_speaker_list):
     """Method to deal with status actions that have 'true|false semantics"""
-    state = "yes" if getattr(speaker, soco_function) else "no"
-    print(state)
+    state = bool(getattr(speaker, soco_function))
+    report(state, "yes" if state else "no")
     return True
 
 
@@ -300,9 +358,9 @@ def no_args_no_output(speaker, action, args, soco_function, use_local_speaker_li
 def no_args_one_output(speaker, action, args, soco_function, use_local_speaker_list):
     result = getattr(speaker, soco_function)
     if callable(result):
-        print(getattr(speaker, soco_function)())
+        report(getattr(speaker, soco_function)())
     else:
-        print(result)
+        report(result)
     return True
 
 
@@ -310,7 +368,9 @@ def no_args_one_output(speaker, action, args, soco_function, use_local_speaker_l
 def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
     queue = speaker.get_queue(max_items=SONOS_MAX_ITEMS)
     if len(queue) == 0:
-        # print("Queue is empty")
+        # No text output if the queue is empty
+        if json_mode():
+            report([])
         return True
     track_number = None
     tracks = queue
@@ -326,6 +386,15 @@ def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
         except ValueError:
             parameter_type_error(action, "integer")
             return False
+    if json_mode():
+        current, _ = get_current_queue_position(speaker, queue)
+        results = []
+        for position, item in enumerate(tracks, start=track_number or 1):
+            result = track_to_dict(item, position)
+            result["current"] = position == current
+            results.append(result)
+        report(results)
+        return True
     print()
     if len(args) == 1:
         print_tracks(
@@ -350,6 +419,12 @@ def list_numbered_things(speaker, action, args, soco_function, use_local_speaker
         things = getattr(speaker, soco_function)(complete_result=True)
     things_list = [thing.title for thing in things]
     things_list.sort()
+    if json_mode():
+        report([
+            {"position": index, "title": title}
+            for index, title in enumerate(things_list, start=1)
+        ])
+        return True
     print()
     index = 0
     for thing in things_list:
@@ -367,7 +442,7 @@ def volume_actions(speaker, action, args, soco_function, use_local_speaker_list)
 
     np = len(args)
     if np == 0:
-        print(speaker.volume)
+        report(speaker.volume)
         return True
     if np == 1:
         try:
@@ -379,7 +454,7 @@ def volume_actions(speaker, action, args, soco_function, use_local_speaker_list)
             return False
         if soco_function == "ramp_to_volume":
             logging.info("Ramping to volume {}".format(vol))
-            print(speaker.ramp_to_volume(vol))
+            report(speaker.ramp_to_volume(vol))
         else:
             logging.info("Setting volume to {}".format(vol))
             speaker.volume = vol
@@ -413,13 +488,12 @@ def print_info(speaker, action, args, soco_function, use_local_speaker_list):
     return True
 
 
-@zero_parameters
-def track(speaker, action, args, soco_function, use_local_speaker_list):
-    state = speaker.get_current_transport_info()["current_transport_state"]
-
-    if speaker.is_playing_line_in:
-        print("Using Line In (state: {})".format(state))
-        return True
+def _collect_track_elements(speaker):
+    """
+    Find out what's playing. Returns the track info, the kind of item ('track',
+    'radio', 'podcast' or 'audiobook'), and an ordered dictionary of the
+    elements that describe it, named as in the text output of 'track'.
+    """
 
     def title_not_useful(title):
         indicators = ["m3u", "stream", "sonos", "http", "=", "ZPSTR_"]
@@ -429,8 +503,8 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
         return False
 
     stream = False
+    kind = "track"
 
-    print(" Playback is {}:".format(playback_state(state)))
     track_info = speaker.get_current_track_info()
     logging.info("Current track info:\n{}".format(track_info))
 
@@ -441,6 +515,7 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
     if track_info["duration"] in ["0:00:00", "NOT_IMPLEMENTED"]:
         logging.info("Track is a radio stream")
         stream = True
+        kind = "radio"
         elements.update(
             filter_track_info(
                 track_info,
@@ -497,6 +572,7 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
             == "object.item.audioItem.podcast"
         ):
             logging.info("Track is a podcast")
+            kind = "podcast"
             try:
                 elements["Podcast"] = metadata["DIDL-Lite"]["item"]["r:podcast"]
                 elements["Release Date"] = metadata["DIDL-Lite"]["item"][
@@ -522,6 +598,7 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
             ]
         ):
             logging.info("Track is an audio book")
+            kind = "audiobook"
             try:
                 elements["Book Title"] = elements.pop("Channel", "")
                 elements["Creator(s)"] = track_info["artist"]
@@ -619,8 +696,99 @@ def track(speaker, action, args, soco_function, use_local_speaker_list):
     # Add any elements we've missed
     ordered_elements.update(elements)
 
-    logging.info("Items to be printed: {}".format(ordered_elements))
-    pretty_print_values(ordered_elements, indent=3, spacing=5, sort_by_key=False)
+    return track_info, kind, ordered_elements
+
+
+def _as_text(value):
+    """Convert a value from parsed XML, which can be a list or a dictionary, to text."""
+    if isinstance(value, list):
+        return ", ".join(text for text in map(_as_text, value) if text) or None
+    if isinstance(value, dict):
+        return value.get("#text")
+    return value
+
+
+def _track_to_dict(speaker, state):
+    """The JSON output for 'track'."""
+    result = {
+        "state": state,
+        "type": None,
+        "title": None,
+        "artist": None,
+        "album": None,
+        "channel": None,
+        "position": None,
+        "duration": None,
+        "elapsed": None,
+        "uri": None,
+        "album_art": None,
+    }
+    if speaker.is_playing_line_in:
+        result["type"] = "line_in"
+        return result
+
+    track_info, kind, elements = _collect_track_elements(speaker)
+    elements = {name: _as_text(value) for name, value in elements.items()}
+    uri = track_info["uri"]
+    if not uri:
+        # Nothing is loaded
+        return result
+    result["uri"] = uri
+    if kind == "radio":
+        if speaker.is_playing_tv:
+            result["type"] = "tv"
+            return result
+        # Some files have no duration either
+        if uri.startswith(("http:", "https:", "x-file-cifs:")):
+            kind = "track"
+
+    def info(field):
+        value = track_info.get(field)
+        return None if value in ("", "NOT_IMPLEMENTED") else value
+
+    result.update(
+        type=kind,
+        title=elements.get("Title")
+        or elements.get("Episode")
+        or elements.get("Chapter"),
+        artist=elements.get("Artist") or info("artist"),
+        album=info("album"),
+        channel=elements.get("Channel"),
+        duration=hms_to_seconds(info("duration")) or None,
+        elapsed=hms_to_seconds(info("position")),
+        album_art=info("album_art"),
+    )
+    if kind != "radio" and not result["title"]:
+        result["title"] = info("title")
+    if kind == "radio":
+        result["radio_show"] = elements.get("Radio Show")
+    else:
+        result["position"] = int(info("playlist_position") or 0) or None
+    if kind == "podcast":
+        result["podcast"] = elements.get("Podcast")
+        result["release_date"] = elements.get("Release Date")
+    elif kind == "audiobook":
+        result["book"] = elements.get("Book Title")
+        result["narrator"] = elements.get("Narrator(s)")
+    return result
+
+
+@zero_parameters
+def track(speaker, action, args, soco_function, use_local_speaker_list):
+    state = speaker.get_current_transport_info()["current_transport_state"]
+
+    if json_mode():
+        report(_track_to_dict(speaker, state))
+        return True
+
+    if speaker.is_playing_line_in:
+        print("Using Line In (state: {})".format(state))
+        return True
+
+    print(" Playback is {}:".format(playback_state(state)))
+    _, _, elements = _collect_track_elements(speaker)
+    logging.info("Items to be printed: {}".format(elements))
+    pretty_print_values(elements, indent=3, spacing=5, sort_by_key=False)
     return True
 
 
@@ -636,7 +804,7 @@ def playback_mode(speaker, action, args, soco_function, use_local_speaker_list):
         "shuffle_repeat_one",
     ]
     if np == 0:
-        print(speaker.play_mode)
+        report(speaker.play_mode)
     elif np == 1:
         if args[0].lower() in possible_args:
             speaker.play_mode = args[0]
@@ -649,10 +817,8 @@ def playback_mode(speaker, action, args, soco_function, use_local_speaker_list):
 def shuffle(speaker, action, args, soco_function, use_local_speaker_list):
     np = len(args)
     if np == 0:
-        if speaker.shuffle is True:
-            print("on")
-        else:
-            print("off")
+        state = speaker.shuffle is True
+        report(state, "on" if state else "off")
     elif np == 1:
         if args[0].lower() == "on":
             speaker.shuffle = True
@@ -669,11 +835,11 @@ def repeat(speaker, action, args, soco_function, use_local_speaker_list):
     np = len(args)
     if np == 0:
         if speaker.repeat is True:
-            print("all")
+            report("all")
         elif speaker.repeat is False:
-            print("off")
+            report("off")
         else:
-            print("one")
+            report("one")
     elif np == 1:
         if args[0].lower() in ["off", "none"]:
             speaker.repeat = False
@@ -691,7 +857,7 @@ def repeat(speaker, action, args, soco_function, use_local_speaker_list):
 
 @zero_parameters
 def transport_state(speaker, action, args, soco_function, use_local_speaker_list):
-    print(speaker.get_current_transport_info()["current_transport_state"])
+    report(speaker.get_current_transport_info()["current_transport_state"])
     return True
 
 
@@ -1053,7 +1219,7 @@ def add_favourite_to_queue(
             # Print the queue position and return
             speaker.add_to_queue(the_fav, position=position)
             save_queue_insertion_position(position)
-            print(position)
+            report(position)
             return True
         except Exception as e:
             error_report("{}".format(str(e)))
@@ -1146,13 +1312,14 @@ def sleep_timer(speaker, action, args, soco_function, use_local_speaker_list):
             time_now = datetime.now()
             remaining_seconds = timedelta(0, st)
             expiry_time = time_now + remaining_seconds
-            print(
+            report(
+                st,
                 "Sleep timer expires in {} at {}".format(
                     remaining_seconds, expiry_time.strftime("%H:%M")
-                )
+                ),
             )
         else:
-            print("0 (No sleep timer set)")
+            report(0, "0 (No sleep timer set)")
     elif np == 1:
         if args[0].lower() in ["off", "cancel"]:
             logging.info("Cancelling sleep timer")
@@ -1275,6 +1442,10 @@ def operate_on_all(speaker, action, args, soco_function, use_local_speaker_list)
 @zero_parameters
 def zones(speaker, action, args, soco_function, use_local_speaker_list):
     zones = speaker.all_zones if "all" in action else speaker.visible_zones
+    if json_mode():
+        # Sorted, as the order can be different every time
+        report(sorted(zone.player_name for zone in zones))
+        return True
     count = 1
     for zone in zones:
         if 1 < count < len(zones) + 1:
@@ -1571,7 +1742,7 @@ def playlist_operations(speaker, action, args, soco_function, use_local_speaker_
             position = speaker.queue_size + 1
         result = speaker.add_to_queue(playlist, position=position)
         save_queue_insertion_position(position)
-        print(result)
+        report(result)
     else:
         error_report("Playlist '{}' not found".format(args[0]))
         return False
@@ -1582,13 +1753,17 @@ def playlist_operations(speaker, action, args, soco_function, use_local_speaker_
 def list_playlist_tracks(speaker, action, args, soco_function, use_local_speaker_list):
     playlist = get_playlist(speaker, args[0])
     if playlist:
-        print()
-        print_list_header("Sonos Playlist:", playlist.title)
+        if not json_mode():
+            print()
+            print_list_header("Sonos Playlist:", playlist.title)
         tracks = speaker.music_library.browse_by_idstring(
             "sonos_playlists", playlist.item_id, max_items=SONOS_MAX_ITEMS
         )
-        print_tracks(tracks)
-        print()
+        if json_mode():
+            report(to_dicts(tracks, track_to_dict))
+        else:
+            print_tracks(tracks)
+            print()
         save_search(tracks)
         return True
 
@@ -1602,13 +1777,17 @@ def list_library_playlist_tracks(
 ):
     playlist = get_playlist(speaker, args[0], library=True)
     if playlist:
-        print()
-        print_list_header("Library Playlist:", playlist.title)
+        if not json_mode():
+            print()
+            print_list_header("Library Playlist:", playlist.title)
         tracks = speaker.music_library.browse_by_idstring(
             "playlists", playlist.item_id, max_items=SONOS_MAX_ITEMS
         )
-        print_tracks(tracks)
-        print()
+        if json_mode():
+            report(to_dicts(tracks, track_to_dict))
+        else:
+            print_tracks(tracks)
+            print()
         save_search(tracks)
         return True
 
@@ -1678,11 +1857,12 @@ def cue_line_in(speaker, action, args, soco_function, use_local_speaker_list):
 def line_in_core(speaker, action, args, start_playback, use_local_speaker_list):
     np = len(args)
     if np == 0:
-        state = "on" if speaker.is_playing_line_in else "off"
-        state = state + " ({})".format(
-            speaker.get_current_transport_info()["current_transport_state"]
+        line_in_on = bool(speaker.is_playing_line_in)
+        state = speaker.get_current_transport_info()["current_transport_state"]
+        report(
+            {"line_in": line_in_on, "state": state},
+            "{} ({})".format("on" if line_in_on else "off", state),
         )
-        print(state)
     else:
         source = args[0]
         if source.lower() == "off":
@@ -1751,7 +1931,7 @@ def line_in_core(speaker, action, args, start_playback, use_local_speaker_list):
 def eq(speaker, action, args, soco_function, use_local_speaker_list):
     np = len(args)
     if np == 0:
-        print(getattr(speaker, soco_function))
+        report(getattr(speaker, soco_function))
     elif np == 1:
         try:
             setting = int(args[0])
@@ -1797,7 +1977,7 @@ def balance(speaker, action, args, soco_function, use_local_speaker_list):
         left, right = getattr(speaker, soco_function)
         # Convert to something more intelligible than a 2-tuple
         # Use range from -100 (full left) to +100 (full right)
-        print(right - left)
+        report(right - left)
     elif np == 1:
         try:
             setting = int(args[0])
@@ -1822,18 +2002,16 @@ def balance(speaker, action, args, soco_function, use_local_speaker_list):
 def reindex(speaker, action, args, soco_function, use_local_speaker_list):
     if not speaker.music_library.library_updating:
         speaker.music_library.start_library_update()
-        print("Library reindex started")
+        report("started", "Library reindex started")
     else:
-        print("A library reindex is already in progress")
+        report("in_progress", "A library reindex is already in progress")
     return True
 
 
 @zero_parameters
 def is_indexing(speaker, action, args, soco_function, use_local_speaker_list):
-    if speaker.music_library.library_updating:
-        print("yes")
-    else:
-        print("no")
+    updating = bool(speaker.music_library.library_updating)
+    report(updating, "yes" if updating else "no")
     return True
 
 
@@ -1874,13 +2052,34 @@ def info(speaker, action, args, soco_function, use_local_speaker_list):
         info["is_playing_tv"] = speaker.is_playing_tv
         info["is_visible"] = speaker.is_visible
         info["sub_gain"] = speaker.sub_gain
+    if json_mode():
+        report(dict(info))
+        return True
     for item in sorted(info):
         print("  {} = {}".format(item, info[item]))
     return True
 
 
+def groups_to_dicts(all_groups):
+    results = []
+    for group in all_groups:
+        if group.coordinator.is_visible:
+            others = [
+                member.player_name
+                for member in group.members
+                if member != group.coordinator and member.is_visible
+            ]
+            name = group.coordinator.player_name
+            results.append({"coordinator": name, "members": [name] + sorted(others)})
+    results.sort(key=lambda group: group["coordinator"])
+    return results
+
+
 @zero_parameters
 def groups(speaker, action, args, soco_function, use_local_speaker_list):
+    if json_mode():
+        report(groups_to_dicts(speaker.all_groups))
+        return True
     for group in speaker.all_groups:
         if group.coordinator.is_visible:
             print("{}: ".format(group.coordinator.player_name), end="")
@@ -1899,6 +2098,9 @@ def groups(speaker, action, args, soco_function, use_local_speaker_list):
 @zero_parameters
 def list_libraries(speaker, action, args, soco_function, use_local_speaker_list):
     shares = speaker.music_library.list_library_shares()
+    if json_mode():
+        report(sorted(shares))
+        return True
     index = 0
     for share in sorted(shares):
         index += 1
@@ -1908,6 +2110,12 @@ def list_libraries(speaker, action, args, soco_function, use_local_speaker_list)
 
 @zero_parameters
 def system_info(speaker, action, args, soco_function, use_local_speaker_list):
+    if json_mode():
+        speakers, errors = collect_speakers(speaker)
+        for error in errors:
+            print(error, file=sys.stderr, flush=True)
+        report([speaker_to_dict(details) for details in speakers])
+        return True
     print_speaker_table(speaker)
     return True
 
@@ -1917,14 +2125,25 @@ def list_all_playlist_tracks(
     speaker, action, args, soco_function, use_local_speaker_list
 ):
     playlists = speaker.get_sonos_playlists(complete_result=True)
-    print()
+    results = []
+    if not json_mode():
+        print()
     for playlist in playlists:
-        print_list_header("Sonos Playlist:", playlist.title)
+        if not json_mode():
+            print_list_header("Sonos Playlist:", playlist.title)
         tracks = speaker.music_library.browse_by_idstring(
             "sonos_playlists", playlist.item_id
         )
-        print_tracks(tracks)
-        print()
+        if json_mode():
+            results.append({
+                "playlist": playlist.title,
+                "tracks": to_dicts(tracks, track_to_dict),
+            })
+        else:
+            print_tracks(tracks)
+            print()
+    if json_mode():
+        report(results)
     return True
 
 
@@ -2093,12 +2312,17 @@ def search_artists(speaker, action, args, soco_function, use_local_speaker_list)
             all_search_results += search_result
 
     if all_search_results is None:
+        if json_mode():
+            report([])
         return True
 
-    print()
-    print_list_header("Sonos Music Library Albums including Artist(s):", all_artists)
-    print_albums(all_search_results, omit_first=False)
-    print()
+    report_list(
+        "Sonos Music Library Albums including Artist(s):",
+        all_artists,
+        all_search_results,
+        album_to_dict,
+        print_albums,
+    )
 
     save_search(all_search_results)
     return True
@@ -2108,10 +2332,9 @@ def search_artists(speaker, action, args, soco_function, use_local_speaker_list)
 def list_artists(speaker, action, args, soco_function, use_local_speaker_list):
     ml = speaker.music_library
     artists = ml.get_artists(complete_result=True)
-    print()
-    print_list_header("Sonos Music Library Artists", "")
-    print_artists(artists)
-    print()
+    report_list(
+        "Sonos Music Library Artists", "", artists, artist_to_dict, print_artists
+    )
     return True
 
 
@@ -2119,10 +2342,7 @@ def list_artists(speaker, action, args, soco_function, use_local_speaker_list):
 def list_albums(speaker, action, args, soco_function, use_local_speaker_list):
     ml = speaker.music_library
     artists = ml.get_albums(complete_result=True)
-    print()
-    print_list_header("Sonos Music Library Albums", "")
-    print_albums(artists)
-    print()
+    report_list("Sonos Music Library Albums", "", artists, album_to_dict, print_albums)
     save_search(artists)
     return True
 
@@ -2143,11 +2363,16 @@ def search_albums(speaker, action, args, soco_function, use_local_speaker_list):
             return False
 
     if len(albums) > 0:
-        print()
-        print_list_header("Sonos Music Library Album Search:", name)
-        print_albums(albums)
-        print()
+        report_list(
+            "Sonos Music Library Album Search:",
+            name,
+            albums,
+            album_to_dict,
+            print_albums,
+        )
         save_search(albums)
+    elif json_mode():
+        report([])
     return True
 
 
@@ -2167,19 +2392,35 @@ def search_tracks(speaker, action, args, soco_function, use_local_speaker_list):
             return False
 
     if len(tracks) > 0:
-        print()
-        print_list_header("Sonos Music Library Track Search:", name)
-        print_tracks(tracks)
-        print()
+        report_list(
+            "Sonos Music Library Track Search:",
+            name,
+            tracks,
+            track_to_dict,
+            print_tracks,
+        )
         save_search(tracks)
+    elif json_mode():
+        report([])
     return True
 
 
 @one_or_two_parameters
 def search_library(speaker, action, args, soco_function, use_local_speaker_list):
-    search_artists(speaker, action, args, soco_function, use_local_speaker_list)
-    search_albums(speaker, action, args, soco_function, use_local_speaker_list)
-    search_tracks(speaker, action, args, soco_function, use_local_speaker_list)
+    results = {}
+    for name, search in [
+        ("albums_by_artist", search_artists),
+        ("albums", search_albums),
+        ("tracks", search_tracks),
+    ]:
+        if json_mode():
+            with collecting() as collected:
+                search(speaker, action, args, soco_function, use_local_speaker_list)
+            results[name] = collected.result
+        else:
+            search(speaker, action, args, soco_function, use_local_speaker_list)
+    if json_mode():
+        report(results)
     return True
 
 
@@ -2200,16 +2441,24 @@ def tracks_in_album(speaker, action, args, soco_function, use_local_speaker_list
 
     logging.info("Found {} album(s) matching '{}'".format(len(albums), name))
 
+    results = []
     for album in albums:
         tracks = ml.get_music_library_information(
             "artists", subcategories=["", album.title], complete_result=True
         )
-        print()
-        print_list_header("Sonos Music Library Tracks in Album:", album.title)
-        print_tracks(tracks)
-        print()
+        if json_mode():
+            results.append(
+                {"album": album.title, "tracks": to_dicts(tracks, track_to_dict)}
+            )
+        else:
+            print()
+            print_list_header("Sonos Music Library Tracks in Album:", album.title)
+            print_tracks(tracks)
+            print()
         save_search(tracks)
 
+    if json_mode():
+        report(results)
     return True
 
 
@@ -2227,7 +2476,7 @@ def queue_item_core(speaker, action, args, info_type):
         item = items[randint(0, len(items) - 1)]
         queue_position = speaker.add_to_queue(item, position=position)
         save_queue_insertion_position(queue_position)
-        print(queue_position)
+        report(queue_position)
         return True
 
     error_report("'{}' not found".format(name))
@@ -2415,14 +2664,22 @@ def transfer_playback(speaker, action, args, soco_function, use_local_speaker_li
 @zero_parameters
 def queue_position(speaker, action, args, soco_function, use_local_speaker_list):
     position, _ = get_current_queue_position(speaker)
-    print(position)
+    report(position)
     return True
 
 
 @zero_parameters
 def last_search(speaker, action, args, soco_function, use_local_speaker_list):
     items = read_search()
-    if items:
+    if items and json_mode():
+        # 'search_artists' finds albums, but its search type is 'artists'
+        if items.search_type == "albums" or "object.container.album" in (
+            getattr(items[0], "item_class", None) or ""
+        ):
+            report(to_dicts(items, album_to_dict))
+        else:
+            report(to_dicts(items, track_to_dict))
+    elif items:
         if len(items) > 0:
             print()
             print_list_header("Sonos Music Library: Saved Search", "")
@@ -2528,7 +2785,7 @@ def queue_search_results(speaker, action, args, soco_function, use_local_speaker
                 "Advancing queue insertion point to: {}".format(current_position)
             )
 
-    print(insertion_position)
+    report(insertion_position)
     return True
 
 
@@ -2548,6 +2805,14 @@ def battery(speaker, action, args, soco_function, use_local_speaker_list):
     except Exception:
         error_report("Unable to retrieve battery status")
         return False
+
+    if json_mode():
+        # E.g., 'PowerSource' becomes 'power_source'
+        report({
+            re.sub(r"(?<!^)(?=[A-Z])", "_", key).lower(): value
+            for key, value in battery_status.items()
+        })
+        return True
 
     for key, value in battery_status.items():
         if key == "Level":
@@ -2615,7 +2880,7 @@ def album_art(speaker, action, args, soco_function, use_local_speaker_list):
         )
         logging.info("Prefixed HTTP: '{}'".format(album_art_uri))
 
-    print(album_art_uri)
+    report(album_art_uri)
     return True
 
 
@@ -2630,7 +2895,7 @@ def add_uri_to_queue(speaker, action, args, soco_function, use_local_speaker_lis
     title, mime_type = get_uri_title_and_mime_type(uri)
     speaker.add_uri_to_queue(uri, position=position, title=title, mime_type=mime_type)
     save_queue_insertion_position(position)
-    print(position)
+    report(position)
     return True
 
 
@@ -2661,11 +2926,23 @@ def announce_all(speaker, action, args, soco_function, use_local_speaker_list):
     return announce_to_system(speaker, action, args)
 
 
+def _options_refused_for_json(action, options):
+    """The 'p' and 'i' playlist options print while playing, so can't be used for JSON."""
+    if json_output.json_mode() and set(options) & set("pi"):
+        error_report(
+            "Options 'p' and 'i' of '{}' can't be used with JSON output".format(action)
+        )
+        return True
+    return False
+
+
 @one_or_two_parameters
 def play_m3u(speaker, action, args, soco_function, use_local_speaker_list):
     m3u_file = args[0]
     options = "" if len(args) == 1 else args[1]
     options = options.lower()
+    if _options_refused_for_json(action, options):
+        return False
 
     play_m3u_file(speaker, m3u_file, options=options)
     return True
@@ -2676,6 +2953,8 @@ def play_directory(speaker, action, args, soco_function, use_local_speaker_list)
     directory = args[0]
     options = "" if len(args) == 1 else args[1]
     options = options.lower()
+    if _options_refused_for_json(action, options):
+        return False
 
     play_directory_files(speaker, directory, options=options)
     return True
@@ -2686,8 +2965,8 @@ def buttons(speaker, action, args, soco_function, use_local_speaker_list):
     """Enable or disable a speaker's buttons"""
     np = len(args)
     if np == 0:
-        state = "on" if speaker.buttons_enabled else "off"
-        print(state)
+        state = bool(speaker.buttons_enabled)
+        report(state, "on" if state else "off")
     elif np == 1:
         arg = args[0].lower()
         if arg == "on":
@@ -2704,8 +2983,8 @@ def fixed_volume(speaker, action, args, soco_function, use_local_speaker_list):
     """Enable or disable whether a Connect or Port has its Fixed Volume set"""
     np = len(args)
     if np == 0:
-        state = "on" if speaker.fixed_volume else "off"
-        print(state)
+        state = bool(speaker.fixed_volume)
+        report(state, "on" if state else "off")
     elif np == 1:
         arg = args[0].lower()
         try:
@@ -2728,8 +3007,8 @@ def trueplay(speaker, action, args, soco_function, use_local_speaker_list):
     """Enable or disable whether a Trueplay profile is enabled"""
     np = len(args)
     if np == 0:
-        state = "on" if speaker.trueplay else "off"
-        print(state)
+        state = bool(speaker.trueplay)
+        report(state, "on" if state else "off")
     elif np == 1:
         arg = args[0].lower()
         try:
@@ -2779,6 +3058,24 @@ def groupstatus(speaker, action, args, soco_function, use_local_speaker_list):
             invisible_speakers,
         )
     )
+
+    if json_mode():
+        members = speaker.group.members
+        # A bonded speaker is hidden, and has the name of the visible one
+        report({
+            "grouped": len([m for m in members if m.is_visible]) > 1,
+            "bonded": (
+                not speaker.is_visible
+                or any(
+                    not m.is_visible and m.player_name == speaker.player_name
+                    for m in members
+                )
+            ),
+            "is_coordinator": speaker.is_coordinator,
+            "coordinator": coordinator.player_name,
+            "coordinator_ip": speaker_address(coordinator),
+        })
+        return True
 
     if len(speaker.group.members) == 1:
         print("Standalone")
@@ -2831,7 +3128,8 @@ def pauseplay(speaker, action, args, soco_function, use_local_speaker_list):
 @zero_parameters
 def available_actions(speaker, action, args, soco_function, use_local_speaker_list):
     """Determine the currently available playback control options."""
-    print("Currently available playback actions: {}".format(speaker.available_actions))
+    options = speaker.available_actions
+    report(options, "Currently available playback actions: {}".format(options))
     return True
 
 
@@ -2926,14 +3224,14 @@ def wait_end_track(speaker, action, args, soco_function, use_local_speaker_list)
 @zero_parameters
 def get_uri(speaker, action, args, soco_function, use_local_speaker_list):
     track_info = speaker.get_current_track_info()
-    print(track_info["uri"])
+    report(track_info["uri"] or None, track_info["uri"])
     return True
 
 
 @zero_parameters
 def get_channel(speaker, action, args, soco_function, use_local_speaker_list):
     media_info = speaker.get_current_media_info()
-    print(media_info["channel"])
+    report(media_info["channel"] or None, str(media_info["channel"]))
     return True
 
 
@@ -2982,7 +3280,7 @@ def add_sharelink_to_queue(
             error_report("Unable to add sharelink to queue: {}".format(e))
             return False
 
-    print(first_queue_position)
+    report(first_queue_position)
     return True
 
 
@@ -3029,7 +3327,7 @@ def play_sharelink(speaker, action, args, soco_function, use_local_speaker_list)
 
 @zero_parameters
 def reboot_count(speaker, action, args, soco_function, use_local_speaker_list):
-    print(speaker.boot_seqnum)
+    report(speaker.boot_seqnum)
     return True
 
 
@@ -3074,6 +3372,13 @@ def update_status(speaker, action, args, soco_function, use_local_speaker_list):
     status = _get_update_status(speaker, cached_only=len(args) == 1)
     if status is None:
         return False
+    if json_mode():
+        report({
+            "installed_version": status.installed_version,
+            "latest_version": status.latest_version,
+            "update_available": bool(status.update_available),
+        })
+        return True
     print("Installed version: {}".format(status.installed_version))
     print("Latest version:    {}".format(status.latest_version))
     print("Update available:  {}".format("yes" if status.update_available else "no"))
@@ -3194,9 +3499,9 @@ def audio_format(speaker, action, args, soco_function, use_local_speaker_list):
     if speaker.is_soundbar:
         audio_format = speaker.soundbar_audio_input_format
         if audio_format is None:
-            print("No audio format information is available")
+            report(None, "No audio format information is available")
         else:
-            print(audio_format)
+            report(audio_format)
         return True
 
     error_report("Speaker '{}' is not a soundbar".format(speaker.player_name))
@@ -3215,7 +3520,7 @@ def mic_enabled(
         )
         return False
 
-    print("{}".format(speaker.mic_enabled))
+    report(speaker.mic_enabled)
     return True
 
 
@@ -3226,7 +3531,7 @@ def tv_audio_delay(speaker, action, args, soco_function, use_local_speaker_list)
         return False
 
     if len(args) == 0:
-        print(speaker.audio_delay)
+        report(speaker.audio_delay)
     else:
         try:
             speaker.audio_delay = int(args[0])
@@ -3275,7 +3580,7 @@ def sub_gain(speaker, action, args, soco_function, use_local_speaker_list):
         error_report("Speaker '{}' doesn't include a Sub".format(speaker.player_name))
         return False
     if len(args) == 0:
-        print(speaker.sub_gain)
+        report(speaker.sub_gain)
         return True
     try:
         gain = int(args[0])
@@ -3299,7 +3604,7 @@ def sub_crossover(speaker, action, args, soco_function, use_local_speaker_list):
         )
         return False
     if len(args) == 0:
-        print(crossover)
+        report(crossover)
         return True
     try:
         frequency = int(args[0])
@@ -3323,7 +3628,7 @@ def speech_enhance_level(speaker, action, args, soco_function, use_local_speaker
         )
         return False
     if len(args) == 0:
-        print(level)
+        report(level)
         return True
     try:
         level = int(args[0])
@@ -3364,7 +3669,7 @@ def surround_volume(speaker, action, args, soco_function, use_local_speaker_list
         )
         return False
     if len(args) == 0:
-        print(getattr(speaker, soco_function))
+        report(getattr(speaker, soco_function))
         return True
     try:
         gain = int(args[0])
@@ -3388,6 +3693,10 @@ def process_wait_action(speaker, action, args, soco_function, use_local_speaker_
 def process_action(speaker, action, args, use_local_speaker_list=False) -> bool:
     sonos_function = actions.get(action, None)
     if sonos_function:
+        json_output.set_action(action)
+        if json_output.json_mode() and action in json_output.REFUSED_ACTIONS:
+            error_report(json_output.refused_message(action))
+            return False
         if sonos_function.switch_to_coordinator:
             if not speaker.is_coordinator:
                 speaker = speaker.group.coordinator

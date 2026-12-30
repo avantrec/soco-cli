@@ -1,0 +1,778 @@
+{
+ "add-favourite": [
+  "6",
+  ""
+ ],
+ "add-library-playlist": [
+  "6",
+  ""
+ ],
+ "add-playlist": [
+  "2",
+  ""
+ ],
+ "add-uri": [
+  "1",
+  ""
+ ],
+ "alarm-specs": [
+  "",
+  "| Alarm ID   | Speaker   | Alarm Spec                                               |",
+  "|------------|-----------|----------------------------------------------------------|",
+  "| 3          | Gym       | \"06:45,01:30,DAILY,on,Rock &amp; Roll, etc,NORMAL,20,on\" |",
+  "| 7          | Gym       | 07:30,_,DAILY,on,chime,NORMAL,20,off                     |",
+  "| 12         | Study     | 07:30,_,DAILY,off,chime,NORMAL,20,off                    |",
+  "",
+  "Note: one or more favourite names contain a comma; those specs cannot be used directly with 'modify_alarm'.",
+  "",
+  ""
+ ],
+ "alarm-specs-zone": [
+  "",
+  "| Alarm ID   | Speaker   | Alarm Spec                                               |",
+  "|------------|-----------|----------------------------------------------------------|",
+  "| 3          | Gym       | \"06:45,01:30,DAILY,on,Rock &amp; Roll, etc,NORMAL,20,on\" |",
+  "| 7          | Gym       | 07:30,_,DAILY,on,chime,NORMAL,20,off                     |",
+  "",
+  "Note: one or more favourite names contain a comma; those specs cannot be used directly with 'modify_alarm'.",
+  "",
+  ""
+ ],
+ "alarms": [
+  "",
+  "| Alarm ID   | Speaker   | 1: Start Time   | 2: Duration   | 3: Recurrence   | 4: Enabled   | 5: Title             | 6: Play Mode   | 7: Vol.   | 8: Incl. Grouped   |",
+  "|------------|-----------|-----------------|---------------|-----------------|--------------|----------------------|----------------|-----------|--------------------|",
+  "| 3          | Gym       | 06:45           | 01:30         | DAILY           | Yes          | Rock &amp; Roll, etc | NORMAL         | 20        | Yes                |",
+  "| 7          | Gym       | 07:30           | No Limit      | DAILY           | Yes          | Unknown              | NORMAL         | 20        | No                 |",
+  "| 12         | Study     | 07:30           | No Limit      | DAILY           | No           | Sonos Chime          | NORMAL         | 20        | No                 |",
+  "",
+  ""
+ ],
+ "alarms-zone": [
+  "",
+  "| Alarm ID   | Speaker   | 1: Start Time   | 2: Duration   | 3: Recurrence   | 4: Enabled   | 5: Title             | 6: Play Mode   | 7: Vol.   | 8: Incl. Grouped   |",
+  "|------------|-----------|-----------------|---------------|-----------------|--------------|----------------------|----------------|-----------|--------------------|",
+  "| 3          | Gym       | 06:45           | 01:30         | DAILY           | Yes          | Rock &amp; Roll, etc | NORMAL         | 20        | Yes                |",
+  "| 7          | Gym       | 07:30           | No Limit      | DAILY           | Yes          | Unknown              | NORMAL         | 20        | No                 |",
+  "",
+  ""
+ ],
+ "album_art": [
+  "http://192.168.0.42:1400/getaa?u=1",
+  ""
+ ],
+ "albums": [
+  "",
+  "  Sonos Music Library Albums ",
+  "  ===========================",
+  "      1: Album: Suites | Artist: Bach",
+  "      2: Album: Partitas | Artist: ",
+  "",
+  ""
+ ],
+ "all-playlist-tracks": [
+  "",
+  "  Sonos Playlist: Zen",
+  "  ===================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  "  Sonos Playlist: Ambient",
+  "  =======================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "all-zones": [
+  "\"Gym\", \"Study\", \"Attic\", \"Kitchen\", \"Kitchen\"",
+  ""
+ ],
+ "artists": [
+  "",
+  "  Sonos Music Library Artists ",
+  "  ============================",
+  "      1: Bach",
+  "      2: Händel",
+  "",
+  ""
+ ],
+ "audio_format": [
+  "Dolby Atmos",
+  ""
+ ],
+ "available_actions": [
+  "Currently available playback actions: ['Play', 'Pause']",
+  ""
+ ],
+ "balance": [
+  "-20",
+  ""
+ ],
+ "balance 5": [
+  ""
+ ],
+ "bass": [
+  "-2",
+  ""
+ ],
+ "bass 1": [
+  ""
+ ],
+ "battery": [
+  "  Health: GREEN",
+  "  Level: 98%",
+  "  Temperature: NORMAL",
+  "  PowerSource: BATTERY",
+  ""
+ ],
+ "buttons": [
+  "on",
+  ""
+ ],
+ "buttons off": [
+  ""
+ ],
+ "cross_fade": [
+  "off",
+  ""
+ ],
+ "dialog_mode": [
+  "off",
+  ""
+ ],
+ "empty-libraries": [
+  ""
+ ],
+ "empty-list_albums": [
+  "",
+  "  Sonos Music Library Albums ",
+  "  ===========================",
+  "",
+  ""
+ ],
+ "empty-list_all_playlist_tracks": [
+  "",
+  ""
+ ],
+ "empty-list_artists": [
+  "",
+  "  Sonos Music Library Artists ",
+  "  ============================",
+  "",
+  ""
+ ],
+ "empty-list_favourites": [
+  "",
+  "",
+  ""
+ ],
+ "empty-list_playlists": [
+  "",
+  "",
+  ""
+ ],
+ "empty-list_queue": [
+  ""
+ ],
+ "empty-playlist": [
+  "",
+  "  Sonos Playlist: Zen",
+  "  ===================",
+  "",
+  ""
+ ],
+ "empty-search_albums": [
+  ""
+ ],
+ "empty-search_artists": [
+  ""
+ ],
+ "empty-search_tracks": [
+  ""
+ ],
+ "empty-tracks_in_album": [
+  ""
+ ],
+ "favourites": [
+  "",
+  "    1: Radio 3",
+  "    2: Radio 4",
+  "",
+  ""
+ ],
+ "fixed_volume": [
+  "off",
+  ""
+ ],
+ "fixed_volume on": [
+  ""
+ ],
+ "get_channel": [
+  "",
+  ""
+ ],
+ "get_uri": [
+  "x-file:Gavotte",
+  ""
+ ],
+ "group_mute": [
+  "on",
+  ""
+ ],
+ "group_volume": [
+  "30",
+  ""
+ ],
+ "groups": [
+  "Gym: Study, Attic",
+  "Kitchen: ",
+  ""
+ ],
+ "groupstatus-alone": [
+  "Standalone",
+  ""
+ ],
+ "groupstatus-bonded": [
+  "Paired or bonded, not coordinator [coordinator = Kitchen @ 192.168.0.30]",
+  ""
+ ],
+ "groupstatus-bonded-leader": [
+  "Paired or bonded, coordinator",
+  ""
+ ],
+ "groupstatus-leader": [
+  "Grouped, coordinator",
+  ""
+ ],
+ "groupstatus-member": [
+  "Grouped, not coordinator [coordinator = Gym @ 192.168.0.42]",
+  ""
+ ],
+ "has_satellites": [
+  "no",
+  ""
+ ],
+ "has_subwoofer": [
+  "yes",
+  ""
+ ],
+ "info": [
+  "  balance = (100, 80)",
+  "  bass = -2",
+  "  cross_fade = False",
+  "  display_version = 17.1",
+  "  grouped_or_paired = False",
+  "  hardware_version = 1.0",
+  "  household_id = Sonos_1",
+  "  ip_address = 192.168.0.42",
+  "  is_coordinator = True",
+  "  is_playing_line_in = False",
+  "  is_playing_radio = False",
+  "  is_playing_tv = False",
+  "  is_soundbar = True",
+  "  is_visible = True",
+  "  loudness = True",
+  "  model_name = Sonos Era 300",
+  "  model_number = S41",
+  "  mute = False",
+  "  night_mode = True",
+  "  player_name = Gym",
+  "  port = 1400",
+  "  software_version = 85.0",
+  "  state = PLAYING",
+  "  status_light = True",
+  "  sub_gain = 5",
+  "  title = Gavotte",
+  "  treble = 3",
+  "  uid = RINCON_1",
+  "  volume = 25",
+  "  zone_name = Gym",
+  ""
+ ],
+ "is_indexing": [
+  "no",
+  ""
+ ],
+ "is_satellite": [
+  "no",
+  ""
+ ],
+ "is_subwoofer": [
+  "no",
+  ""
+ ],
+ "last-albums": [
+  "",
+  "  Sonos Music Library: Saved Search ",
+  "  ==================================",
+  "      1: Album: Suites | Artist: Bach",
+  "      2: Album: Partitas | Artist: ",
+  "",
+  ""
+ ],
+ "last-artist-search": [
+  "",
+  "  Sonos Music Library: Saved Search ",
+  "  ==================================",
+  "      1: Artist: Bach | Title: Suites",
+  "      2: Title: Partitas",
+  "",
+  ""
+ ],
+ "last-tracks": [
+  "",
+  "  Sonos Music Library: Saved Search ",
+  "  ==================================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "libraries": [
+  " 1: //nas/a",
+  " 2: //nas/b",
+  ""
+ ],
+ "library-playlist-tracks": [
+  "",
+  "  Library Playlist: Radio 4",
+  "  =========================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "library-playlists": [
+  "",
+  "    1: Radio 3",
+  "    2: Radio 4",
+  "",
+  ""
+ ],
+ "line-in": [
+  "off (PLAYING)",
+  ""
+ ],
+ "loudness": [
+  "on",
+  ""
+ ],
+ "mic_enabled": [
+  "True",
+  ""
+ ],
+ "mute": [
+  "off",
+  ""
+ ],
+ "mute on": [
+  ""
+ ],
+ "night_mode": [
+  "on",
+  ""
+ ],
+ "no-alarm-specs": [
+  ""
+ ],
+ "no-alarms": [
+  ""
+ ],
+ "no-audio-format": [
+  "No audio format information is available",
+  ""
+ ],
+ "pause": [
+  ""
+ ],
+ "play_mode": [
+  "SHUFFLE_NOREPEAT",
+  ""
+ ],
+ "play_mode normal": [
+  ""
+ ],
+ "playing_tv": [
+  "no",
+  ""
+ ],
+ "playlist-tracks": [
+  "",
+  "  Sonos Playlist: Zen",
+  "  ===================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "playlists": [
+  "",
+  "    1: Ambient",
+  "    2: Zen",
+  "",
+  ""
+ ],
+ "queue": [
+  "",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "      3: Artist: Show | Podcast Episode: Episode 1",
+  "      4: Artist: Author | Album: Book | Title: Chapter 1",
+  " *>   5: Artist: Bach | Album: Suites | Title: Gavotte",
+  "",
+  ""
+ ],
+ "queue-album": [
+  "6",
+  ""
+ ],
+ "queue-one": [
+  "",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "queue-paused": [
+  "",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "      3: Artist: Show | Podcast Episode: Episode 1",
+  "      4: Artist: Author | Album: Book | Title: Chapter 1",
+  " *    5: Artist: Bach | Album: Suites | Title: Gavotte",
+  "",
+  ""
+ ],
+ "queue-results": [
+  "6",
+  ""
+ ],
+ "queue-track": [
+  "3",
+  ""
+ ],
+ "queue_length": [
+  "5",
+  ""
+ ],
+ "queue_position": [
+  "5",
+  ""
+ ],
+ "radio-stations": [
+  "",
+  "    1: Radio 3",
+  "    2: Radio 4",
+  "",
+  ""
+ ],
+ "ramp": [
+  "7",
+  ""
+ ],
+ "reboot_count": [
+  "44",
+  ""
+ ],
+ "reindex": [
+  "Library reindex started",
+  ""
+ ],
+ "reindexing": [
+  "A library reindex is already in progress",
+  ""
+ ],
+ "repeat": [
+  "one",
+  ""
+ ],
+ "repeat all": [
+  ""
+ ],
+ "repeat-all": [
+  "all",
+  ""
+ ],
+ "repeat-off": [
+  "off",
+  ""
+ ],
+ "search-albums": [
+  "",
+  "  Sonos Music Library Album Search: a",
+  "  ===================================",
+  "      1: Album: Suites | Artist: Bach",
+  "      2: Album: Partitas | Artist: ",
+  "",
+  ""
+ ],
+ "search-artists": [
+  "",
+  "  Sonos Music Library Albums including Artist(s): Bach",
+  "  ====================================================",
+  "      1: Album: Suites | Artist: Bach",
+  "      2: Album: Partitas | Artist: ",
+  "",
+  ""
+ ],
+ "search-library": [
+  "",
+  "  Sonos Music Library Albums including Artist(s): Bach",
+  "  ====================================================",
+  "      1: Album: Suites | Artist: Bach",
+  "      2: Album: Partitas | Artist: ",
+  "",
+  "",
+  "  Sonos Music Library Album Search: Bach",
+  "  ======================================",
+  "      1: Album: Suites | Artist: Bach",
+  "      2: Album: Partitas | Artist: ",
+  "",
+  "",
+  "  Sonos Music Library Track Search: Bach",
+  "  ======================================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "search-library-empty": [
+  ""
+ ],
+ "search-tracks": [
+  "",
+  "  Sonos Music Library Track Search: a",
+  "  ===================================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "shuffle": [
+  "on",
+  ""
+ ],
+ "shuffle off": [
+  ""
+ ],
+ "shuffle-off": [
+  "off",
+  ""
+ ],
+ "sleep_timer": [
+  "0 (No sleep timer set)",
+  ""
+ ],
+ "sleep_timer 10m": [
+  ""
+ ],
+ "speech_enhance_level": [
+  "2",
+  ""
+ ],
+ "speech_enhance_level 1": [
+  ""
+ ],
+ "state": [
+  "PLAYING",
+  ""
+ ],
+ "status_light": [
+  "on",
+  ""
+ ],
+ "sub_crossover": [
+  "80",
+  ""
+ ],
+ "sub_crossover 90": [
+  ""
+ ],
+ "sub_enabled": [
+  "on",
+  ""
+ ],
+ "sub_gain": [
+  "5",
+  ""
+ ],
+ "sub_gain 1": [
+  ""
+ ],
+ "surround_enabled": [
+  "off",
+  ""
+ ],
+ "surround_full_volume_enabled": [
+  "on",
+  ""
+ ],
+ "surround_volume_music": [
+  "4",
+  ""
+ ],
+ "surround_volume_tv": [
+  "-3",
+  ""
+ ],
+ "surround_volume_tv 1": [
+  ""
+ ],
+ "sysinfo": [
+  "",
+  "",
+  "Zone Name    IP Address    Visible    CoOrd    CoOrd IP      Vol.    Mute    State            Model Name    Model No.     HW Version   SW Version",
+  "-----------  ------------  ---------  -------  ------------  ------  ------  ---------------  ------------  -----------  ------------  ------------",
+  "Attic        192.168.0.38  Yes        No       192.168.0.42  25      Off     PLAYING          Era 300       S41               1        85.0 (17.1)",
+  "Bridge       192.168.0.50  Yes        Yes                    n/a     n/a     n/a              Era 300       S41               1        85.0 (17.1)",
+  "Gym          192.168.0.42  Yes        Yes                    25      Off     PLAYING          Era 300       S41               1        85.0 (17.1)",
+  "Kitchen      192.168.0.30  Yes        Yes                    25      Off     PAUSED_PLAYBACK  Era 300       S41               1        85.0 (17.1)",
+  "Kitchen      192.168.0.31  No         No       192.168.0.30  25      Off     Bonded           Era 300       S41               1        85.0 (17.1)",
+  "Study        192.168.0.39  Yes        No       192.168.0.42  25      Off     PLAYING          Era 300       S41               1        85.0 (17.1)",
+  "",
+  "Sonos model numbers present: S41.",
+  "Device counts: 6 total Sonos device(s), 1 unique model(s).",
+  "",
+  "Could not get speaker_info for Loft: 192.168.0.51",
+  "Exception: Timed out",
+  "",
+  ""
+ ],
+ "track": [
+  " Playback is in progress:",
+  "   Artist:                Bach",
+  "   Album:                 Suites",
+  "   Title:                 Gavotte",
+  "   Playlist Position:     5",
+  "   Duration:              0:03:25",
+  "   Elapsed:               0:01:05",
+  ""
+ ],
+ "track-audiobook": [
+  " Playback is in progress:",
+  "   Creator(s):      Author",
+  "   Narrator(s):     Reader",
+  "   Book Title:      The Book",
+  "   Chapter:         Chapter 1",
+  "   Duration:        0:03:25",
+  "   Elapsed:         0:01:05",
+  ""
+ ],
+ "track-idle": [
+  " Playback is stopped:",
+  "   Elapsed:     0:00:00",
+  ""
+ ],
+ "track-line-in": [
+  "Using Line In (state: PLAYING)",
+  ""
+ ],
+ "track-local-file": [
+  " Playback is in progress:",
+  "   Artist:      Bach",
+  "   Album:       Suites",
+  "   Title:       Bell",
+  "   Elapsed:     0:01:05",
+  ""
+ ],
+ "track-paused": [
+  " Playback is paused:",
+  "   Artist:                Bach",
+  "   Album:                 Suites",
+  "   Title:                 Gavotte",
+  "   Playlist Position:     5",
+  "   Duration:              0:03:25",
+  "   Elapsed:               0:01:05",
+  ""
+ ],
+ "track-podcast": [
+  " Playback is in progress:",
+  "   Podcast:               The Show",
+  "   Episode:               Episode 1",
+  "   Release Date:          2026-12-01",
+  "   Playlist Position:     2",
+  "   Duration:              0:03:25",
+  "   Elapsed:               0:01:05",
+  ""
+ ],
+ "track-radio": [
+  " Playback is in progress:",
+  "   Channel:     Radio 4",
+  "   Artist:      BBC",
+  "   Title:       News",
+  "   Elapsed:     0:10:00",
+  ""
+ ],
+ "track-radio-untitled": [
+  " Playback is in progress:",
+  "   Channel:     Radio 4",
+  "   Artist:      BBC",
+  "   Elapsed:     0:10:00",
+  ""
+ ],
+ "track-title-from-metadata": [
+  " Playback is in progress:",
+  "   Artist:                Bach",
+  "   Album:                 Suites",
+  "   Title:                 Gavotte",
+  "   Playlist Position:     5",
+  "   Duration:              0:03:25",
+  "   Elapsed:               0:01:05",
+  ""
+ ],
+ "track-tv": [
+  " Playback is in progress:",
+  "   Elapsed:     0:00:00",
+  ""
+ ],
+ "tracks-in-album": [
+  "",
+  "  Sonos Music Library Tracks in Album: Suites",
+  "  ===========================================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  "",
+  "  Sonos Music Library Tracks in Album: Partitas",
+  "  =============================================",
+  "      1: Artist: Bach | Album: Suites | Title: Prelude",
+  "      2: Title: Café",
+  "",
+  ""
+ ],
+ "treble": [
+  "3",
+  ""
+ ],
+ "trueplay": [
+  "on",
+  ""
+ ],
+ "trueplay off": [
+  ""
+ ],
+ "tv_audio_delay": [
+  "1",
+  ""
+ ],
+ "tv_audio_delay 2": [
+  ""
+ ],
+ "update-status": [
+  "Installed version: 85.0",
+  "Latest version:    86.0",
+  "Update available:  yes",
+  ""
+ ],
+ "volume": [
+  "25",
+  ""
+ ],
+ "volume 10": [
+  ""
+ ],
+ "zones": [
+  "\"Gym\", \"Study\", \"Attic\", \"Kitchen\"",
+  ""
+ ]
+}

@@ -22,6 +22,7 @@ from soco.snapshot import Snapshot  # type: ignore
 
 from soco_cli.audio_clip import START_TIMEOUT, AudioClip, ClipError, ClipUnsupported
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.json_output import json_mode, report_despite_failure
 from soco_cli.play_local_file import get_mime_type, get_server_ip, http_server
 from soco_cli.utils import (
     error_report,
@@ -164,6 +165,14 @@ def _parse_and_check(
     return announcement
 
 
+def _report_results(results: List[AnnounceResult]) -> None:
+    """In JSON mode, report the result for each speaker, even if some failed."""
+    report_despite_failure([
+        {"speaker": r.name, "status": r.status, "message": r.message or None}
+        for r in results
+    ])
+
+
 def announce_to_system(speaker: SoCo, action: str, args: List[str]) -> bool:
     """
     Announce on every speaker in the same system as 'speaker'. Prints only
@@ -173,6 +182,7 @@ def announce_to_system(speaker: SoCo, action: str, args: List[str]) -> bool:
     if not announcement:
         return False
     results = announce_to_speakers(list(speaker.visible_zones), *announcement)
+    _report_results(results)
     failures = [
         "'{}': {}".format(r.name, r.message) for r in results if r.status == FAILED
     ]
@@ -197,7 +207,10 @@ def announce_everywhere(speakers: List[SoCo], args: List[str]) -> int:
     if not results:
         error_report("No speakers found")
         return 1
+    _report_results(results)
     for result in results:
+        if json_mode() and result.status != FAILED:
+            continue
         if result.status == PLAYED:
             print("{}: OK".format(result.name), flush=True)
         elif result.status == SKIPPED:

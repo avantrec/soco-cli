@@ -4,6 +4,7 @@ import logging
 import time
 from copy import copy
 from datetime import datetime
+from html import unescape
 
 import soco  # type: ignore
 import soco.alarms  # type: ignore
@@ -12,6 +13,7 @@ from soco.alarms import Alarm, Alarms, get_alarms
 from soco.core import SoCo
 from soco.exceptions import SoCoUPnPException  # type: ignore
 
+from soco_cli.json_output import hms_to_seconds, json_mode, report
 from soco_cli.utils import (
     convert_true_false,
     error_report,
@@ -44,10 +46,48 @@ def _get_alarms(speaker):
     return set(alarms)
 
 
+def _report_not_found(message, prefix=""):
+    """In text mode this is only a message, but in JSON mode it's an error."""
+    if json_mode():
+        error_report(message)
+    else:
+        print(prefix + message)
+
+
+def _alarm_to_dict(
+    alarm_id,
+    speaker,
+    start_time,
+    duration,
+    recurrence,
+    enabled,
+    title,
+    play_mode,
+    volume,
+    include_grouped,
+):
+    """The JSON output for an alarm, from the fields in the text table."""
+    return {
+        "id": alarm_id,
+        "speaker": speaker,
+        "start_time": start_time,
+        # 'None' if there's no limit
+        "duration": hms_to_seconds(duration + ":00"),
+        "recurrence": recurrence,
+        "enabled": enabled == "Yes",
+        "title": None if title == "Unknown" else title,
+        "play_mode": play_mode,
+        "volume": volume,
+        "include_grouped": include_grouped == "Yes",
+    }
+
+
 @zero_parameters
 def list_alarms(speaker, action, args, soco_function, use_local_speaker_list):
     alarms = _get_alarms(speaker)
     if not alarms:
+        if json_mode():
+            report([])
         return True
     details = []
     for alarm in alarms:
@@ -61,6 +101,9 @@ def list_alarms(speaker, action, args, soco_function, use_local_speaker_list):
             title_start += len("<dc:title>")
             title_end = didl.find("</dc:title>")
             title = didl[title_start:title_end]
+            if json_mode():
+                # It's from XML
+                title = unescape(title)
         elif alarm.program_uri is None:
             title = "Sonos Chime"
         elif alarm.program_uri != "":
@@ -90,6 +133,10 @@ def list_alarms(speaker, action, args, soco_function, use_local_speaker_list):
     details.sort(key=lambda field: field[2].split(":")[1])  # Minute
     details.sort(key=lambda field: field[2].split(":")[0])  # Hour
 
+    if json_mode():
+        report([_alarm_to_dict(*fields) for fields in details])
+        return True
+
     headers = [
         "Alarm ID",
         "Speaker",
@@ -113,6 +160,8 @@ def list_alarms_spec(speaker, action, args, soco_function, use_local_speaker_lis
     """List alarms in 'alarm spec' format for easy copy/paste into modify_alarm or add_alarm."""
     alarms = _get_alarms(speaker)
     if not alarms:
+        if json_mode():
+            report([])
         return True
     # Sort before building rows so quoting doesn't corrupt time-based ordering.
     sorted_alarms = sorted(alarms, key=lambda a: (a.start_time, a.zone.player_name))
@@ -155,6 +204,13 @@ def list_alarms_spec(speaker, action, args, soco_function, use_local_speaker_lis
         if " " in spec:
             spec = '"{}"'.format(spec)
         details.append([alarm.alarm_id, alarm.zone.player_name, spec])
+
+    if json_mode():
+        report([
+            {"id": alarm_id, "speaker": name, "spec": spec.strip('"')}
+            for alarm_id, name, spec in details
+        ])
+        return True
 
     headers = ["Alarm ID", "Speaker", "Alarm Spec"]
     print()
@@ -202,7 +258,9 @@ def remove_alarms(speaker, action, args, soco_function, use_local_speaker_list):
 
     alarms_invalid = alarm_ids_to_delete.difference(valid_alarm_ids_to_delete)
     if len(alarms_invalid) != 0:
-        print("Error: Alarm ID(s) {} not found".format(alarms_invalid))
+        _report_not_found(
+            "Alarm ID(s) {} not found".format(alarms_invalid), prefix="Error: "
+        )
 
     return True
 
@@ -236,7 +294,7 @@ def modify_alarm(speaker, action, args, soco_function, use_local_speaker_list):
                     alarms.add(alarm)
                     break
             else:
-                print("Alarm ID '{}' not found".format(alarm_id))
+                _report_not_found("Alarm ID '{}' not found".format(alarm_id))
 
     for index, alarm in enumerate(alarms):
         if not _modify_alarm_object(speaker, alarm, args[1]):
@@ -294,7 +352,7 @@ def move_or_copy_alarm(speaker, alarm_id, copy=True):
         return False
 
     if copy is True:
-        print("Alarm ID '{}' created".format(alarm.alarm_id))
+        report(alarm.alarm_id, "Alarm ID '{}' created".format(alarm.alarm_id))
 
     return True
 
@@ -348,7 +406,7 @@ def set_alarms(speaker, alarm_ids, enabled=True):
             alarm_ids.discard(alarm.alarm_id)
 
     if len(alarm_ids) != 0:
-        print("Alarm IDs not found: {}".format(alarm_ids))
+        _report_not_found("Alarm IDs not found: {}".format(alarm_ids))
 
     return True
 

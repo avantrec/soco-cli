@@ -14,6 +14,7 @@ from typing import Any, Optional, Tuple, Union
 
 from soco import SoCo  # type: ignore
 
+from soco_cli import json_output as json_out
 from soco_cli.action_processor import process_action
 from soco_cli.speakers import Speakers
 from soco_cli.utils import (
@@ -135,6 +136,7 @@ def run_command(
     *args: str,  # Means that all args are strings
     use_local_speaker_list: bool = False,
     redirect_io: bool = True,
+    json_output: bool = False,
 ) -> Tuple[int, str, str]:
     """
     Use SoCo-CLI to run a sonos command.
@@ -158,6 +160,9 @@ def run_command(
             False, messages will be emitted directly to stdout & stderr
             during execution of the command, and this content will not be
             included in the return tuple.
+        json_output (bool, optional): Whether to return the output as one
+            line of JSON, with the fields 'speaker', 'action' and 'result'.
+            Output is then always captured, so 'redirect_io' has no effect.
 
     Returns:
         (int, str, str): a three-tuple of exit_code, output_string and
@@ -189,7 +194,7 @@ def run_command(
     # Prevent errors from causing exit
     set_api()
 
-    if not redirect_io:
+    if not redirect_io and not json_output:
         return_tuple = _run_command(speaker_name, action, args, use_local_speaker_list)
     else:
         # Capture this thread's stdout and stderr for the duration of this
@@ -201,9 +206,14 @@ def run_command(
         _begin_capture()
         try:
             _capture.stdout, _capture.stderr = output, error
-            return_tuple = _run_command(
-                speaker_name, action, args, use_local_speaker_list, output, error
-            )
+            if json_output:
+                return_tuple = _run_command_json(
+                    speaker_name, action, args, use_local_speaker_list, output, error
+                )
+            else:
+                return_tuple = _run_command(
+                    speaker_name, action, args, use_local_speaker_list, output, error
+                )
         finally:
             # Restore any capture that was already in progress on this thread
             _capture.stdout, _capture.stderr = saved_stdout, saved_stderr
@@ -292,6 +302,57 @@ def _run_command(
         )
 
     return return_tuple
+
+
+def _run_command_json(
+    speaker_name: Union[str, SoCo],
+    action: str,
+    args: Tuple[str, ...],
+    use_local_speaker_list: bool,
+    output: StringIO,
+    error: StringIO,
+) -> Tuple[int, str, str]:
+    """
+    Internal helper for run_command(): as _run_command(), but the output is a
+    line of JSON. It's empty if the action fails, unless there's a partial
+    result.
+    """
+    speaker = speaker_name
+    name = str(speaker_name)
+    try:
+        if isinstance(speaker, str):
+            speaker = _get_soco_object(speaker, use_local_speaker_list) or speaker
+        if not isinstance(speaker, str):
+            # Before the action, which could rename the speaker
+            name = speaker.player_name or name
+    except Exception as e:
+        logging.info("Exception: {}".format(e))
+        return 1, "", "Error: {}".format(e)
+
+    if isinstance(speaker, str):
+        message = "Speaker '{}' not found".format(speaker)
+        details = error.getvalue().rstrip()
+        return 1, "", "{}: {}".format(message, details) if details else message
+
+    with json_out.collecting() as collected:
+        exit_code, _, error_msg = _run_command(
+            speaker, action, args, use_local_speaker_list, output, error
+        )
+
+    # Results are reported, not printed, so anything printed is a message
+    printed = output.getvalue().strip()
+    error_msg = "\n".join(text for text in (printed, error_msg) if text)
+
+    if collected.failed:
+        exit_code = 1
+    if exit_code != 0 and not collected.keep_on_failure:
+        return exit_code, "", error_msg
+    line = json_out.to_json_line(
+        name,
+        json_out.full_action_name(collected.action or action),
+        collected.result,
+    )
+    return exit_code, line, error_msg
 
 
 def set_log_level(log_level: str = "None") -> None:

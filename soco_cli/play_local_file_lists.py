@@ -11,6 +11,7 @@ from typing import List
 
 from soco import SoCo  # type: ignore
 
+from soco_cli.json_output import json_mode
 from soco_cli.m3u_parser import parse_m3u
 from soco_cli.play_local_file import is_supported_type, play_local_file
 from soco_cli.speakers import create_soco, parse_speaker_address, speaker_address
@@ -78,7 +79,7 @@ def play_file_list(speaker: SoCo, tracks: List[str], options: str = "") -> bool:
         error_report("Invalid option(s) '{}' supplied".format(invalid))
         return False
 
-    if options != "":
+    if options != "" and not json_mode():
         # Grab back stdout from api.run_command(), for this thread only.
         # Imported here because the api module imports this one, indirectly.
         from soco_cli.api import _end_thread_capture

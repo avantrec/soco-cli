@@ -41,6 +41,8 @@
       * [The wait_stopped_for &lt;duration&gt; Action](#the-wait_stopped_for-duration-action)
       * [Repeating Commands: The loop Actions](#repeating-commands-the-loop-actions)
    * [Conditional Command Execution](#conditional-command-execution)
+   * [JSON Output](#json-output)
+      * [Results](#results)
    * [Interactive Shell Mode](#interactive-shell-mode)
       * [Description](#description)
       * [Usage](#usage)
@@ -238,6 +240,7 @@ This allows the use of shorthand like `sk stop`, to stop playback on the Kitchen
 - **`--check-for-update`**: Check for a more recent version of SoCo-CLI.
 - **`--actions`**: Print the list of available actions.
 - **`--docs`**: Print the URL of this README documentation, for the version of SoCo-CLI being used.
+- **`--json`**: Print the result of each action as a line of JSON. See [JSON Output](#json-output).
 - **`--log <level>`**: Turn on logging. Available levels are `NONE` (default), `CRITICAL`, `ERROR`, `WARN`, `INFO`, `DEBUG`, in order of increasing verbosity. `INFO` level logging tends to be the most useful when troubleshooting SoCo-CLI issues.
 
 The following options are for use with the cached discovery mechanism:
@@ -540,7 +543,7 @@ The following has issues and requires further development. For example, it's cur
 - **`cue_favourite <favourite_name>`** (or **`cue_favorite`, `cue_fav`, `cf`**): Cues up a Sonos favourite for playback. This is a convenience action that issues the sequence: `mute, play_favourite, stop, unmute`. It's useful for silently setting a speaker to a state where it's ready to play the nominated favourite. Mute and group mute states are preserved. 
 - **`delete_playlist <playlist>`** (or **`remove_playlist`**): Delete the Sonos playlist named `<playlist>`. Playlist names are matched in the same way as for `clear_playlist`.
 - **`list_all_playlist_tracks`** (or **`lapt`**): Lists all tracks in all Sonos Playlists.
-- **`list_favs`** (or **`list_favorites`, `list_favourites`, `lf`**): Lists all Sonos favourites.
+- **`list_favourites`** (or **`list_favorites`, `list_favs`, `lf`**): Lists all Sonos favourites.
 - **`list_library_playlists`** (or **`llp`**): List all local library imported playlists.
 - **`list_playlists`** (or **`playlists`, `lp`**): Lists the Sonos playlists.
 - **`list_library_playlist_tracks <playlist_name>`** (or **`llpt`**): List the tracks in a local library imported playlist.
@@ -794,6 +797,80 @@ The `if_muted` modifier will execute the action that follows it only if the targ
 Modifiers can be combined and will be evaluated in left to right sequence. All modifiers must be true for the action to be invoked. E.g.:
 
 `sonos <speaker> if_no_queue if_stopped <action> <parameters>`
+
+## JSON Output
+
+Use the `--json` option to get results that are easy to use in scripts and other programs. Each action prints one line of JSON, with the same three fields:
+
+```
+$ sonos --json gym volume
+{"speaker": "Gym", "action": "volume", "result": 25}
+
+$ sonos --json gym pause : gym groups
+{"speaker": "Gym", "action": "pause", "result": null}
+{"speaker": "Gym", "action": "groups", "result": [{"coordinator": "Gym", "members": ["Gym", "Study"]}]}
+```
+
+- **`speaker`** is the name of the speaker used in the command, even if the action was redirected to its coordinator.
+- **`action`** is the full name of the action, as listed first in [Complete List of Available Actions](#complete-list-of-available-actions). For example, `vol` is reported as `volume`.
+- **`result`** is the result of the action. It's `null` if there's nothing to report, e.g., when changing a setting.
+
+Sequences, loops and `_all_` print one line for each result. The `wait` and `loop` actions print nothing. The `if_...` actions report the action that they perform, or themselves with a `null` result if the condition isn't met.
+
+When performing actions, only JSON is printed to standard output. Errors and warnings are printed to standard error, and the exit code is non-zero if there's an error. An action that fails doesn't print a line of JSON, except that an announcement that fails on some speakers also reports the result for each speaker.
+
+`--json` can't be used with the interactive shell, with the `track_follow`, `track_follow_compact` and `update` actions, or with the `p` and `i` options of `play_m3u` and `play_directory`.
+
+Examples, using [jq](https://jqlang.org) to extract information:
+
+```
+sonos --json gym track | jq -r .result.title
+sonos --json gym list_queue | jq -r '.result[].title'
+sonos --json gym alarms | jq '.result[] | select(.enabled)'
+sonos --json _all_ volume | jq -r '"\(.speaker): \(.result)"'
+```
+
+### Results
+
+Durations are in seconds unless stated otherwise, and settings that are on or off are `true` or `false`. Fields without a known value are `null`.
+
+| Actions | `result` |
+|---|---|
+| Actions that report on/off or yes/no, such as `mute`, `shuffle` and `is_indexing`; `mic_enabled` | `true` or `false` |
+| Actions that report a number, such as `volume`, `bass`, `sub_gain` and `queue_length` | Number |
+| `state`, `play_mode`, `repeat`, `get_uri`, `get_channel`, `album_art`, `audio_format` | Text |
+| `sleep_timer` | The number of seconds left, or 0 if the timer isn't set |
+| `ramp_to_volume` | The number of seconds that the change will take |
+| Actions that add to the queue, such as `add_playlist_to_queue` | The queue position |
+| `copy_alarm` | The ID of the new alarm |
+| `reindex` | `started` or `in_progress` |
+| `line_in`, without parameters | `line_in` (`true` or `false`), `state` |
+| `zones`, `all_zones`, `libraries`, `available_actions` | List of text |
+| `list_favourites`, `list_playlists`, `list_library_playlists`, `favourite_radio_stations` | List of `position`, `title` |
+| `list_queue` | List of tracks (see below), each with `current` |
+| `list_playlist_tracks`, `list_library_playlist_tracks`, `search_tracks` | List of tracks |
+| `list_all_playlist_tracks` | List of `playlist`, `tracks` |
+| `tracks_in_album` | List of `album`, `tracks` |
+| `list_albums`, `search_albums`, `search_artists` | List of `position`, `title`, `artist` |
+| `list_artists` | List of `position`, `name` |
+| `search_library` | `albums_by_artist`, `albums`, `tracks` |
+| `last_search` | List of tracks or albums |
+| `groups` | List of `coordinator`, `members` |
+| `groupstatus` | `grouped`, `bonded`, `is_coordinator`, `coordinator`, `coordinator_ip` |
+| `alarms`, `alarms_zone` | List of `id`, `speaker`, `start_time`, `duration`, `recurrence`, `enabled`, `title`, `play_mode`, `volume`, `include_grouped` |
+| `alarms_spec`, `alarms_spec_zone` | List of `id`, `speaker`, `spec` |
+| `battery` | `health`, `level`, `temperature`, `power_source` |
+| `update_status` | `installed_version`, `latest_version`, `update_available` |
+| `info` | The same names and values as in the normal output |
+| `sysinfo` | List of `name`, `ip_address`, `visible`, `coordinator`, `volume`, `mute`, `state`, `model_name`, `model_number`, `hardware_version`, `software_version`, `display_version` |
+| `track` | `state`, `type`, `title`, `artist`, `album`, `channel`, `position`, `duration`, `elapsed`, `uri`, `album_art` |
+| `announce_all`, `_all_ announce` | List of `speaker`, `status` (`played`, `skipped` or `failed`), `message` |
+
+Each track in a list has the fields `position`, `type`, `title`, `artist`, `album` and `uri`.
+
+The `type` is `track`, `podcast` or `audiobook`. For the `track` action it can also be `radio`, `line_in` or `tv`, or `null` if nothing is loaded. (Internet radio that's played from a plain `http` URL is reported as `track`, because it can't be told apart from an audio file.) The `track` action adds the fields `podcast` and `release_date` for podcasts, `book` and `narrator` for audiobooks, and `radio_show` for radio. For line-in and TV, most of its fields are `null`.
+
+New fields may be added in later versions. If a field ever has to be renamed or removed, the old and new versions will both be included for at least one release, and the change will be announced in the [CHANGELOG](CHANGELOG.txt).
 
 ## Interactive Shell Mode
 
@@ -1151,6 +1228,8 @@ The **`exit_code`** field is an integer. This will be zero if the command comple
 If the command is successful, the **`result`** field contains the result string, which is exactly the string that would have been printed if the action had been performed on the command line.
 
 If the command is unsuccessful, the **`error_msg`** field contains an error message describing the error.
+
+To get the **`result`** as data instead of text, add `?json=true` to the URL. For example, `http://192.168.0.100:8000/Study/volume?json=true` returns `"result": 35`, and `http://192.168.0.100:8000/Study/track?json=true` returns an object with fields such as `title` and `artist`. If the command is unsuccessful, `result` is `null`, except that an announcement that fails on some speakers still reports the result for each speaker. The results are described in [JSON Output](#json-output). This option can't be used with asynchronous actions, and has no effect on macros.
 
 ### Asynchronous Actions
 
@@ -1616,6 +1695,8 @@ The API entry point is **`api.run_command(speaker_name, action, *args, use_local
 **Return Values:**
 
 Each `run_command()` invocation returns a three tuple consisting of `exit_code (int)`, `output_string (str)`, and `error_msg (str)`. If the exit code is `0`, the command completed successfully, and the command output (if any) is contained in the `output_string`. If the exit code is non-zero, the command did not complete successfully and `error_msg` will be populated while `output_string` will not.
+
+To get the output as a line of JSON, use `run_command(..., json_output=True)`. As on the command line, an announcement that fails on some speakers has output as well as an error message. See [JSON Output](#json-output).
 
 The `output_string` return value contains exactly what would have been printed to the console if the command had been run from the command line.
 

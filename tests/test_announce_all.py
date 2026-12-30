@@ -1,5 +1,6 @@
 """Tests for announcements to several speakers at once."""
 
+import json
 import threading
 import time
 from types import SimpleNamespace
@@ -7,7 +8,7 @@ from unittest.mock import MagicMock, PropertyMock
 
 import pytest
 
-from soco_cli import action_catalogue, announce, interactive, sonos, utils
+from soco_cli import action_catalogue, announce, api, interactive, sonos, utils
 from soco_cli.action_processor import process_action
 from soco_cli.announce import FAILED, PLAYED, SKIPPED, announce_to_speakers
 from soco_cli.audio_clip import ClipError, ClipUnsupported
@@ -444,3 +445,58 @@ def test_sequence_continues_after_an_error(run_main, home, monkeypatch, capsys):
     exited.assert_not_called()
     assert calls.run_command.call_count == 3
     assert "missing.mp3" in capsys.readouterr().err
+
+
+# With '--json'
+
+
+def lines_from(capsys):
+    output = capsys.readouterr()
+    return [json.loads(line) for line in output.out.splitlines()], output.err
+
+
+@pytest.fixture
+def mixed(home):
+    """Gym plays, Kitchen fails and Study isn't supported."""
+    home.clips["Study"].on_prepare = raiser(ClipUnsupported("x"))
+    home.clips["Kitchen"].on_play = raiser(ClipError("Too busy"))
+    return [
+        {"speaker": "Gym", "status": "played", "message": None},
+        {"speaker": "Kitchen", "status": "failed", "message": "Too busy"},
+        {"speaker": "Study", "status": "skipped", "message": None},
+    ]
+
+
+def test_json_everywhere(run_main, home, mixed, bell, monkeypatch, capsys):
+    monkeypatch.setattr(sonos, "announce_everywhere", announce.announce_everywhere)
+    monkeypatch.setattr(sonos, "get_all_speakers", lambda use_scan: home.speakers)
+    code, _ = run_main("--json", "_all_", "announce", bell)
+    lines, error = lines_from(capsys)
+    assert code == 1
+    assert lines == [{"speaker": "_all_", "action": "announce", "result": mixed}]
+    assert error == "Kitchen: Error: announcement failed: Too busy\n"
+
+
+def test_json_everywhere_with_a_bad_parameter(run_main, home, monkeypatch, capsys):
+    monkeypatch.setattr(sonos, "announce_everywhere", announce.announce_everywhere)
+    code, _ = run_main("--json", "_all_", "announce", "missing.mp3")
+    lines, error = lines_from(capsys)
+    assert (code, lines) == (1, [])
+    assert "missing.mp3" in error
+
+
+@pytest.mark.parametrize("one_fails", [True, False])
+def test_json_announce_all(home, mixed, bell, monkeypatch, one_fails):
+    if not one_fails:
+        home.clips["Kitchen"].on_play = lambda: None
+        mixed[1] = {"speaker": "Kitchen", "status": "played", "message": None}
+    monkeypatch.setattr(api, "SoCo", MagicMock)
+    speaker = home.speakers[0]
+    speaker.visible_zones = set(home.speakers)
+    code, output, error = api.run_command(
+        speaker, "announce_all", bell, json_output=True
+    )
+    assert code == int(one_fails)
+    expected = {"speaker": "Study", "action": "announce_all", "result": mixed}
+    assert json.loads(output) == expected
+    assert ("Too busy" in error) is one_fails

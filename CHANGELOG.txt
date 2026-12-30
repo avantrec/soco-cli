@@ -1,4 +1,7 @@
-v0.6.3    - 'track' doesn't show the music service ID and account number that
+v0.6.3    - New '--json' option, to print the result of each action as a line of
+            JSON. Also available in the HTTP API, using '?json=true', and in
+            the Python API, using 'run_command(..., json_output=True)'
+          - 'track' doesn't show the music service ID and account number that
             SoCo v0.34.0 will add to its track information
           - With SoCo v0.34.0 or later, 'separate_satellite_speakers' keeps a
             bonded Sub, instead of removing it with the surround speakers

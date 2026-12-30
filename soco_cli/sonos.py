@@ -8,6 +8,7 @@ import time
 from os import environ as env
 from signal import SIGINT, SIGTERM, signal
 
+from soco_cli import json_output
 from soco_cli.action_processor import list_actions
 from soco_cli.aliases import AliasManager
 from soco_cli.announce import announce_everywhere
@@ -95,6 +96,12 @@ def main():
         help="Enter interactive mode",
     )
     parser.add_argument(
+        "--json",
+        action="store_true",
+        default=False,
+        help="Print the result of each action as a line of JSON",
+    )
+    parser.add_argument(
         "--no-env",
         action="store_true",
         default=False,
@@ -137,6 +144,8 @@ def main():
     args = parser.parse_args()
 
     configure_logging(args.log)
+    use_json = args.json
+    json_output.set_command_line_json(use_json)
 
     signals = [SIGINT, SIGTERM]
     logging.info("Setting up handlers for: {}".format(signals))
@@ -209,6 +218,7 @@ def main():
     if len(args.parameters) == 0 and not args.interactive:
         print(
             "No parameters supplied. Use 'sonos --help' for usage information.",
+            file=json_output.message_stream(),
             flush=True,
         )
         exit(1)
@@ -216,6 +226,8 @@ def main():
     message = check_args(args)
     if message:
         error_report(message)
+    if use_json and args.interactive:
+        error_report("Option '--json' can't be used with the interactive shell")
 
     use_local_speaker_list = args.use_local_speaker_list
     env_local = env.get(ENV_LOCAL)
@@ -272,6 +284,10 @@ def main():
     cli_parser = CLIParser()
     cli_parser.parse(args.parameters)
     sequences = cli_parser.get_sequences()
+    if use_json:
+        message = json_output.check_sequences(sequences, env_speaker)
+        if message:
+            error_report(message)
 
     cumulative_exit_code = 0
 
@@ -447,7 +463,17 @@ def main():
                     # Announcements are made on all speakers at the same time.
                     # As in run_command(), errors mustn't end the program.
                     set_api()
-                    cumulative_exit_code += announce_everywhere(speakers, args)
+                    if use_json:
+                        with json_output.collecting() as collected:
+                            cumulative_exit_code += announce_everywhere(speakers, args)
+                        if collected.keep_on_failure:
+                            json_output.print_line(
+                                json_output.to_json_line(
+                                    "_all_", action, collected.result
+                                )
+                            )
+                    else:
+                        cumulative_exit_code += announce_everywhere(speakers, args)
                     sequence_pointer += 1
                     continue
                 logging.info(
@@ -466,8 +492,18 @@ def main():
                             action,
                             *args,
                             use_local_speaker_list=use_local_speaker_list,
+                            json_output=use_json,
                         )
-                        if exit_code == 0:
+                        if use_json:
+                            if output_msg:
+                                json_output.print_line(output_msg)
+                            if error_msg:
+                                print(
+                                    "{}: {}".format(speaker.player_name, error_msg),
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                        elif exit_code == 0:
                             if len(output_msg) != 0:
                                 num_lines = len(output_msg.splitlines())
                                 if num_lines > 1 and last_line_was_single_line:
@@ -521,15 +557,21 @@ def main():
                         action,
                         *args,
                         use_local_speaker_list=use_local_speaker_list,
+                        json_output=use_json,
                     )
-                    if exit_code == 0 and len(output_msg) != 0:
+                    if use_json:
+                        if output_msg:
+                            json_output.print_line(output_msg)
+                        if error_msg:
+                            print(error_msg, file=sys.stderr, flush=True)
+                    elif exit_code == 0 and len(output_msg) != 0:
                         print(output_msg, flush=True)
                     elif len(error_msg) != 0:
                         print(error_msg, file=sys.stderr, flush=True)
                     cumulative_exit_code += exit_code
 
         except Exception as e:
-            print("Error:", str(e), flush=True)
+            print("Error:", str(e), file=json_output.message_stream(), flush=True)
             cumulative_exit_code += 1
 
         sequence_pointer += 1

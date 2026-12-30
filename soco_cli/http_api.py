@@ -7,6 +7,7 @@ if version_info.major == 3 and version_info.minor < 7:
     exit(1)
 
 import argparse
+import json
 import logging
 import shlex
 import sys
@@ -14,10 +15,10 @@ from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple  # noqa: F401
 
 import uvicorn  # type: ignore
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 
 from soco_cli.__init__ import __version__ as version  # type: ignore
 from soco_cli.api import get_all_speaker_names
@@ -25,6 +26,7 @@ from soco_cli.api import get_soco_object as get_speaker
 from soco_cli.api import rescan_speakers
 from soco_cli.api import run_command as sc_run
 from soco_cli.async_ops import ActiveAsyncOps
+from soco_cli.json_output import refused_message
 from soco_cli.macros import (
     load_macros,
     quote_if_contains_space,
@@ -44,6 +46,11 @@ PREFIX_MACRO = PREFIX + "Macro: "
 MACROS: Dict[str, str] = {}
 MACRO_FILE = ""
 ASYNC_PREFIX = "async_"
+
+# The '?json=true' option, for the action endpoints
+JSON_OPTION = Query(
+    False, alias="json", description="Return the result as data, instead of as text"
+)
 
 # Gets used with the local speaker list only
 SPEAKER_LIST = Speakers(network_timeout=1.0)
@@ -65,7 +72,11 @@ sc_app = FastAPI(
 
 
 def command_core(
-    speaker: str, action: str, *args: str, use_local: bool = False
+    speaker: str,
+    action: str,
+    *args: str,
+    use_local: bool = False,
+    json_output: bool = False,
 ) -> Dict:
     # Both the lookup and 'player_name' can query the speaker over the
     # network. If the speaker can't be reached, return an error result rather
@@ -79,11 +90,21 @@ def command_core(
         device = None
         error_msg = "Error: {}".format(e)
 
+    result = None  # type: Any
     if device:
-        if not action.startswith(ASYNC_PREFIX):
+        if json_output and action.startswith(ASYNC_PREFIX):
+            exit_code = 1
+            error_msg = "Error: " + refused_message(action)
+        elif not action.startswith(ASYNC_PREFIX):
             exit_code, result, error_msg = sc_run(
-                device, action, *args, use_local_speaker_list=use_local
+                device,
+                action,
+                *args,
+                use_local_speaker_list=use_local,
+                json_output=json_output,
             )
+            if json_output:
+                result = json.loads(result)["result"] if result else None
         else:
             action = action.replace(ASYNC_PREFIX, "")
             try:
@@ -100,7 +121,7 @@ def command_core(
                 result = ""
     else:
         exit_code = 1
-        result = ""
+        result = None if json_output else ""
 
     # Quote speaker names & arguments containing spaces
     if " " in speaker:
@@ -117,11 +138,12 @@ def command_core(
     # Print the equivalent 'sonos' command and exit code in one write() call,
     # including the newline, so that lines from concurrent requests don't mix.
     # (print() writes the text and the newline in separate calls.)
+    program = "sonos --json" if json_output else "sonos"
     if len(new_args) != 0:
         arguments = " ".join(new_args).rstrip()
-        command = "sonos {} {} {}".format(quoted_speaker, action, arguments)
+        command = "{} {} {} {}".format(program, quoted_speaker, action, arguments)
     else:
-        command = "sonos {} {}".format(quoted_speaker, action)
+        command = "{} {} {}".format(program, quoted_speaker, action)
     if exit_code == 0:
         status = "exit code = {}".format(exit_code)
     else:
@@ -425,17 +447,23 @@ def run_macro_12(
 
 
 @sc_app.get("/{speaker}/{action}")
-def action_0(speaker: str, action: str) -> Dict:
-    return command_core(speaker, action, use_local=USE_LOCAL)
+def action_0(speaker: str, action: str, json_output: bool = JSON_OPTION) -> Dict:
+    return command_core(speaker, action, use_local=USE_LOCAL, json_output=json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}")
-def action_1(speaker: str, action: str, arg_1: str) -> Dict:
-    return command_core(speaker, action, arg_1, use_local=USE_LOCAL)
+def action_1(
+    speaker: str, action: str, arg_1: str, json_output: bool = JSON_OPTION
+) -> Dict:
+    return command_core(
+        speaker, action, arg_1, use_local=USE_LOCAL, json_output=json_output
+    )
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1:path}")
-def action_1_path(speaker: str, action: str, arg_1: str) -> Dict:
+def action_1_path(
+    speaker: str, action: str, arg_1: str, json_output: bool = JSON_OPTION
+) -> Dict:
     """
     Handle the case where 'arg_1' is a path.
     """
@@ -445,19 +473,42 @@ def action_1_path(speaker: str, action: str, arg_1: str) -> Dict:
     arg_2 = "_end_on_pause_"
     if arg_1.endswith("/" + arg_2):
         arg_1 = arg_1[: -(len(arg_2) + 1)]
-        return command_core(speaker, action, arg_1, arg_2, use_local=USE_LOCAL)
+        return command_core(
+            speaker, action, arg_1, arg_2, use_local=USE_LOCAL, json_output=json_output
+        )
 
-    return command_core(speaker, action, arg_1, use_local=USE_LOCAL)
+    return command_core(
+        speaker, action, arg_1, use_local=USE_LOCAL, json_output=json_output
+    )
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}/{arg_2}")
-def action_2(speaker: str, action: str, arg_1: str, arg_2: str) -> Dict:
-    return command_core(speaker, action, arg_1, arg_2, use_local=USE_LOCAL)
+def action_2(
+    speaker: str, action: str, arg_1: str, arg_2: str, json_output: bool = JSON_OPTION
+) -> Dict:
+    return command_core(
+        speaker, action, arg_1, arg_2, use_local=USE_LOCAL, json_output=json_output
+    )
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}/{arg_2}/{arg_3}")
-def action_3(speaker: str, action: str, arg_1: str, arg_2: str, arg_3: str) -> Dict:
-    return command_core(speaker, action, arg_1, arg_2, arg_3, use_local=USE_LOCAL)
+def action_3(
+    speaker: str,
+    action: str,
+    arg_1: str,
+    arg_2: str,
+    arg_3: str,
+    json_output: bool = JSON_OPTION,
+) -> Dict:
+    return command_core(
+        speaker,
+        action,
+        arg_1,
+        arg_2,
+        arg_3,
+        use_local=USE_LOCAL,
+        json_output=json_output,
+    )
 
 
 def args_processor() -> None:

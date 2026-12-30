@@ -981,14 +981,14 @@
     {
       "aliases": [
         "list_favorites",
-        "list_favourites",
+        "list_favs",
         "lf"
       ],
       "blocking": false,
       "category": "Favourites and Playlists",
       "description": "Lists all Sonos favourites.",
       "destructive": "never",
-      "name": "list_favs",
+      "name": "list_favourites",
       "sequence_only": false
     },
     {
