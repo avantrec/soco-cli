@@ -172,11 +172,19 @@ def get_current_queue_position(speaker, tracks=None):
     return qp, is_playing
 
 
-def print_tracks(tracks, speaker=None, single_track=False, track_number=None):
+def print_tracks(
+    tracks, speaker=None, single_track=False, track_number=None, queue=None
+):
+    """
+    Print a list of tracks. If 'speaker' is supplied, mark its current track.
+    That needs the whole queue, in 'queue', if 'tracks' is only part of it.
+    """
     qp = None
     is_playing = None
     if speaker:
-        qp, is_playing = get_current_queue_position(speaker, tracks)
+        qp, is_playing = get_current_queue_position(
+            speaker, tracks if queue is None else queue
+        )
     if single_track and track_number is not None:
         item_number = track_number
     else:
@@ -305,6 +313,7 @@ def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
         # print("Queue is empty")
         return True
     track_number = None
+    tracks = queue
     if len(args) == 1:
         try:
             track_number = int(args[0])
@@ -313,15 +322,17 @@ def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
                     "Track number {} is out of queue range".format(track_number)
                 )
                 return False
-            queue = [queue[track_number - 1]]
+            tracks = [queue[track_number - 1]]
         except ValueError:
             parameter_type_error(action, "integer")
             return False
     print()
     if len(args) == 1:
-        print_tracks(queue, speaker, single_track=True, track_number=track_number)
+        print_tracks(
+            tracks, speaker, single_track=True, track_number=track_number, queue=queue
+        )
     else:
-        print_tracks(queue, speaker)
+        print_tracks(tracks, speaker)
     print()
     return True
 

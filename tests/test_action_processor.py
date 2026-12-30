@@ -2130,3 +2130,36 @@ def test_remove_last_track_bad_count_stops_after_reporting(monkeypatch, capsys):
     assert result is False
     speaker.remove_from_queue.assert_not_called()
     assert "integer" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "number, marked", [("1", False), ("5", True)], ids=["not-playing", "playing"]
+)
+def test_list_queue_marks_the_right_track_when_listing_one(number, marked, capsys):
+    speaker = MagicMock()
+    speaker.get_queue.return_value = [
+        MagicMock(title="T{}".format(i), item_class="") for i in range(1, 6)
+    ]
+    speaker.get_current_track_info.return_value = {
+        "playlist_position": "5",
+        "title": "T5",
+    }
+    speaker.get_current_transport_info.return_value = {
+        "current_transport_state": "PLAYING"
+    }
+    assert list_queue(speaker, "list_queue", [number], "", False) is True
+    assert ("*>" in capsys.readouterr().out) is marked
+
+
+def test_list_queue_does_not_mark_another_track_as_current(capsys):
+    speaker = MagicMock()
+    speaker.get_queue.return_value = [MagicMock(title="T1"), MagicMock(title="T2")]
+    speaker.get_current_track_info.return_value = {
+        "playlist_position": "2",
+        "title": "T2",
+    }
+    speaker.get_current_transport_info.return_value = {
+        "current_transport_state": "PLAYING"
+    }
+    assert list_queue(speaker, "list_queue", ["1"], "", False) is True
+    assert "*" not in capsys.readouterr().out
