@@ -1814,7 +1814,7 @@
       "aliases": [],
       "blocking": false,
       "category": "Speaker and Sonos System Information",
-      "description": "`reindex`: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway. `reindex full`: As above, but rebuilds the whole index. Requires SoCo v0.34.0 or later.",
+      "description": "`reindex`: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway. `reindex full`: As above, but rebuilds the whole index. **The music library is empty until this finishes, which can take a long time**: about 40 minutes for a library of 50,000 tracks. Requires SoCo v0.34.0 or later.",
       "destructive": "always",
       "name": "reindex",
       "sequence_only": false
