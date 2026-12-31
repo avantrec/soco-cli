@@ -14,6 +14,9 @@ class StillLooping(BaseException):
 @pytest.mark.parametrize(
     "loop_action, message",
     [
+        ("loop 3 4", "'loop' takes no parameters, or a number"),
+        ("loop soon", "'loop' takes no parameters, or a number"),
+        ("loop 0", "'loop' takes no parameters, or a number"),
         ("loop_to_start 1", "'loop_to_start' takes no parameters"),
         ("loop_for", "'loop_for' requires one parameter"),
         ("loop_for 1 2", "'loop_for' requires one parameter"),

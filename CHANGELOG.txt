@@ -1,7 +1,7 @@
 v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             Error 800' for favourites such as albums and playlists
-          - Fix a mistake in the parameters of 'loop_to_start', 'loop_for' or
-            'loop_until' causing an endless loop, if another action ran first
+          - A mistake in the parameters of a loop action now always ends the
+            program with an error, instead of sometimes looping endlessly
           - 'play_m3u' and 'play_directory' now return an error exit code if the
             file or directory isn't found, or can't be played
 v0.7.0    - New '--json' option, to print the result of each action as a line of
