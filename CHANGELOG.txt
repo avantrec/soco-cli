@@ -1,3 +1,4 @@
+v0.7.2    -
 v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             Error 800' for favourites such as albums and playlists
           - A mistake in the parameters of a loop action now always ends the
