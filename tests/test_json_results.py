@@ -143,7 +143,7 @@ def test_missing_alarm_is_reported_on_stderr(run, monkeypatch):
         code, output, error = api.run_command(speaker, *args, json_output=True)
         assert (code, output) == (1, "")
         assert "not found" in error
-        assert api.run_command(speaker, *args)[0] == 0
+        assert api.run_command(speaker, *args)[0] == 1
 
 
 @pytest.mark.parametrize(

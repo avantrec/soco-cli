@@ -9,7 +9,7 @@ from html import unescape
 import soco  # type: ignore
 import soco.alarms  # type: ignore
 import tabulate  # type: ignore
-from soco.alarms import Alarm, Alarms, get_alarms
+from soco.alarms import Alarm, Alarms
 from soco.core import SoCo
 from soco.exceptions import SoCoUPnPException  # type: ignore
 
@@ -36,22 +36,20 @@ def _get_alarms(speaker):
     commands, interactive mode, the HTTP API server) doesn't return or modify
     another household's alarms. Requires SoCo >= 0.32.4; falls back to the
     shared cache for older SoCo versions.
+
+    The alarms are copies, so that a change that isn't saved doesn't stay in
+    SoCo's cache, where a later change to the same alarm would save it.
     """
     try:
         alarms = Alarms(speaker.household_id)
     except TypeError:
         # Older SoCo: Alarms() takes no household ID
-        return get_alarms(speaker)
+        alarms = Alarms()
+    # Always read the alarms again: the cache doesn't have changes that were
+    # made to the copies
+    alarms._last_alarm_list_version = None
     alarms.update(speaker)
-    return set(alarms)
-
-
-def _report_not_found(message, prefix=""):
-    """In text mode this is only a message, but in JSON mode it's an error."""
-    if json_mode():
-        error_report(message)
-    else:
-        print(prefix + message)
+    return {copy(alarm) for alarm in alarms}
 
 
 def _alarm_to_dict(
@@ -258,9 +256,8 @@ def remove_alarms(speaker, action, args, soco_function, use_local_speaker_list):
 
     alarms_invalid = alarm_ids_to_delete.difference(valid_alarm_ids_to_delete)
     if len(alarms_invalid) != 0:
-        _report_not_found(
-            "Alarm ID(s) {} not found".format(alarms_invalid), prefix="Error: "
-        )
+        error_report("Alarm ID(s) {} not found".format(alarms_invalid))
+        return False
 
     return True
 
@@ -282,6 +279,7 @@ def add_alarm(speaker, action, args, soco_function, use_local_speaker_list):
 
 @two_parameters
 def modify_alarm(speaker, action, args, soco_function, use_local_speaker_list):
+    success = True
     alarm_ids = args[0].lower().split(",")
     all_alarms = _get_alarms(speaker)
     if alarm_ids[0] == "all":
@@ -294,10 +292,12 @@ def modify_alarm(speaker, action, args, soco_function, use_local_speaker_list):
                     alarms.add(alarm)
                     break
             else:
-                _report_not_found("Alarm ID '{}' not found".format(alarm_id))
+                error_report("Alarm ID '{}' not found".format(alarm_id))
+                success = False
 
     for index, alarm in enumerate(alarms):
         if not _modify_alarm_object(speaker, alarm, args[1]):
+            success = False
             continue
         try:
             logging.info("Saving alarm '{}'".format(alarm.alarm_id))
@@ -312,9 +312,9 @@ def modify_alarm(speaker, action, args, soco_function, use_local_speaker_list):
                 time.sleep(ALARM_OPERATION_DELAY)
         except SoCoUPnPException as e:
             error_report("Failed to modify alarm {}: {}".format(alarm.alarm_id, e))
-            continue
+            success = False
 
-    return True
+    return success
 
 
 @one_parameter
@@ -368,6 +368,7 @@ def disable_alarms(speaker, action, args, soco_function, use_local_speaker_list)
 
 
 def set_alarms(speaker, alarm_ids, enabled=True):
+    success = True
     alarms = _get_alarms(speaker)
     alarm_ids = set(alarm_ids.lower().split(","))
 
@@ -395,6 +396,7 @@ def set_alarms(speaker, alarm_ids, enabled=True):
                             alarm.alarm_id, e
                         )
                     )
+                    success = False
                 if len(alarm_ids) != 0 or all_alarms:
                     # Stabilisation delay
                     logging.info(
@@ -406,9 +408,10 @@ def set_alarms(speaker, alarm_ids, enabled=True):
             alarm_ids.discard(alarm.alarm_id)
 
     if len(alarm_ids) != 0:
-        _report_not_found("Alarm IDs not found: {}".format(alarm_ids))
+        error_report("Alarm IDs not found: {}".format(alarm_ids))
+        success = False
 
-    return True
+    return success
 
 
 @one_parameter

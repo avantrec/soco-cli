@@ -4,6 +4,13 @@ v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             program with an error, instead of sometimes looping endlessly
           - 'play_m3u' and 'play_directory' now return an error exit code if the
             file or directory isn't found, or can't be played
+          - Fix alarm changes that failed being kept, and saved with a later
+            change to the same alarm, in the interactive shell, the HTTP API
+            server, and command sequences. Also, 'copy_alarm' no longer makes
+            the original alarm appear with the ID of the copy
+          - 'remove_alarm', 'enable_alarm', 'disable_alarm' and 'modify_alarm'
+            now return an error exit code if an alarm isn't found, or can't be
+            changed
 v0.7.0    - New '--json' option, to print the result of each action as a line of
             JSON. Also available in the HTTP API, using '?json=true', and in
             the Python API, using 'run_command(..., json_output=True)'
