@@ -7,23 +7,26 @@ from typing import List
 from soco_cli.utils import convert_to_seconds, error_report, seconds_until
 
 
-def process_wait(sequence: List):
+def process_wait(sequence: List) -> bool:
+    """Wait as requested. Returns False, without waiting, if there's an error."""
     if sequence[0] in ["wait", "wait_for"]:
-        duration = 0
         if len(sequence) != 2:
             error_report(
                 "Action 'wait' requires 1 parameter (check spaces around the ':'"
                 " separator?)"
             )
-            return
+            return False
         action = sequence[1].lower()
         try:
             duration = convert_to_seconds(action)
+            if duration < 0:
+                raise ValueError
         except ValueError:
             error_report(
                 "Action 'wait' requires positive number of hours, seconds or minutes +"
                 " 'h/m/s', or HH:MM(:SS)"
             )
+            return False
         logging.info("Waiting for {}s".format(duration))
         time.sleep(duration)
 
@@ -34,7 +37,7 @@ def process_wait(sequence: List):
                 "'wait_until' requires 1 parameter (check spaces around the ':'"
                 " separator?)"
             )
-            return
+            return False
         try:
             action = sequence[1].lower()
             duration = seconds_until(action)
@@ -44,3 +47,5 @@ def process_wait(sequence: List):
             error_report(
                 "'wait_until' requires parameter: time in 24hr HH:MM(:SS) format"
             )
+            return False
+    return True

@@ -55,13 +55,12 @@ class TestProcessWaitAndWaitFor:
         mock_sleep.assert_not_called()
         assert "Error" in capsys.readouterr().err
 
-    def test_invalid_duration_reports_error_then_sleeps_zero(self, capsys):
-        # Invalid duration: error_report is called, but duration stays 0
-        # and time.sleep(0) is still called (no early return after ValueError)
+    @pytest.mark.parametrize("duration", ["invalid", "-5"])
+    def test_invalid_duration_reports_error_no_sleep(self, capsys, duration):
         with patch("soco_cli.wait_actions.time.sleep") as mock_sleep:
-            process_wait(["wait", "invalid"])
+            assert process_wait(["wait", duration]) is False
         assert "Error" in capsys.readouterr().err
-        mock_sleep.assert_called_once_with(0)
+        mock_sleep.assert_not_called()
 
 
 class TestProcessWaitUntil:

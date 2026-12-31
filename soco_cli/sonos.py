@@ -309,7 +309,6 @@ def main():
     logging.info("Found {} action sequence(s): {}".format(len(sequences), sequences))
     rewindable_sequences = RewindableList(sequences)
     loop_iterator = None
-    sequence_pointer = 0
 
     # There is a notional 'loop' action before the first command sequence
     loop_pointer = -1
@@ -322,6 +321,7 @@ def main():
     env_spkr_inserted = [False for i in range(len(rewindable_sequences))]
 
     for sequence in rewindable_sequences:
+        sequence_pointer = rewindable_sequences.index() - 1
         try:
             speaker_name = sequence[0]
 
@@ -331,7 +331,6 @@ def main():
                     raise loop_error("Action 'loop_to_start' takes no parameters")
                 # Reset pointers, rewind and continue
                 loop_pointer = -1
-                sequence_pointer = 0
                 logging.info("Rewind to start of command sequences")
                 rewindable_sequences.rewind()
                 continue
@@ -363,11 +362,9 @@ def main():
                         # Reset variables, stop iteration and continue
                         loop_iterator = None
                         loop_pointer = sequence_pointer
-                        sequence_pointer += 1
                         continue
                 logging.info("Rewinding to command number {}".format(loop_pointer + 2))
                 rewindable_sequences.rewind_to(loop_pointer + 1)
-                sequence_pointer = loop_pointer + 1
                 continue
 
             # Special case: the 'loop_for' action
@@ -401,10 +398,10 @@ def main():
                             )
                         )
                         loop_start_time = None
+                        loop_pointer = sequence_pointer
                         continue
                 logging.info("Rewinding to command number {}".format(loop_pointer + 2))
                 rewindable_sequences.rewind_to(loop_pointer + 1)
-                sequence_pointer = loop_pointer + 1
                 continue
 
             # Special case: the 'loop_until' action
@@ -438,15 +435,17 @@ def main():
                             )
                         )
                         loop_start_time = None
+                        loop_pointer = sequence_pointer
                         continue
                 logging.info("Rewinding to command number {}".format(loop_pointer + 2))
                 rewindable_sequences.rewind_to(loop_pointer + 1)
-                sequence_pointer = loop_pointer + 1
                 continue
 
             # Special case: the 'wait' actions
             if speaker_name in ["wait", "wait_for", "wait_until"]:
-                process_wait(sequence)
+                if not process_wait(sequence):
+                    # Don't perform the next action without waiting
+                    raise SystemExit(1)
                 continue
 
             # Use the speaker name from the environment?
@@ -489,7 +488,6 @@ def main():
                             )
                     else:
                         cumulative_exit_code += announce_everywhere(speakers, args)
-                    sequence_pointer += 1
                     continue
                 if action in SCENE_ACTIONS:
                     # These act on a whole Sonos system
@@ -529,11 +527,12 @@ def main():
                                     last_line_was_single_line = False
                                 if num_lines == 1:
                                     last_line_was_single_line = True
-                            else:
+                            elif len(error_msg) == 0:
                                 output_msg = "OK"
-                            print(speaker.player_name + ": ", end="", flush=True)
-                            print(output_msg, flush=True)
-                        elif len(error_msg) != 0:
+                            if len(output_msg) != 0:
+                                print(speaker.player_name + ": ", end="", flush=True)
+                                print(output_msg, flush=True)
+                        if not use_json and len(error_msg) != 0:
                             print(speaker.player_name + ": ", end="", flush=True)
                             print(error_msg, file=sys.stderr, flush=True)
                         cumulative_exit_code += exit_code
@@ -555,6 +554,7 @@ def main():
                                 file=sys.stderr,
                                 flush=True,
                             )
+                            cumulative_exit_code += 1
                             continue
                         # Does not return
                         compact = action in ["track_follow_compact", "tfc"]
@@ -582,17 +582,16 @@ def main():
                             json_output.print_line(output_msg)
                         if error_msg:
                             print(error_msg, file=sys.stderr, flush=True)
-                    elif exit_code == 0 and len(output_msg) != 0:
-                        print(output_msg, flush=True)
-                    elif len(error_msg) != 0:
-                        print(error_msg, file=sys.stderr, flush=True)
+                    else:
+                        if exit_code == 0 and len(output_msg) != 0:
+                            print(output_msg, flush=True)
+                        if len(error_msg) != 0:
+                            print(error_msg, file=sys.stderr, flush=True)
                     cumulative_exit_code += exit_code
 
         except Exception as e:
             print("Error:", str(e), file=json_output.message_stream(), flush=True)
             cumulative_exit_code += 1
-
-        sequence_pointer += 1
 
     exit(cumulative_exit_code)
 

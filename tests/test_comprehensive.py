@@ -963,7 +963,7 @@ class TestProcessWait:
         with patch("soco_cli.wait_actions.time.sleep") as mock_sleep:
             process_wait(["wait", "notatime"])
             # Error is reported; sleep is still called with the fallback duration of 0
-            mock_sleep.assert_called_once_with(0)
+            mock_sleep.assert_not_called()
             _, err = capsys.readouterr()
             assert "Error" in err
 
