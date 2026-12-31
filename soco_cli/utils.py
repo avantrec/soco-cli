@@ -535,12 +535,20 @@ class SpeakerCache:
     def cache_speakers(self, speakers):
         logging.info("Adding speakers to cache: {}".format(speakers))
         for speaker in speakers:
-            self._cache.add((speaker, speaker.player_name))
+            try:
+                self._cache.add((speaker, speaker.player_name))
+            except Exception as e:
+                logging.info("Can't get the name of {}: {}".format(speaker, e))
 
     def discover(self, reset=False):
+        if self._scan_done and not reset:
+            # Discovery only finds one Sonos system, but a scan finds them all
+            logging.info("Full discovery scan already done, and reset not requested")
+            return
         if not self._discovery_done or reset:
             # Clear the current cache
             self._cache = set()
+            self._scan_done = False
             speakers = soco.discovery.discover(
                 allow_network_scan=True,
                 max_threads=self._max_threads,
@@ -557,6 +565,7 @@ class SpeakerCache:
         if not self._scan_done or reset:
             # Clear the current cache
             self._cache = set()
+            self._scan_done = False
             scan_timeout = (
                 scan_timeout_override if scan_timeout_override else self._scan_timeout
             )
@@ -585,13 +594,18 @@ class SpeakerCache:
         speakers_found = set()
         speakers_found_names = set()
         for cached, _ in self._cache:
-            for speaker in cached.visible_zones:
-                match, exact = speaker_name_matches(name, speaker.player_name)
+            try:
+                zones = [(zone, zone.player_name) for zone in cached.visible_zones]
+            except Exception as e:
+                logging.info("Can't get the zones from {}: {}".format(cached, e))
+                continue
+            for speaker, speaker_name in zones:
+                match, exact = speaker_name_matches(name, speaker_name)
                 if match and exact:
                     return speaker
                 if match and not exact:
                     speakers_found.add(speaker)
-                    speakers_found_names.add(speaker.player_name)
+                    speakers_found_names.add(speaker_name)
 
         if len(speakers_found) == 1:
             return speakers_found.pop()

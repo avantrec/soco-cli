@@ -88,6 +88,7 @@ def test_list_speakers_reports_per_speaker_errors(monkeypatch):
     good = SimpleNamespace(
         player_name="Kitchen",
         ip_address="10.0.0.1",
+        is_visible=True,
         is_coordinator=True,
         household_id="HH1",
         get_speaker_info=lambda: {"model_name": "Sonos One"},
@@ -98,10 +99,24 @@ def test_list_speakers_reports_per_speaker_errors(monkeypatch):
         raise OSError("unreachable")
 
     bad = SimpleNamespace(
-        player_name="Den", ip_address="10.0.0.2", get_speaker_info=boom
+        player_name="Den",
+        ip_address="10.0.0.2",
+        is_visible=True,
+        get_speaker_info=boom,
     )
+
+    class Unreachable(object):
+        ip_address = "10.0.0.3"
+
+        @property
+        def player_name(self):
+            raise OSError("no route")
+
     monkeypatch.setattr(
-        mcp_server, "get_all_speakers", lambda use_scan=False: [good, bad]
+        mcp_server,
+        "get_all_speakers",
+        # A scan is needed to find the speakers in every Sonos system
+        lambda use_scan=False: [good, bad, Unreachable()] if use_scan else [],
     )
     rows = call(build_server(ServerConfig()), "list_speakers")
     assert rows[0] == {
@@ -113,6 +128,21 @@ def test_list_speakers_reports_per_speaker_errors(monkeypatch):
         "household_id": "HH1",
     }
     assert rows[1]["name"] == "Den" and rows[1]["error"]
+    assert rows[2] == {"name": None, "ip_address": "10.0.0.3", "error": "no route"}
+
+
+def test_rediscover_speakers_scans_for_every_system(monkeypatch):
+    from soco_cli import api
+
+    calls = []
+    monkeypatch.setattr(api, "rescan_speakers", lambda: calls.append("rescan"))
+    monkeypatch.setattr(
+        mcp_server, "get_all_speakers", lambda use_scan=False: ["a", "b"]
+    )
+    assert call(build_server(ServerConfig()), "rediscover_speakers") == {
+        "speakers_found": 2
+    }
+    assert calls == ["rescan"]
 
 
 def test_main_without_mcp_prints_install_hint(monkeypatch, capsys):
@@ -301,6 +331,9 @@ class FakeProc(object):
         self.pid = pid
         self.returncode = returncode
         self.stderr = io.StringIO(err)
+
+    def poll(self):
+        return self.returncode
 
     def wait(self, timeout=None):
         if self.returncode is None:
@@ -737,11 +770,14 @@ def test_play_from_library_album(fake_run):
 
 
 def test_now_playing_all_coordinators_with_inline_errors(fake_run, monkeypatch):
-    ok = SimpleNamespace(player_name="Kitchen", is_coordinator=True)
-    bad = SimpleNamespace(player_name="Den", is_coordinator=True)
+    ok = SimpleNamespace(player_name="Kitchen", is_coordinator=True, is_visible=True)
+    bad = SimpleNamespace(player_name="Den", is_coordinator=True, is_visible=True)
+    boost = SimpleNamespace(player_name="Boost", is_coordinator=True, is_visible=False)
     member = SimpleNamespace(player_name="Bath", is_coordinator=False)
     monkeypatch.setattr(
-        mcp_everyday, "get_all_speakers", lambda use_scan=False: [ok, bad, member]
+        mcp_everyday,
+        "get_all_speakers",
+        lambda use_scan=False: [ok, bad, boost, member] if use_scan else [],
     )
 
     def fake(dev, action, *a, **k):
@@ -771,7 +807,10 @@ def test_now_playing_all_runs_groups_in_parallel(fake_run, monkeypatch):
     import threading
 
     names = ["A", "B", "C"]
-    speakers = [SimpleNamespace(player_name=n, is_coordinator=True) for n in names]
+    speakers = [
+        SimpleNamespace(player_name=n, is_coordinator=True, is_visible=True)
+        for n in names
+    ]
     monkeypatch.setattr(
         mcp_everyday, "get_all_speakers", lambda use_scan=False: speakers
     )
@@ -823,6 +862,38 @@ def test_list_favourites_uses_first_speaker_and_errors_without_one(
     assert fake_run.call_args.args[1] == "favourite_radio_stations"
     call(s, "search_library", {"query": "abba", "kind": "albums"})
     assert fake_run.call_args.args[1:] == ("search_albums", "abba")
+
+
+def test_household_wide_tools_can_name_a_speaker(fake_run, monkeypatch):
+    # E.g., if there's more than one Sonos system
+    def no_discovery(use_scan=False):
+        raise AssertionError("not needed")
+
+    monkeypatch.setattr(mcp_everyday, "get_all_speakers", no_discovery)
+    s = build_server(ServerConfig())
+    call(s, "list_favourites", {"speaker": "Gym"})
+    assert fake_run.call_args.args[1:] == ("list_favs",)
+    call(s, "search_library", {"query": "abba", "speaker": "Gym"})
+    assert fake_run.call_args.args[1:] == ("search_library", "abba")
+
+
+def test_play_favourite_by_name_or_number(fake_run):
+    s = build_server(ServerConfig())
+    call(s, "play_favourite", {"speaker": "Gym", "name": "Radio 4"})
+    assert fake_run.call_args.args[1:] == ("play_fav", "Radio 4")
+    call(s, "play_favourite", {"speaker": "Gym", "name": "4"})
+    assert fake_run.call_args.args[1:] == ("play_favourite_number", "4")
+
+
+def test_stop_background_ignores_a_finished_command(monkeypatch, fake_run):
+    ops, popen, kill = _background_setup(monkeypatch, fake_run, [])
+    proc = FakeProc(101)
+    popen.side_effect = [proc]
+    s = build_server(ServerConfig(), ops)
+    call(s, "run_background", {"speaker": "Kitchen", "action": "wait_stop"})
+    proc.returncode = 0
+    assert call(s, "stop_background", {"speaker": "Kitchen"}) == {"stopped": 0}
+    kill.assert_not_called()
 
 
 def test_play_from_library_no_matches_queues_nothing(fake_run):
@@ -982,6 +1053,12 @@ def test_local_list_speakers_and_rediscover(local_list):
     assert [r["name"] for r in rows] == ["Kitchen"]
     assert call(server, "rediscover_speakers") == {"speakers_found": 2}
     assert local_list.calls == ["discover", "save"]
+
+
+def test_local_list_speakers_leaves_out_hidden_speakers(local_list):
+    local_list.speakers.append(_speaker("Kitchen", visible=False))
+    rows = call(build_server(ServerConfig(use_local=True)), "list_speakers")
+    assert [r["name"] for r in rows] == ["Kitchen"]
 
 
 def test_local_everyday_tools_use_local_list(local_list, fake_run):

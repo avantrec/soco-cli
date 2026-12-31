@@ -2,26 +2,49 @@
 
 from os import kill
 from signal import SIGINT
-from typing import Optional
+from subprocess import Popen
+from typing import Dict, Optional  # noqa: F401
 
 
 class ActiveAsyncOps:
     """
     Keep track of running async processes, and allow
     processes to be stopped.
+
+    Supply the Popen object with each PID, if possible. The PID of a process
+    that has finished can be reused by any other program, so it mustn't be
+    signalled.
     """
 
     def __init__(self):
         self.active_async_ops = {}
         self._all_pids = set()
+        self._processes = {}  # type: Dict[int, Popen]
 
-    def add_async_pid(self, speaker_ip: str, pid: int):
+    def add_async_pid(self, speaker_ip: str, pid: int, process: Optional[Popen] = None):
+        self.add_pid(pid, process)
         self.active_async_ops.update({speaker_ip: pid})
-        self._all_pids.add(pid)
 
-    def add_pid(self, pid: int):
+    def add_pid(self, pid: int, process: Optional[Popen] = None):
         """Track a PID without a key (e.g., macro async ops)."""
+        for old_pid in list(self._all_pids):
+            if self._has_finished(old_pid):
+                self._forget(old_pid)
         self._all_pids.add(pid)
+        if process is not None:
+            self._processes[pid] = process
+        else:
+            self._processes.pop(pid, None)
+
+    def _has_finished(self, pid: int) -> bool:
+        process = self._processes.get(pid)
+        return process is not None and process.poll() is not None
+
+    def _forget(self, pid: int):
+        self._all_pids.discard(pid)
+        self._processes.pop(pid, None)
+        for key in [k for k, p in self.active_async_ops.items() if p == pid]:
+            del self.active_async_ops[key]
 
     def get_async_pid(self, speaker_ip) -> Optional[int]:
         return self.active_async_ops.get(speaker_ip)
@@ -29,13 +52,15 @@ class ActiveAsyncOps:
     def remove_async_pid(self, speaker_ip) -> Optional[int]:
         pid = self.active_async_ops.get(speaker_ip)
         if pid is not None:
-            self.active_async_ops.pop(speaker_ip)
-            self._all_pids.discard(pid)
+            self._forget(pid)
         return pid
 
     def stop_async_process(self, speaker_ip: str) -> Optional[int]:
         pid = self.get_async_pid(speaker_ip)
         if pid is None:
+            return None
+        if self._has_finished(pid):
+            self._forget(pid)
             return None
         try:
             kill(pid, SIGINT)
@@ -54,6 +79,8 @@ class ActiveAsyncOps:
         """
         count = 0
         for pid in list(self._all_pids):
+            if self._has_finished(pid):
+                continue
             try:
                 kill(pid, SIGINT)
                 count += 1
@@ -61,4 +88,5 @@ class ActiveAsyncOps:
                 pass
         self.active_async_ops.clear()
         self._all_pids.clear()
+        self._processes.clear()
         return count

@@ -55,6 +55,13 @@ def test_error_message(speaker, args, message):
     assert error.count("Error:") == 1 and message in error
 
 
+def test_action_names_ignore_case(speaker):
+    speaker.volume = 7
+    assert api.run_command(speaker, "Volume") == (0, "7", "")
+    speaker.mute = False
+    assert api.run_command(speaker, "IF_not_muted", "VOLUME") == (0, "7", "")
+
+
 def test_no_saved_queue_position(speaker):
     speaker.queue_size = 3
     result = api.run_command(speaker, "play_from_queue", "last_added")

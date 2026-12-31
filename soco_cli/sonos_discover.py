@@ -95,7 +95,15 @@ def main():
     speaker_list._network_timeout = args.network_discovery_timeout
     speaker_list._min_netmask = args.min_netmask
     if args.subnets is not None:
-        speaker_list.subnets = args.subnets.split(",")
+        subnets = [subnet.strip() for subnet in args.subnets.split(",")]
+        speaker_list.subnets = subnets
+        invalid = [s for s in subnets if s not in (speaker_list.subnets or [])]
+        if invalid:
+            error_report(
+                "Invalid network(s) or IP address(es): '{}'".format(
+                    "', '".join(invalid)
+                )
+            )
 
     try:
         speaker_list.discover()

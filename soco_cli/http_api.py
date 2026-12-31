@@ -140,7 +140,7 @@ def command_core(
                 address = speaker_address(device)
                 ASYNC_OPS.stop_async_process(address)
                 proc = Popen(["sonos", address, action, *args])
-                ASYNC_OPS.add_async_pid(address, proc.pid)
+                ASYNC_OPS.add_async_pid(address, proc.pid, proc)
                 exit_code = 0
                 error_msg = ""
                 result = ""
@@ -721,7 +721,7 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
         )
         try:
             proc = Popen(shlex.split(sonos_command_line))
-            ASYNC_OPS.add_pid(proc.pid)
+            ASYNC_OPS.add_pid(proc.pid, proc)
             print(PREFIX_MACRO + "Async macro started with PID {}".format(proc.pid))
             return sonos_command_line, ""
         except Exception as e:

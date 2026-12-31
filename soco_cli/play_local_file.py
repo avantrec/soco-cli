@@ -76,9 +76,7 @@ class MyHTTPHandler(RangeRequestHandler):
                 pass
             super().__init__(*args, **kwargs)
 
-    def do_GET(self) -> None:
-        logging.info("Get request received by HTTP server")
-
+    def _refuse(self) -> bool:
         # Only serve the specific file requested on the command line,
         # and only to Sonos speakers in the Sonos system
         error = False
@@ -92,6 +90,16 @@ class MyHTTPHandler(RangeRequestHandler):
             RangeRequestHandler.send_error(
                 self, code=403, message="SoCo-CLI HTTP Server: Access forbidden"
             )
+        return error
+
+    def do_HEAD(self) -> None:
+        logging.info("Head request received by HTTP server")
+        if not self._refuse():
+            super().do_HEAD()
+
+    def do_GET(self) -> None:
+        logging.info("Get request received by HTTP server")
+        if self._refuse():
             return
 
         # Forward the GET request

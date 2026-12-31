@@ -177,6 +177,42 @@ class TestActiveAsyncOps:
         assert count == 0
         assert ops._all_pids == set()
 
+    def test_finished_processes_are_never_signalled(self):
+        # Another program can have the same PID by then
+        ops = ActiveAsyncOps()
+        finished = MagicMock(pid=100)
+        finished.poll.return_value = 0
+        ops.add_async_pid("192.168.0.1", 100, finished)
+        ops.add_pid(100, finished)
+        with patch("soco_cli.async_ops.kill") as mock_kill:
+            assert ops.stop_async_process("192.168.0.1") is None
+            assert ops.get_async_pid("192.168.0.1") is None
+            ops.add_pid(100, finished)
+            assert ops.stop_all_processes() == 0
+        mock_kill.assert_not_called()
+
+    def test_finished_processes_are_forgotten(self):
+        ops = ActiveAsyncOps()
+        finished = MagicMock(pid=100)
+        finished.poll.return_value = None
+        ops.add_async_pid("192.168.0.1", 100, finished)
+        finished.poll.return_value = 0
+        ops.add_pid(200)
+        assert ops._all_pids == {200} and ops.active_async_ops == {}
+
+    def test_http_server_does_not_signal_finished_commands(self):
+        finished = MagicMock(pid=100)
+        finished.poll.return_value = 0
+        device = MagicMock(player_name="Kitchen", ip_address="192.168.0.1", port=1400)
+        http_api.MACROS["quiet"] = "Kitchen pause"
+        with patch("soco_cli.http_api.get_speaker", return_value=(device, "")):
+            with patch("soco_cli.http_api.Popen", return_value=finished):
+                assert command_core("Kitchen", "async_pause")["exit_code"] == 0
+                _process_macro("async_quiet")
+        with patch("soco_cli.async_ops.kill") as mock_kill:
+            assert http_api.ASYNC_OPS.stop_all_processes() == 0
+        mock_kill.assert_not_called()
+
     def test_stop_all_empty_returns_zero(self):
         ops = ActiveAsyncOps()
         assert ops.stop_all_processes() == 0
@@ -448,6 +484,7 @@ class TestProcessMacroAsync:
         """Multiple concurrent async macros are all tracked in ASYNC_OPS._all_pids."""
         mock_proc_a = MagicMock()
         mock_proc_a.pid = 7777
+        mock_proc_a.poll.return_value = None
         mock_proc_b = MagicMock()
         mock_proc_b.pid = 8888
 

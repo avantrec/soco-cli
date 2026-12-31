@@ -1,3 +1,7 @@
+import shlex
+
+import pytest
+
 from soco_cli.macros import load_macros, substitute_variables
 
 
@@ -106,4 +110,43 @@ def test_substitute_speaker_ips_passes_use_local_and_defaults_to_api(monkeypatch
     get_speaker, calls = _fake_lookup([])
     monkeypatch.setattr(api, "get_soco_object", get_speaker)
     substitute_speaker_ips("Kitchen pause", use_local=True, log=lambda s: None)
-    assert calls == [("Kitchen", True), ("pause", True)]
+    assert calls == [("Kitchen", True)]
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        # A favourite with the same name as a room isn't a speaker
+        ("Study play_fav Kitchen", "10.0.0.1 play_fav Kitchen"),
+        ("Study pause : Kitchen play", "10.0.0.1 pause : 10.0.0.2 play"),
+        ("Study group Kitchen", "10.0.0.1 group 10.0.0.2"),
+        ("Study if_playing g Kitchen", "10.0.0.1 if_playing g 10.0.0.2"),
+        ("Gym multi_group Study Kitchen", "Gym multi_group 10.0.0.1 10.0.0.2"),
+        ("Study line_in Kitchen", "10.0.0.1 line_in 10.0.0.2"),
+    ],
+)
+def test_only_speakers_are_replaced_by_ip_addresses(line, expected):
+    from soco_cli.macros import substitute_speaker_ips
+
+    get_speaker, _ = _fake_lookup([
+        _device("Study", "10.0.0.1"),
+        _device("Kitchen", "10.0.0.2"),
+    ])
+    out = substitute_speaker_ips(line, log=lambda s: None, get_speaker=get_speaker)
+    assert out == expected
+
+
+@pytest.mark.parametrize(
+    "value", ["Don't", "Don't Stop", '7" Mix', '7"', "a\\b", "$HOME", "R&B", "#1"]
+)
+def test_special_characters_in_macros(value):
+    from soco_cli.macros import substitute_speaker_ips
+
+    def no_log(text):
+        pass
+
+    line = substitute_variables("Study play_fav %1", (value,), log=no_log)
+    assert shlex.split(line) == ["Study", "play_fav", value]
+    get_speaker, _ = _fake_lookup([])
+    line = substitute_speaker_ips(line, log=no_log, get_speaker=get_speaker)
+    assert shlex.split(line) == ["Study", "play_fav", value]

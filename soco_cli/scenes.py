@@ -12,18 +12,30 @@ import os
 import tempfile
 import threading
 from collections import namedtuple
+from contextlib import contextmanager
 from time import monotonic, sleep
 from typing import Any, Dict, List, Optional, Set, Tuple  # noqa: F401
 
 from soco import SoCo  # type: ignore
 
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.file_lock import FileLock
 
 SCENES_FILE = os.path.join(CONFIG_DIR, "scenes.json")
 FILE_FORMAT = 1
 
-# Reading, changing and writing the file must be done by one thread at a time
-_file_lock = threading.Lock()
+# Reading, changing and writing the file must be done by one program, and one
+# thread in it, at a time
+_thread_lock = threading.Lock()
+
+
+@contextmanager
+def _file_lock():
+    with _thread_lock:
+        ensure_config_dir(os.path.dirname(SCENES_FILE))
+        with FileLock(SCENES_FILE + ".lock", poll_interval=0.02):
+            yield
+
 
 # Scenes are captured and applied one at a time, so that they can't be mixed
 _speakers_lock = threading.Lock()
@@ -145,7 +157,7 @@ def find_scene(household_id: str, name: str) -> Optional[Scene]:
 
 def store_scene(household_id: str, scene: Scene) -> None:
     """Save a scene, replacing any with the same name."""
-    with _file_lock:
+    with _file_lock():
         systems = _read_file()
         systems.setdefault(household_id, {})[_key(scene.name)] = scene
         _write_file(systems)
@@ -153,7 +165,7 @@ def store_scene(household_id: str, scene: Scene) -> None:
 
 def remove_scene(household_id: str, name: str) -> bool:
     """Delete a scene. Returns False if there isn't one with this name."""
-    with _file_lock:
+    with _file_lock():
         systems = _read_file()
         if systems.get(household_id, {}).pop(_key(name), None) is None:
             return False

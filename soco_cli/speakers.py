@@ -174,6 +174,7 @@ class Speakers:
     def subnets(self, subnets, check_valid=True):
         # Check for valid networks
         if subnets is not None:
+            subnets = [subnet.strip() for subnet in subnets]
             self._subnets_arg = True  # True if subnets has been set
             invalid = []
             for subnet in subnets:
@@ -191,6 +192,7 @@ class Speakers:
 
     def set_subnets_no_check(self, subnets):
         if subnets is not None:
+            subnets = [subnet.strip() for subnet in subnets]
             self._subnets_arg = True
         else:
             self._subnets_arg = False
@@ -226,20 +228,24 @@ class Speakers:
         return self.save_pathname
 
     def rename(self, old_name, new_name):
+        household_id = None
         for index, speaker in enumerate(self._speakers):
-            if old_name.replace("’", "'") == speaker.speaker_name.replace("’", "'"):
-                # Update old record, delete, replace with new
-                new_speaker = speaker._replace(speaker_name=new_name)
-                del self._speakers[index]
-                self._speakers.append(new_speaker)
-                logging.info(
-                    "Renamed speaker in cache: '{}' to '{}'".format(old_name, new_name)
-                )
-                self.save()
-                logging.info("Saved updated cache file")
-                return True
-        logging.info("Failed to find speaker '{}' for rename".format(old_name))
-        return False
+            if old_name.replace("’", "'") != speaker.speaker_name.replace("’", "'"):
+                continue
+            # The speakers in a stereo pair, for example, have the same name
+            if household_id is None:
+                household_id = speaker.household_id
+            if speaker.household_id == household_id:
+                self._speakers[index] = speaker._replace(speaker_name=new_name)
+        if household_id is None:
+            logging.info("Failed to find speaker '{}' for rename".format(old_name))
+            return False
+        logging.info(
+            "Renamed speaker in cache: '{}' to '{}'".format(old_name, new_name)
+        )
+        self.save()
+        logging.info("Saved updated cache file")
+        return True
 
     @staticmethod
     def is_ipv4_address(ip_address):

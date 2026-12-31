@@ -187,9 +187,9 @@ def run_background(
         except Exception as e:
             raise ToolError("Error: {}".format(e))
         if key is not None:
-            ops.add_async_pid(key, proc.pid)
+            ops.add_async_pid(key, proc.pid, proc)
         else:
-            ops.add_pid(proc.pid)
+            ops.add_pid(proc.pid, proc)
 
     command = _display(argv)
     # Drain stderr on a daemon thread for the life of the process (keeping only

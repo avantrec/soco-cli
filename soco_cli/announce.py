@@ -11,17 +11,12 @@ from os import path
 from threading import Condition, Event, Lock, Thread
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-try:
-    import fcntl
-except ImportError:  # Windows
-    fcntl = None
-    import msvcrt
-
 from soco import SoCo  # type: ignore
 from soco.snapshot import Snapshot  # type: ignore
 
 from soco_cli.audio_clip import START_TIMEOUT, AudioClip, ClipError, ClipUnsupported
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.file_lock import FileLock
 from soco_cli.json_output import json_mode, report_despite_failure
 from soco_cli.play_local_file import get_mime_type, get_server_ip, http_server
 from soco_cli.utils import (
@@ -362,54 +357,21 @@ class _MultiAnnouncement:
             logging.info("Can't cancel a clip: {}".format(e))
 
 
-class _GroupLock:
+class _GroupLock(FileLock):
     """
     Ensures that announcements to a group take turns. Otherwise, a second
     announcement would save the first one as what was playing.
-
-    Works between threads and processes. The lock is released by the operating
-    system if the program exits.
     """
 
     def __init__(self, coordinator: SoCo):
-        self._path = path.join(CONFIG_DIR, "announce-{}.lock".format(coordinator.uid))
-        self._file = None  # type: Any
+        super().__init__(
+            path.join(CONFIG_DIR, "announce-{}.lock".format(coordinator.uid)),
+            POLL_INTERVAL,
+        )
 
     def acquire(self, blocking: bool = True) -> bool:
-        try:
-            ensure_config_dir()
-            lock_file = open(self._path, "a")
-        except OSError as e:
-            # Better to announce without the lock than not at all
-            logging.info("Can't open the lock file: {}".format(e))
-            return True
-        while True:
-            try:
-                self._lock(lock_file)
-                self._file = lock_file
-                return True
-            except OSError:
-                if not blocking:
-                    lock_file.close()
-                    return False
-            logging.info("Waiting for another announcement to finish")
-            time.sleep(POLL_INTERVAL)
-
-    def release(self) -> None:
-        # Closing the file releases the lock
-        if self._file:
-            self._file.close()
-            self._file = None
-
-    @staticmethod
-    def _lock(lock_file: Any) -> None:
-        if fcntl:
-            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        else:
-            lock_file.seek(0)
-            msvcrt.locking(  # pyright: ignore
-                lock_file.fileno(), msvcrt.LK_NBLCK, 1  # pyright: ignore
-            )
+        ensure_config_dir()
+        return super().acquire(blocking)
 
 
 class _SavedState:

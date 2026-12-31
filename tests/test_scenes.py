@@ -111,7 +111,10 @@ def test_failure_while_writing_keeps_the_old_file(scenes_file, monkeypatch):
     with pytest.raises(OSError):
         scenes.store_scene("S1", make_scene(volume=99))
     assert scenes.find_scene("S1", "evening").rooms["A"].volume == 20
-    assert os.listdir(os.path.dirname(scenes_file)) == ["scenes.json"]
+    assert sorted(os.listdir(os.path.dirname(scenes_file))) == [
+        "scenes.json",
+        "scenes.json.lock",
+    ]
 
 
 def test_saves_at_the_same_time_are_all_kept():

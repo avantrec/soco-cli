@@ -9,6 +9,32 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
           - Fix 'loop_to_start' in the interactive shell
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
+          - Action names ignore case everywhere, including in the HTTP API
+          - MCP server: 'list_speakers' and 'now_playing' include the speakers in
+            all of your Sonos systems, and leave out hidden speakers. A speaker
+            that can't be reached no longer stops the others being listed.
+            'list_favourites' and 'search_library' can be given a speaker, to
+            choose the system. 'play_favourite' accepts a favourite's number
+          - Fix speakers in a second Sonos system not being found by name after
+            speakers are rediscovered, in the MCP server and Python API
+          - Fix speakers not being found by name, in long-running programs, if
+            another speaker can't be reached
+          - The HTTP API and MCP servers no longer signal the process IDs of
+            background commands that have finished, which might have been reused
+            by other programs
+          - Macros: fix parameters containing quotes or apostrophes, and fix
+            other parameters, such as the name of a favourite, being replaced by
+            an IP address if they're the same as a speaker's name
+          - Fix scenes being lost if programs save them at the same time
+          - Fix 'rename' only updating one speaker of a stereo pair in the local
+            speaker list
+          - 'sonos-discover --subnets' allows spaces after commas, and reports
+            invalid networks
+          - When playing local files, only answer requests from speakers. Other
+            computers could check whether a file existed in the same directory
+          - Fix announcements on older speakers never starting if the
+            configuration directory doesn't support file locks
+          - Document how partial speaker names work with more than one Sonos system
 v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             Error 800' for favourites such as albums and playlists
           - A mistake in the parameters of a loop action now always ends the

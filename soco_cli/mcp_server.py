@@ -136,12 +136,16 @@ def _how_to_run(entry: Any) -> str:
 
 
 def _all_speakers(config: ServerConfig) -> List[Any]:
-    """The speakers on the network: from the local speaker list with '-l', otherwise from discovery."""
+    """
+    The speakers on the network: from the local speaker list with '-l',
+    otherwise from a network scan, which finds the speakers in every Sonos
+    system. The results of the scan are kept.
+    """
     from soco_cli import mcp_runner
 
     if config.use_local:
         return mcp_runner.local_speakers()
-    return get_all_speakers()
+    return get_all_speakers(use_scan=True)
 
 
 def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
@@ -153,10 +157,14 @@ def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
         rows = []
         for speaker in _all_speakers(config):
             row = {  # type: Dict[str, Any]
-                "name": speaker.player_name,
+                "name": None,
                 "ip_address": speaker.ip_address,
             }
             try:
+                row["name"] = speaker.player_name
+                if not speaker.is_visible:
+                    # E.g., the second speaker in a stereo pair
+                    continue
                 row["model_name"] = speaker.get_speaker_info()["model_name"]
                 row["is_coordinator"] = speaker.is_coordinator
                 row["coordinator"] = speaker.group.coordinator.player_name
@@ -180,7 +188,7 @@ def _register_discovery(server: "MCPServer", config: ServerConfig) -> None:
                 speaker_list.discover()
                 speaker_list.save()
             else:
-                api.rediscover_speakers()
+                api.rescan_speakers()
         except Exception as e:
             raise ToolError("Speaker discovery failed: {}".format(e))
         return {"speakers_found": len(_all_speakers(config))}

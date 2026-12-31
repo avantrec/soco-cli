@@ -4,16 +4,33 @@ import pprint
 import shlex
 from typing import Callable, Optional, Tuple
 
+from soco_cli import action_catalogue
 from soco_cli.speakers import speaker_address
 
 PREFIX_MACRO = "SoCo-CLI: Macro: "
 
+# The actions with parameters that can be speaker names
+SPEAKER_ACTIONS = [
+    "add_satellite_speakers",
+    "cue_line_in",
+    "group",
+    "line_in",
+    "multi_group",
+    "pair",
+    "transfer_playback",
+]
+
 
 def quote_if_contains_space(text: str) -> str:
-    if " " in text:
-        return '"' + text + '"'
-    else:
-        return text
+    """Quote if necessary, so that shlex.split() returns the original text."""
+    try:
+        if text == "" or shlex.split(text) == [text]:
+            return text
+    except ValueError:  # E.g., an apostrophe
+        pass
+    if '"' in text or "\\" in text:
+        return shlex.quote(text)
+    return '"' + text + '"'
 
 
 def substitute_variables(
@@ -89,7 +106,8 @@ def substitute_speaker_ips(
 ) -> str:
     """
     Substitute speaker names for IP addresses, for efficiency.
-    Speaker names must be exact.
+    Speaker names must be exact. Only substitutes the target speaker of each
+    action, and the parameters of actions that take the names of speakers.
     """
     if get_speaker is None:
         from soco_cli.api import get_soco_object
@@ -98,7 +116,25 @@ def substitute_speaker_ips(
 
     elements = shlex.split(command_line)
     new_macro_list = []
+    position = 0  # In the present action sequence
+    takes_speakers = False
     for element in elements:
+        if element == ":":
+            position = 0
+            takes_speakers = False
+            new_macro_list.append(element)
+            continue
+        is_target = position == 0
+        position += 1
+        if not is_target and not takes_speakers:
+            entry = action_catalogue.lookup(element) if position == 2 else None
+            if entry is not None and entry.name.startswith("if_"):
+                # The next element is also an action
+                position = 1
+            elif entry is not None:
+                takes_speakers = entry.name in SPEAKER_ACTIONS
+            new_macro_list.append(quote_if_contains_space(element))
+            continue
         # If the speaker can't be reached, leave the element as it is
         try:
             device, error_msg = get_speaker(element, use_local_speaker_list=use_local)

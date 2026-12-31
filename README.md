@@ -166,7 +166,7 @@ All commands have the form:
 sonos SPEAKER ACTION <parameters>
 ```
 
-- `SPEAKER` identifies the speaker to operate on, and can be the speaker's Sonos Room (Zone) name or its IPv4 address in dotted decimal format. Partial, case-insensitive speaker names will be matched, e.g., `kit` will match `Kitchen`. Partial matches must be unambiguous, or an error is returned.
+- `SPEAKER` identifies the speaker to operate on, and can be the speaker's Sonos Room (Zone) name or its IPv4 address in dotted decimal format. Partial, case-insensitive speaker names will be matched, e.g., `kit` will match `Kitchen`. Partial matches should be unambiguous: see [Speaker Naming](#speaker-naming), especially if you have more than one Sonos system (e.g., S1 and S2).
 - `ACTION` is the operation to perform on the speaker. It can take zero or more parameters depending on the action.
 
 As usual, command line arguments containing spaces must be surrounded by quotes: double quotes work on all supported OS platforms, while Linux and macOS also support single quotes.
@@ -1099,7 +1099,9 @@ When executing a sequence of commands, supply the `-l` option only for the first
 
 ### Speaker Naming
 
-Speaker naming does not need to be exact. Matching is case-insensitive, and works on substrings. For example, if you have a speaker named `Front Reception`, then `"front reception"` or just `front` will match, as will any unambiguous substring. If an ambiguously matchable name is supplied then an error will be returned.
+Speaker naming does not need to be exact. Matching is case-insensitive, and works on substrings. For example, if you have a speaker named `Front Reception`, then `"front reception"` or just `front` will match, as will any unambiguous substring. If an ambiguously matchable name is supplied then an error will be returned, with the following exception.
+
+If you have more than one Sonos system on your network (e.g., S1 and S2), a partial name is usually looked up in only one of them: SoCo-CLI uses the first match that it finds, because a full search for speakers is slow. For example, `reception` can match `Rear Reception` without an error, even if there's a `Front Reception` in the other system. To be certain of using the right speaker, use full names, or use [Cached Discovery](#cached-discovery), which checks the names in every system.
 
 Note that if you have speakers with the same names in multiple Sonos systems (Households), SoCo-CLI will fail because it cannot disambiguate the speakers. Speakers should have unique names within a network (or fall back on using IP addresses instead of speaker names).
 
@@ -1528,7 +1530,7 @@ Tools marked "read-only" are the only ones registered when using `--read-only`.
 
 | Tool | Description |
 |---|---|
-| `list_speakers` | (read-only) List the speakers, with model, group coordinator and household. |
+| `list_speakers` | (read-only) List the speakers in all of your Sonos systems, with model, group coordinator and household. The first use can take several seconds. |
 | `rediscover_speakers` | (read-only) Refresh the list of speakers. |
 | `list_actions` | (read-only) List the action categories, or the actions in one category. |
 | `describe_action` | (read-only) Describe an action: category, description, flags, and how to run it. |
@@ -1536,10 +1538,10 @@ Tools marked "read-only" are the only ones registered when using `--read-only`.
 | `playback` | Play, pause, stop, next, previous, or toggle play/pause. |
 | `set_volume` | Get or set a volume, or change it relative to its current value. |
 | `mute` | Mute, unmute or read the mute state of a speaker or group. |
-| `list_favourites` | (read-only) List favourites, favourite radio stations, or playlists. |
+| `list_favourites` | (read-only) List favourites, favourite radio stations, or playlists. If you have more than one Sonos system, a speaker can be given to choose the system. |
 | `play_favourite` | Play a Sonos favourite by name or number. |
 | `play_playlist` | Play a Sonos or music library playlist (replaces the queue). |
-| `search_library` | (read-only) Search the music library for tracks, albums or artists. |
+| `search_library` | (read-only) Search the music library for tracks, albums or artists. If you have more than one Sonos system, a speaker can be given to choose the system. |
 | `play_from_library` | Search the music library, add the first match to the queue, and play it. |
 | `get_queue` | (read-only) Show a speaker's queue and queue position. |
 | `group` | Add a speaker to another speaker's group. |

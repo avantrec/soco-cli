@@ -57,14 +57,16 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         check_speaker(speaker)
         return mcp_runner.run_action(speaker, action, list(args), config.use_local)
 
-    def all_speakers() -> List[Any]:
+    def all_speakers(use_scan: bool = False) -> List[Any]:
+        """Only a scan is certain to find the speakers in every Sonos system."""
         if config.use_local:
             return mcp_runner.local_speakers()
-        return get_all_speakers()
+        return get_all_speakers(use_scan=use_scan)
 
     def first_speaker() -> str:
         """A speaker to run household-wide queries on: preferably a visible coordinator."""
-        speakers = all_speakers()
+        # In a consistent order, in case there's more than one Sonos system
+        speakers = sorted(all_speakers(), key=lambda s: getattr(s, "ip_address", ""))
         if not speakers:
             raise ToolError("No speakers found")
 
@@ -126,9 +128,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
             return snapshot(speaker)
         coordinators = []  # type: List[Any]
         rows = []  # type: List[Dict[str, Any]]
-        for s in all_speakers():
+        for s in all_speakers(use_scan=True):
             try:
-                if s.is_coordinator:
+                # A Boost, for example, isn't visible
+                if s.is_coordinator and s.is_visible:
                     coordinators.append(s)
             except Exception as e:  # e.g. an unreachable speaker
                 rows.append({
@@ -192,16 +195,21 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         kind: Literal[
             "favourites", "radio", "playlists", "library_playlists"
         ] = "favourites",
+        speaker: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         List Sonos favourites (favorites), favourite radio stations, Sonos playlists or music library playlists.
+        If there's more than one Sonos system, give a speaker in the one to use.
         Wraps list_favs, favourite_radio_stations, list_playlists and list_library_playlists.
         """
-        return run(first_speaker(), LIST_ACTIONS[kind])
+        return run(speaker or first_speaker(), LIST_ACTIONS[kind])
 
     @tool(server, config, read_only=False, destructive=False)
     def play_favourite(speaker: str, name: str) -> Dict[str, Any]:
-        """Play a Sonos favourite by name or number (Sonos favorites) on a speaker. Wraps play_fav."""
+        """Play a Sonos favourite by name or number (Sonos favorites) on a speaker. Wraps play_fav and
+        play_favourite_number."""
+        if name.strip().isdigit():
+            return run(speaker, "play_favourite_number", name.strip())
         return run(speaker, "play_fav", name)
 
     @tool(server, config, read_only=False, destructive=True)
@@ -229,14 +237,16 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
 
     @tool(server, config, read_only=True, destructive=False)
     def search_library(
-        query: str, kind: Literal["all", "tracks", "albums", "artists"] = "all"
+        query: str,
+        kind: Literal["all", "tracks", "albums", "artists"] = "all",
+        speaker: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Search the music library for tracks, albums or artists (or all). Wraps search_library, search_tracks,
-        search_albums and search_artists.
+        Search the music library for tracks, albums or artists (or all). If there's more than one Sonos system,
+        give a speaker in the one to search. Wraps search_library, search_tracks, search_albums and search_artists.
         """
         with _SEARCH_LOCK:
-            return run(first_speaker(), SEARCH_ACTIONS[kind], query)
+            return run(speaker or first_speaker(), SEARCH_ACTIONS[kind], query)
 
     @tool(server, config, read_only=False, destructive=False)
     def play_from_library(
