@@ -101,6 +101,10 @@ class TestLoopInCommandSequences:
         seqs = RewindableList([["loop_for", "10m"]])
         assert _loop_in_command_sequences(seqs) is True
 
+    def test_loop_to_start_detected(self):
+        seqs = RewindableList([["volume"], ["loop_to_start"]])
+        assert _loop_in_command_sequences(seqs) is True
+
     def test_loop_in_second_sequence(self):
         seqs = RewindableList([["play"], ["loop"]])
         assert _loop_in_command_sequences(seqs) is True

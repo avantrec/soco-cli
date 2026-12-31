@@ -1,10 +1,14 @@
 import logging
 import re
+import time
 from datetime import datetime, timezone
 
 from soco import SoCo  # type: ignore
 
 from soco_cli.api import run_command
+
+# The time (in seconds) to wait before trying again, if there's an error
+RETRY_INTERVAL = 5
 
 
 def track_follow(
@@ -35,13 +39,26 @@ def track_follow(
         else:
             return datetime.now(tz=local_tz).strftime("%H:%M")
 
+    def retry_later(error_msg):
+        """Report an error, unless it follows another one, and wait."""
+        nonlocal counter, error_reported
+        if not error_reported:
+            print("{:5d}: [{}] {}".format(counter, timestamp(short=True), error_msg))
+            counter += 1
+            error_reported = True
+        time.sleep(RETRY_INTERVAL)
+
     counter = 1
+    error_reported = False
     print()
     while True:
         # If stopped, wait for the speaker to start playback
-        _, state, _ = run_command(
+        exit_code, state, error_msg = run_command(
             speaker, "state", use_local_speaker_list=use_local_speaker_list
         )
+        if exit_code != 0:
+            retry_later(error_msg)
+            continue
         if state in [
             "STOPPED",
             "PAUSED_PLAYBACK",
@@ -63,9 +80,13 @@ def track_follow(
                 logging.info("Playback is paused/stopped; returning")
                 break
             logging.info("Playback is paused/stopped; waiting for start")
-            run_command(
+            exit_code, _, error_msg = run_command(
                 speaker, "wait_start", use_local_speaker_list=use_local_speaker_list
             )
+            if exit_code != 0:
+                retry_later(error_msg)
+                continue
+            error_reported = False
             logging.info("Speaker has started playback")
 
         # Print the track info
@@ -135,14 +156,16 @@ def track_follow(
                                 first = False
                             output = output + key + " " + value + " "
             print(output)
+            counter += 1
         else:
-            error_out = "{:5d}: [{}] {}".format(
-                counter, timestamp(short=True), error_msg
-            )
-            print(error_out)
+            retry_later(error_msg)
+            continue
 
         logging.info("Waiting for end of track")
-        run_command(
+        exit_code, _, error_msg = run_command(
             speaker, "wait_end_track", use_local_speaker_list=use_local_speaker_list
         )
-        counter += 1
+        if exit_code != 0:
+            retry_later(error_msg)
+            continue
+        error_reported = False

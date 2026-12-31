@@ -180,10 +180,7 @@ def list_alarms(speaker, action, args, soco_function, use_local_speaker_list):
         if title_start >= 0:
             title_start += len("<dc:title>")
             title_end = didl.find("</dc:title>")
-            title = didl[title_start:title_end]
-            if json_mode():
-                # It's from XML
-                title = unescape(title)
+            title = unescape(didl[title_start:title_end])  # It's from XML
         elif alarm.program_uri is None:
             title = "Sonos Chime"
         elif alarm.program_uri != "":
@@ -257,7 +254,7 @@ def list_alarms_spec(speaker, action, args, soco_function, use_local_speaker_lis
         if title_start >= 0:
             title_start += len("<dc:title>")
             title_end = didl.find("</dc:title>")
-            fav = didl[title_start:title_end]
+            fav = unescape(didl[title_start:title_end])  # It's from XML
         elif alarm.program_uri is None:
             fav = "chime"
         elif alarm.program_uri != "":

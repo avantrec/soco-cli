@@ -1,4 +1,14 @@
-v0.7.2    -
+v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of each
+            playlist
+          - 'alarms' and 'alarms_spec' now show names such as 'R&B' correctly,
+            instead of as 'R&amp;B'
+          - 'track_follow' reports an error once and keeps trying, instead of
+            printing errors continuously, if the speaker can't be reached
+          - Fix 'play_from_queue last_added' failing after adding an item as
+            'next' when the queue was empty
+          - Fix 'loop_to_start' in the interactive shell
+          - Clearer error messages, e.g., for invalid times in 'seek_forward' and
+            'seek_back', and when playing from an empty queue
 v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             Error 800' for favourites such as albums and playlists
           - A mistake in the parameters of a loop action now always ends the

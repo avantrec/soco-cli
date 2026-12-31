@@ -282,10 +282,12 @@ def _run_command(
                 output_msg = output_msg + "\n"
 
         if exception_error:
+            # Some exceptions don't have a message
+            message = str(exception_error) or type(exception_error).__name__
             if error_out:
-                error_out = error_out + "\nError: " + str(exception_error)
+                error_out = error_out + "\nError: " + message
             else:
-                error_out = "Error: " + str(exception_error)
+                error_out = "Error: " + message
 
         if action_return is False:
             if error_out == "":

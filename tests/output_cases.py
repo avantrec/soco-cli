@@ -829,7 +829,7 @@ _SPECS = [
     {
         "id": "3",
         "speaker": "Gym",
-        "spec": "06:45,01:30,DAILY,on,Rock &amp; Roll, etc,NORMAL,20,on",
+        "spec": "06:45,01:30,DAILY,on,Rock & Roll, etc,NORMAL,20,on",
     },
     {"id": "7", "speaker": "Gym", "spec": "07:30,_,DAILY,on,chime,NORMAL,20,off"},
     {"id": "12", "speaker": "Study", "spec": "07:30,_,DAILY,off,chime,NORMAL,20,off"},

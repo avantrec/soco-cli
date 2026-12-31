@@ -104,11 +104,27 @@ def filter_track_info(track_info, excluded_fields):
 
 
 def _get_track_position_timedelta(speaker):
-    """Return the current track position as a timedelta."""
+    """Return the current track position as a timedelta, or None if there isn't one."""
     current_position = speaker.get_current_track_info()["position"]
     logging.info("Current playback position is '{}'".format(current_position))
-    h, m, s = [int(x) for x in current_position.split(":")]
+    try:
+        h, m, s = [int(x) for x in current_position.split(":")]
+    except ValueError:  # 'NOT_IMPLEMENTED', e.g., for a radio stream
+        return None
     return timedelta(hours=h, minutes=m, seconds=s)
+
+
+def _get_time_increment(action, time_str):
+    """Return a whole number of seconds, or None (with an error report) if invalid."""
+    try:
+        increment = int(convert_to_seconds(time_str))
+    except ValueError:
+        parameter_type_error(action, "a valid time format")
+        return None
+    if increment < 0:
+        parameter_type_error(action, "a positive time increment")
+        return None
+    return increment
 
 
 def get_playlist(speaker, name, library=False):
@@ -1466,6 +1482,8 @@ def zones(speaker, action, args, soco_function, use_local_speaker_list):
 
 @zero_or_one_parameter
 def play_from_queue(speaker, action, args, soco_function, use_local_speaker_list):
+    if queue_is_empty(speaker):
+        return False
     np = len(args)
     if np == 0:
         speaker.play_from_queue(0)
@@ -1479,8 +1497,11 @@ def play_from_queue(speaker, action, args, soco_function, use_local_speaker_list
     elif args[0] in ["last_added", "la"]:
         try:
             index = read_queue_insertion_position()
+        except FileNotFoundError:
+            error_report("No saved queue position")
+            return False
         except Exception as e:
-            error_report("No saved queue position: {}".format(e))
+            error_report("Can't read the saved queue position: {}".format(e))
             return False
     else:
         try:
@@ -1673,14 +1694,15 @@ def seek(speaker, action, args, soco_function, use_local_speaker_list):
 
 @one_parameter
 def seek_forward(speaker, action, args, soco_function, use_local_speaker_list):
-    # Calculate the time increment
-    increment = int(convert_to_seconds(args[0]))  # Integer number of seconds
-    if increment < 0:
-        parameter_type_error(action, "a positive time increment")
+    increment = _get_time_increment(action, args[0])
+    if increment is None:
         return False
     logging.info("Seeking forward by {}s".format(increment))
 
     td_current = _get_track_position_timedelta(speaker)
+    if td_current is None:
+        parameter_type_error(action, "time increment on a seekable source")
+        return False
     td_increment = timedelta(seconds=increment)
     td_new_str = str(td_current + td_increment)
     logging.info(
@@ -1698,14 +1720,15 @@ def seek_forward(speaker, action, args, soco_function, use_local_speaker_list):
 
 @one_parameter
 def seek_back(speaker, action, args, soco_function, use_local_speaker_list):
-    # Calculate the time increment
-    increment = int(convert_to_seconds(args[0]))  # Integer number of seconds
-    if increment < 0:
-        parameter_type_error(action, "a positive time increment")
+    increment = _get_time_increment(action, args[0])
+    if increment is None:
         return False
     logging.info("Seeking backward by {}s".format(increment))
 
     td_current = _get_track_position_timedelta(speaker)
+    if td_current is None:
+        parameter_type_error(action, "time increment on a seekable source")
+        return False
     td_increment = timedelta(seconds=increment)
     if td_current - td_increment < timedelta():
         logging.info("Cannot seek beyond start of track ... seek to start instead")
@@ -1903,7 +1926,11 @@ def line_in_core(speaker, action, args, start_playback, use_local_speaker_list):
                         logging.info("Using right-hand speaker's input")
                         logging.info("Looking for right-hand speaker")
                         left_speaker = get_speaker(source, use_local_speaker_list)
-                        line_in_source = get_right_hand_speaker(left_speaker)
+                        line_in_source = (
+                            get_right_hand_speaker(left_speaker)
+                            if left_speaker
+                            else None
+                        )
                     elif the_input == "left_input":
                         logging.info("Using left-hand speaker's input")
                         line_in_source = get_speaker(source, use_local_speaker_list)
@@ -1967,6 +1994,9 @@ def eq_relative(speaker, action, args, soco_function, use_local_speaker_list):
         )
         return False
     current = getattr(speaker, soco_function)
+    if current is None:  # Only for 'sub_gain'
+        error_report("Speaker '{}' doesn't include a Sub".format(speaker.player_name))
+        return False
     new_value = current + delta
     new_value = (
         lower_limit
@@ -2140,7 +2170,7 @@ def list_all_playlist_tracks(
         if not json_mode():
             print_list_header("Sonos Playlist:", playlist.title)
         tracks = speaker.music_library.browse_by_idstring(
-            "sonos_playlists", playlist.item_id
+            "sonos_playlists", playlist.item_id, max_items=SONOS_MAX_ITEMS
         )
         if json_mode():
             results.append({
@@ -2765,6 +2795,9 @@ def get_queue_insertion_position(speaker, insertion_point, action):
             )
             offset = 0
         position = int(speaker.get_current_track_info()["playlist_position"]) + offset
+        if position < 1:
+            # There's no current track, e.g., if the queue is empty
+            position = speaker.queue_size + 1
     elif insertion_point.lower() in ["first", "start"]:
         position = 1
     elif insertion_point.lower() in ["last", "end"]:
@@ -2789,7 +2822,21 @@ def queue_search_results(speaker, action, args, soco_function, use_local_speaker
         return False
     logging.info("Loaded saved search")
 
-    item_numbers = create_list_of_items_from_range(args[0], len(items))
+    try:
+        item_numbers = create_list_of_items_from_range(args[0], len(items))
+    except ValueError:
+        parameter_type_error(
+            action,
+            "integer, or comma-separated integers without spaces (e.g., 3,7,4)",
+        )
+        return False
+    except IndexError as e:
+        error_report(
+            "{}: item numbers must be between 1 and {} (inclusive)".format(
+                e, len(items)
+            )
+        )
+        return False
     logging.info("Search items to add to queue: {}".format(item_numbers))
 
     if len(args) == 2:

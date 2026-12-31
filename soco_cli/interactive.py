@@ -956,7 +956,7 @@ def _loop_in_command_sequences(command_sequences: RewindableList) -> bool:
     for sequence in command_sequences:
         if any(
             loop_action in sequence
-            for loop_action in ["loop", "loop_until", "loop_for"]
+            for loop_action in ["loop", "loop_until", "loop_for", "loop_to_start"]
         ):
             logging.info("'loop' action found in command sequences")
             return True
