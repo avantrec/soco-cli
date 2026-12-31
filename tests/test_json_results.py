@@ -159,8 +159,7 @@ def test_reported_error_is_a_failure(run, args):
     code, output, error = api.run_command(make_speaker(), *args, json_output=True)
     assert (code, output) == (1, "")
     assert "Error:" in error
-    # The exit code for text output is unchanged
-    assert api.run_command(make_speaker(), *args)[0] == 0
+    assert api.run_command(make_speaker(), *args)[0] == 1
 
 
 def test_failure_does_not_affect_the_next_command(run):

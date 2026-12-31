@@ -810,6 +810,7 @@ def playback_mode(speaker, action, args, soco_function, use_local_speaker_list):
             speaker.play_mode = args[0]
         else:
             parameter_type_error(action, possible_args)
+            return False
     return True
 
 
@@ -1233,14 +1234,6 @@ def add_favourite_to_queue(
 def play_favourite_radio_number(
     speaker, action, args, soco_function, use_local_speaker_list
 ):
-    try:
-        fav_no = int(args[0])
-    except ValueError:
-        parameter_type_error(action, "integer")
-        return False
-
-    logging.info("Playing favourite radio station no. {}".format(fav_no))
-
     preset = 0
     limit = 99
     stations = speaker.music_library.get_favorite_radio_stations(preset, limit)
@@ -1248,6 +1241,17 @@ def play_favourite_radio_number(
     station_titles = sorted([s.title for s in stations])
     logging.info("Sorted station titles are: {}".format(station_titles))
 
+    try:
+        fav_no = int(args[0])
+        if not 1 <= fav_no <= len(station_titles):
+            raise ValueError
+    except ValueError:
+        parameter_type_error(
+            action, "integer between 1 and {}".format(len(station_titles))
+        )
+        return False
+
+    logging.info("Playing favourite radio station no. {}".format(fav_no))
     station_title = station_titles[fav_no - 1]
     logging.info("Requested station is '{}'".format(station_title))
 
@@ -1400,24 +1404,27 @@ def multi_group(speaker, action, args, soco_function, use_local_speaker_list):
     order; the target speaker is the coordinator, not the speaker to be grouped.
     """
     logging.info("Grouping speakers '{}' with '{}'".format(args, speaker.player_name))
+    success = True
     for speaker_name in args:
         target_speaker = get_speaker(speaker_name, use_local_speaker_list)
         if not target_speaker:
             error_report("Speaker '{}' not found".format(speaker_name))
+            success = False
             continue
         logging.info(
             "Grouping speaker '{}' with coordinator '{}'".format(
                 target_speaker.player_name, speaker.player_name
             )
         )
-        group_or_pair(
+        if not group_or_pair(
             target_speaker,
             action,
             [speaker.player_name],
             soco_function,
             use_local_speaker_list,
-        )
-    return True
+        ):
+            success = False
+    return success
 
 
 @zero_parameters
@@ -2275,11 +2282,22 @@ def wait_start(speaker, action, args, soco_function, use_local_speaker_list):
             pass
 
 
+def _strict_is_valid(args):
+    """Check the optional second parameter of a search"""
+    if len(args) == 2 and args[1].lower() != "strict":
+        error_report("Second parameter must be 'strict' not '{}'".format(args[1]))
+        return False
+    return True
+
+
 @one_or_two_parameters
 def search_artists(speaker, action, args, soco_function, use_local_speaker_list):
     """
     Search for albums featuring the specified artist
     """
+    if not _strict_is_valid(args):
+        return False
+
     ml = speaker.music_library
     name = args[0]
     artists = ml.get_music_library_information(
@@ -2290,11 +2308,7 @@ def search_artists(speaker, action, args, soco_function, use_local_speaker_list)
     all_search_results = None
     all_artists = ""
     for index, artist in enumerate(artists):
-        if (
-            len(args) == 2
-            and "strict" in args[1].lower()
-            and name.lower() != artist.title.lower()
-        ):
+        if len(args) == 2 and name.lower() != artist.title.lower():  # Strict
             continue
         search_result = ml.get_music_library_information(
             "artists", subcategories=[artist.title], max_items=SONOS_MAX_ITEMS
@@ -2408,6 +2422,8 @@ def search_tracks(speaker, action, args, soco_function, use_local_speaker_list):
 
 @one_or_two_parameters
 def search_library(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _strict_is_valid(args):
+        return False
     results = {}
     for name, search in [
         ("albums_by_artist", search_artists),
@@ -2625,22 +2641,29 @@ def cue_favourite(speaker, action, args, soco_function, use_local_speaker_list):
     if not speaker.group.mute:
         speaker.group.mute = True
         unmute_group = True
-    if action in ["cfrs", "cue_favourite_radio_station", "cue_favorite_radio_station"]:
-        result = play_favourite_radio(
-            speaker, action, args, soco_function, use_local_speaker_list
-        )
-        msg = ""
-    else:
-        result, msg = play_favourite_core(speaker, args[0])
-    speaker.stop()
-    if unmute:
-        speaker.mute = False
-    if unmute_group:
-        speaker.group.mute = False
-    if not result:
+    msg = ""
+    try:
+        if action in [
+            "cfrs",
+            "cue_favourite_radio_station",
+            "cue_favorite_radio_station",
+        ]:
+            # This reports its own errors
+            result = play_favourite_radio(
+                speaker, action, args, soco_function, use_local_speaker_list
+            )
+        else:
+            result, msg = play_favourite_core(speaker, args[0])
+        speaker.stop()
+    finally:
+        # Don't leave the speaker muted if there's an error
+        if unmute:
+            speaker.mute = False
+        if unmute_group:
+            speaker.group.mute = False
+    if msg:
         error_report(msg)
-        return False
-    return True
+    return result
 
 
 @one_parameter
@@ -2974,6 +2997,7 @@ def buttons(speaker, action, args, soco_function, use_local_speaker_list):
             speaker.buttons_enabled = False
         else:
             parameter_type_error(action, "on|off")
+            return False
     return True
 
 
@@ -2993,6 +3017,7 @@ def fixed_volume(speaker, action, args, soco_function, use_local_speaker_list):
                 speaker.fixed_volume = False
             else:
                 parameter_type_error(action, "on|off")
+                return False
         except SoCoUPnPException:
             error_report(
                 "Fixed Volume feature not supported by '{}'".format(speaker.player_name)
@@ -3017,6 +3042,7 @@ def trueplay(speaker, action, args, soco_function, use_local_speaker_list):
                 speaker.trueplay = False
             else:
                 parameter_type_error(action, "on|off")
+                return False
         except SoCoUPnPException:
             error_report(
                 "No Trueplay profile available for '{}' (or Trueplay not supported)".format(

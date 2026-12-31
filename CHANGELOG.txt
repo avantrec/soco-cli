@@ -17,6 +17,16 @@ v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             instead of sometimes carrying on without waiting
           - 'track_follow' with a parameter returns an error exit code
           - Errors and warnings are always shown, including when using '_all_'
+            and in the interactive shell
+          - 'play_mode', 'buttons', 'fixed_volume', 'trueplay', 'search_library'
+            and 'search_artists' now return an error exit code if a parameter is
+            invalid, as does 'multi_group' if a speaker can't be grouped
+          - Fix times of 24 hours or more, e.g., '24:00:00' was treated as zero
+            by 'sleep_timer' and 'wait'. Invalid times are now refused
+          - Fix the 'cue_favourite' actions leaving the speaker muted if there's
+            an error
+          - 'play_fav_radio_station_no' refuses numbers below 1, instead of
+            playing a different station
 v0.7.0    - New '--json' option, to print the result of each action as a line of
             JSON. Also available in the HTTP API, using '?json=true', and in
             the Python API, using 'run_command(..., json_output=True)'

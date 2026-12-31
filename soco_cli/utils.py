@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+import math
 import os
 import pickle
 import signal
@@ -203,21 +204,19 @@ def create_time_from_str(time_str):
 def convert_to_seconds(time_str):
     """
     Convert a time string to seconds.
-    time_str can be one of Nh, Nm or Ns, or of the form HH:MM:SS
+    time_str can be one of Nh, Nm or Ns, or of the form HH:MM(:SS)
     :raises ValueError
     """
     logging.info("Converting '{}' to a number of seconds".format(time_str))
     time_str = time_str.lower()
     try:
         if ":" in time_str:  # Assume form is HH:MM:SS or HH:MM
-            parts = time_str.split(":")
-            if len(parts) == 3:  # HH:MM:SS
-                td = datetime.timedelta(
-                    hours=int(parts[0]), minutes=int(parts[1]), seconds=int(parts[2])
-                )
-            else:  # HH:MM
-                td = datetime.timedelta(hours=int(parts[0]), minutes=int(parts[1]))
-            return td.seconds
+            parts = [int(part) for part in time_str.split(":")]
+            if len(parts) not in [2, 3] or min(parts) < 0:
+                raise ValueError
+            if len(parts) == 2:  # HH:MM
+                parts.append(0)
+            return parts[0] * 60 * 60 + parts[1] * 60 + parts[2]
 
         if time_str.endswith("s"):  # Seconds (explicit)
             duration = float(time_str[:-1])
@@ -227,6 +226,8 @@ def convert_to_seconds(time_str):
             duration = float(time_str[:-1]) * 60 * 60
         else:  # Seconds (default)
             duration = float(time_str)
+        if not math.isfinite(duration):  # 'nan' and 'inf' are valid floats
+            raise ValueError
         return duration
     except (ValueError, TypeError):
         raise ValueError

@@ -657,11 +657,11 @@ class TestPlaybackMode:
         _call(playback_mode, speaker, ["NORMAL"])
         assert speaker.play_mode == "NORMAL"
 
-    def test_invalid_mode_still_returns_true(self, capsys):
+    def test_invalid_mode_returns_false(self, capsys):
         # Known behaviour: playback_mode always returns True even on invalid input
         speaker = _make_speaker()
         result = _call(playback_mode, speaker, ["random"])
-        assert result is True
+        assert result is False
         # But the speaker's play_mode should not have been set
         (
             speaker.play_mode.__set__.assert_not_called()
