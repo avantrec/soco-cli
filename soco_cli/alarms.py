@@ -5,6 +5,7 @@ import time
 from copy import copy
 from datetime import datetime
 from html import unescape
+from typing import Dict  # noqa: F401
 
 import soco  # type: ignore
 import soco.alarms  # type: ignore
@@ -23,8 +24,88 @@ from soco_cli.utils import (
     zero_parameters,
 )
 
-# Stabilisation delay (in seconds) when operating on multiple alarms
-ALARM_OPERATION_DELAY = 1.0
+# A change to an alarm is made through the speaker that the alarm belongs to.
+# The other speakers receive it a few seconds later. A change made through one
+# of them before then can be lost, or can undo the first change, so wait until
+# they've received it. (In seconds.)
+ALARM_SYNC_TIMEOUT = 10.0
+ALARM_POLL_INTERVAL = 0.25
+
+# The version of the alarm list after this program's latest change, for each
+# Sonos household
+_latest_versions = {}  # type: Dict[str, int]
+
+
+def _alarm_list_version(speaker):
+    """The version number goes up with every change in the Sonos household"""
+    version = speaker.alarmClock.ListAlarms()["CurrentAlarmListVersion"]
+    return int(version.split(":")[-1])
+
+
+def _wait_for_version(speaker, version):
+    """Wait until a speaker has an alarm list version. Returns False if it doesn't."""
+    deadline = time.monotonic() + ALARM_SYNC_TIMEOUT
+    while True:
+        try:
+            if _alarm_list_version(speaker) >= version:
+                return True
+        except OSError as e:
+            logging.info("Unable to read the alarm list version: {}".format(e))
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(ALARM_POLL_INTERVAL)
+
+
+def _not_received_message(speaker):
+    return (
+        "Speaker '{}' hasn't received the latest alarm changes; check the alarms"
+        " before making more changes".format(speaker.player_name)
+    )
+
+
+def _catch_up(speaker):
+    """Wait until a speaker has received this program's latest alarm change."""
+    version = _latest_versions.get(speaker.household_id)
+    if version is not None and not _wait_for_version(speaker, version):
+        # Don't wait again next time, in case the version numbers were reset
+        _latest_versions.pop(speaker.household_id, None)
+        raise RuntimeError(_not_received_message(speaker))
+
+
+def _wait_until_received(changed_by, speakers):
+    """
+    After an alarm change made through the speaker 'changed_by', wait until the
+    other speakers have received it. Reports an error and returns False if not.
+    """
+    version = _alarm_list_version(changed_by)
+    _latest_versions[changed_by.household_id] = version
+    for speaker in speakers:
+        if speaker != changed_by and not _wait_for_version(speaker, version):
+            error_report(_not_received_message(speaker))
+            return False
+    return True
+
+
+def _change_alarms(speaker, alarms, change):
+    """
+    Call 'change' for each of the alarms, one room at a time. It returns False
+    if there's an error. Returns True if there were no errors.
+    """
+    success = True
+    alarms = sorted(alarms, key=lambda alarm: (alarm.zone.uid, alarm.alarm_id))
+    speakers = [speaker]
+    for alarm in alarms:
+        if alarm.zone not in speakers:
+            speakers.append(alarm.zone)
+    for index, alarm in enumerate(alarms):
+        zone = alarm.zone
+        if not change(alarm):
+            success = False
+        if index + 1 < len(alarms) and alarms[index + 1].zone == zone:
+            continue
+        if not _wait_until_received(zone, speakers):
+            return False
+    return success
 
 
 def _get_alarms(speaker):
@@ -40,6 +121,7 @@ def _get_alarms(speaker):
     The alarms are copies, so that a change that isn't saved doesn't stay in
     SoCo's cache, where a later change to the same alarm would save it.
     """
+    _catch_up(speaker)
     try:
         alarms = Alarms(speaker.household_id)
     except TypeError:
@@ -224,46 +306,39 @@ def list_alarms_spec(speaker, action, args, soco_function, use_local_speaker_lis
 
 @one_parameter
 def remove_alarms(speaker, action, args, soco_function, use_local_speaker_list):
+    def remove(alarm):
+        logging.info("Removing alarm ID '{}'".format(alarm.alarm_id))
+        alarm.remove()
+        return True
+
     alarms = _get_alarms(speaker)
 
     if args[0].lower() == "all":
-        for alarm in alarms:
-            logging.info("Removing alarm ID '{}'".format(alarm.alarm_id))
-            alarm.remove()
-        return True
+        return _change_alarms(speaker, alarms, remove)
 
-    alarm_ids_to_delete = args[0].split(",")
-    alarm_ids_to_delete = set(alarm_ids_to_delete)
+    alarm_ids_to_delete = set(args[0].split(","))
     logging.info("Attempting to delete alarm ID(s): {}".format(alarm_ids_to_delete))
 
     alarm_ids = {alarm.alarm_id for alarm in alarms}
     logging.info("Current alarm ID(s): {}".format(alarm_ids))
 
-    valid_alarm_ids_to_delete = alarm_ids.intersection(alarm_ids_to_delete)
-    logging.info("Valid alarm ID(s) to delete: {}".format(valid_alarm_ids_to_delete))
+    success = _change_alarms(
+        speaker,
+        [alarm for alarm in alarms if alarm.alarm_id in alarm_ids_to_delete],
+        remove,
+    )
 
-    deleted_counter = 0
-    for alarm in alarms:
-        if alarm.alarm_id in valid_alarm_ids_to_delete:
-            logging.info("Deleting alarm ID: {}".format(alarm.alarm_id))
-            alarm.remove()
-            deleted_counter += 1
-            if deleted_counter < len(valid_alarm_ids_to_delete):
-                logging.info(
-                    "Waiting for {}s for stabilisation".format(ALARM_OPERATION_DELAY)
-                )
-                time.sleep(ALARM_OPERATION_DELAY)
-
-    alarms_invalid = alarm_ids_to_delete.difference(valid_alarm_ids_to_delete)
+    alarms_invalid = alarm_ids_to_delete.difference(alarm_ids)
     if len(alarms_invalid) != 0:
         error_report("Alarm ID(s) {} not found".format(alarms_invalid))
         return False
 
-    return True
+    return success
 
 
 @one_parameter
 def add_alarm(speaker, action, args, soco_function, use_local_speaker_list):
+    _catch_up(speaker)
     new_alarm = Alarm(zone=speaker)
     if not _modify_alarm_object(speaker, new_alarm, args[0]):
         return False
@@ -274,7 +349,7 @@ def add_alarm(speaker, action, args, soco_function, use_local_speaker_list):
         error_report("Failed to create alarm: {}".format(e))
         return False
 
-    return True
+    return _wait_until_received(speaker, [])
 
 
 @two_parameters
@@ -295,26 +370,18 @@ def modify_alarm(speaker, action, args, soco_function, use_local_speaker_list):
                 error_report("Alarm ID '{}' not found".format(alarm_id))
                 success = False
 
-    for index, alarm in enumerate(alarms):
+    def modify(alarm):
         if not _modify_alarm_object(speaker, alarm, args[1]):
-            success = False
-            continue
+            return False
         try:
             logging.info("Saving alarm '{}'".format(alarm.alarm_id))
             alarm.save()
-            if index < len(alarms) - 1:
-                # Allow alarm update to stabilise
-                logging.info(
-                    "Waiting {}s after saving alarm '{}'".format(
-                        ALARM_OPERATION_DELAY, alarm.alarm_id
-                    )
-                )
-                time.sleep(ALARM_OPERATION_DELAY)
         except SoCoUPnPException as e:
             error_report("Failed to modify alarm {}: {}".format(alarm.alarm_id, e))
-            success = False
+            return False
+        return True
 
-    return success
+    return _change_alarms(speaker, alarms, modify) and success
 
 
 @one_parameter
@@ -342,6 +409,7 @@ def move_or_copy_alarm(speaker, alarm_id, copy=True):
         error_report("Cannot copy/move an alarm to the same speaker")
         return False
 
+    original_speaker = alarm.zone
     alarm.zone = speaker
     if copy is True:
         alarm._alarm_id = None
@@ -354,7 +422,7 @@ def move_or_copy_alarm(speaker, alarm_id, copy=True):
     if copy is True:
         report(alarm.alarm_id, "Alarm ID '{}' created".format(alarm.alarm_id))
 
-    return True
+    return _wait_until_received(speaker, [original_speaker])
 
 
 @one_parameter
@@ -368,47 +436,36 @@ def disable_alarms(speaker, action, args, soco_function, use_local_speaker_list)
 
 
 def set_alarms(speaker, alarm_ids, enabled=True):
-    success = True
     alarms = _get_alarms(speaker)
     alarm_ids = set(alarm_ids.lower().split(","))
 
-    all_alarms = False
-    if "all" in alarm_ids:
-        all_alarms = True
-        alarm_ids.discard("all")
-    elif "_all_" in alarm_ids:
-        all_alarms = True
-        alarm_ids.discard("_all_")
+    all_alarms = "all" in alarm_ids or "_all_" in alarm_ids
+    alarm_ids -= {"all", "_all_"}
+    not_found = alarm_ids - {alarm.alarm_id for alarm in alarms}
 
-    for alarm in alarms:
-        if all_alarms is True or alarm.alarm_id in alarm_ids:
-            logging.info(
-                "Setting alarm id '{}' to enabled = {}".format(alarm.alarm_id, enabled)
+    def set_enabled(alarm):
+        logging.info(
+            "Setting alarm id '{}' to enabled = {}".format(alarm.alarm_id, enabled)
+        )
+        alarm.enabled = enabled
+        try:
+            alarm.save()
+        except SoCoUPnPException as e:
+            error_report(
+                "Failed to change state of alarm {}: {}".format(alarm.alarm_id, e)
             )
-            if alarm.enabled != enabled:
-                alarm.enabled = enabled
-                logging.info("Saving alarm '{}'".format(alarm.alarm_id))
-                try:
-                    alarm.save()
-                except SoCoUPnPException as e:
-                    error_report(
-                        "Failed to change state of alarm {}: {}".format(
-                            alarm.alarm_id, e
-                        )
-                    )
-                    success = False
-                if len(alarm_ids) != 0 or all_alarms:
-                    # Stabilisation delay
-                    logging.info(
-                        "Waiting {}s after saving alarm '{}'".format(
-                            ALARM_OPERATION_DELAY, alarm.alarm_id
-                        )
-                    )
-                    time.sleep(ALARM_OPERATION_DELAY)
-            alarm_ids.discard(alarm.alarm_id)
+            return False
+        return True
 
-    if len(alarm_ids) != 0:
-        error_report("Alarm IDs not found: {}".format(alarm_ids))
+    to_change = [
+        alarm
+        for alarm in alarms
+        if (all_alarms or alarm.alarm_id in alarm_ids) and alarm.enabled != enabled
+    ]
+    success = _change_alarms(speaker, to_change, set_enabled)
+
+    if len(not_found) != 0:
+        error_report("Alarm IDs not found: {}".format(not_found))
         success = False
 
     return success
@@ -507,7 +564,7 @@ def copy_modify_alarm(speaker, action, args, soco_function, use_local_speaker_li
         )
         return False
 
-    return True
+    return _wait_until_received(speaker, [alarm.zone])
 
 
 def _modify_alarm_object(speaker: SoCo, alarm: Alarm, parms_string: str) -> bool:

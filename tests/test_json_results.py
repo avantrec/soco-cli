@@ -133,6 +133,7 @@ def test_copied_alarm_id(run, monkeypatch):
     copied = alarm("3", make_speaker("Study"), time(6, 45))
     copied.save = lambda: setattr(copied, "alarm_id", "9")
     monkeypatch.setattr(alarms, "_get_alarms", lambda speaker: [copied])
+    monkeypatch.setattr(alarms, "_wait_until_received", lambda *args: True)
     assert run(make_speaker(), "copy_alarm", "3") == (0, "9", "")
 
 

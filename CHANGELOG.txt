@@ -8,6 +8,8 @@ v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             change to the same alarm, in the interactive shell, the HTTP API
             server, and command sequences. Also, 'copy_alarm' no longer makes
             the original alarm appear with the ID of the copy
+          - Fix alarm changes being lost when they involve speakers in different
+            rooms. These changes can now take a few seconds longer
           - 'remove_alarm', 'enable_alarm', 'disable_alarm' and 'modify_alarm'
             now return an error exit code if an alarm isn't found, or can't be
             changed
