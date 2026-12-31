@@ -155,8 +155,7 @@ def play_m3u_file(speaker: SoCo, m3u_file: str, options: str = "") -> bool:
     tracks = [str(Path(track.path).absolute()) for track in track_list]  # type: ignore
     logging.info("Files to to play: {}".format(tracks))
 
-    play_file_list(speaker, tracks, options)
-    return True
+    return play_file_list(speaker, tracks, options)
 
 
 def play_directory_files(speaker: SoCo, directory: str, options: str = "") -> bool:
@@ -173,5 +172,4 @@ def play_directory_files(speaker: SoCo, directory: str, options: str = "") -> bo
 
     tracks.sort()
     logging.info("Files to to play: {}".format(tracks))
-    play_file_list(speaker, tracks, options)
-    return True
+    return play_file_list(speaker, tracks, options)

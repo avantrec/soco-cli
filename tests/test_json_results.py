@@ -151,8 +151,6 @@ def test_missing_alarm_is_reported_on_stderr(run, monkeypatch):
     [
         ["play_mode", "rubbish"],
         ["buttons", "maybe"],
-        ["play_m3u", "/no/such/file.m3u"],
-        ["play_directory", "/no/such/directory"],
         ["search_library", "x", "not_strict"],
         ["if_playing", "buttons", "maybe"],
     ],

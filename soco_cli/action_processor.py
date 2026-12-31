@@ -2945,8 +2945,7 @@ def play_m3u(speaker, action, args, soco_function, use_local_speaker_list):
     if _options_refused_for_json(action, options):
         return False
 
-    play_m3u_file(speaker, m3u_file, options=options)
-    return True
+    return play_m3u_file(speaker, m3u_file, options=options)
 
 
 @one_or_two_parameters
@@ -2957,8 +2956,7 @@ def play_directory(speaker, action, args, soco_function, use_local_speaker_list)
     if _options_refused_for_json(action, options):
         return False
 
-    play_directory_files(speaker, directory, options=options)
-    return True
+    return play_directory_files(speaker, directory, options=options)
 
 
 @zero_or_one_parameter

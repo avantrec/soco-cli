@@ -54,6 +54,15 @@ ENV_LOCAL = "USE_LOCAL_CACHE"
 SCENE_ACTIONS = ["save_scene", "apply_scene", "list_scenes", "delete_scene"]
 
 
+def loop_error(message: str) -> None:
+    """
+    Report a mistake in a loop action, and end the program. Once an action has
+    run, error_report() returns, and the loop would then never end.
+    """
+    error_report(message)
+    exit(1)
+
+
 def main():
     # Create the argument parser
     parser = argparse.ArgumentParser(
@@ -318,7 +327,7 @@ def main():
             # Special case: the 'loop_to_start' action
             if speaker_name.lower() == "loop_to_start":
                 if len(sequence) != 1:
-                    error_report("Action 'loop_to_start' takes no parameters")
+                    loop_error("Action 'loop_to_start' takes no parameters")
                 # Reset pointers, rewind and continue
                 loop_pointer = -1
                 sequence_pointer = 0
@@ -360,7 +369,7 @@ def main():
             # Special case: the 'loop_for' action
             if speaker_name.lower() == "loop_for":
                 if len(sequence) != 2:
-                    error_report(
+                    loop_error(
                         "Action 'loop_for' requires one parameter (check spaces around"
                         " the ':' separator)"
                     )
@@ -369,10 +378,9 @@ def main():
                     try:
                         loop_duration = convert_to_seconds(sequence[1])
                     except ValueError:
-                        error_report(
+                        loop_error(
                             "Action 'loop_for' requires one parameter (duration >= 0)"
                         )
-                        cumulative_exit_code += 1
                     logging.info(
                         "Starting action 'loop_for' for duration {}s".format(
                             loop_duration
@@ -398,7 +406,7 @@ def main():
             # Special case: the 'loop_until' action
             if speaker_name.lower() == "loop_until":
                 if len(sequence) != 2:
-                    error_report(
+                    loop_error(
                         "Action 'loop_until' requires one parameter (check spaces"
                         " around the ':' separator)"
                     )
@@ -406,11 +414,10 @@ def main():
                     loop_start_time = time.time()
                     try:
                         loop_duration = seconds_until(sequence[1])
-                    except:
-                        error_report(
+                    except Exception:
+                        loop_error(
                             "Action 'loop_until' requires one parameter (stop time)"
                         )
-                        cumulative_exit_code += 1
                     logging.info(
                         "Starting action 'loop_until' for duration {}s".format(
                             loop_duration
