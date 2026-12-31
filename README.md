@@ -696,8 +696,8 @@ The actions below search the Sonos Music library.
 - **`add_library_share <share>`**: Adds a shared folder to the music library, e.g., `//server/Music`. It must be a shared folder that doesn't need a username or password. Won't replace a folder that's already in the library. Use `reindex` afterwards to update the library. Requires SoCo v0.34.0 or later.
 - **`libraries`** (or **`shares`**): List the local music library shares.
 - **`mic_enabled`**: Reports whether a voice-enabled speaker's microphone is active. Returns `True` or `False`. If the speaker does not have a microphone, or if voice services are not enabled, an error will be reported. (Note that the microphone state is not under software control, so this action can only be used to inspect its state, not to change it.)
-- **`reindex`**: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway.
-- **`reindex full`**: As above, but rebuilds the whole index. **The music library is empty until this finishes, which can take a long time**: about 40 minutes for a library of 50,000 tracks. Requires SoCo v0.34.0 or later.
+- **`reindex`**: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway. **The music library can be empty until the reindex finishes, which can take a long time for a large library.** Use `is_indexing` to check whether it has finished.
+- **`reindex full`**: As above, but rebuilds the whole index. This took about 40 minutes for a library of 50,000 tracks, during which the library was empty. Requires SoCo v0.34.0 or later.
 - **`reindex_time`**: Returns the time of the daily update of the music library (HH:MM), or 'off'. Requires SoCo v0.34.0 or later.
 - **`reindex_time <HH:MM|off>`**: Sets the time of the daily update of the music library, in 24-hour format, or turns it `off`. This applies to the whole Sonos system.
 - **`reboot_count`**: Returns the number of times a speaker has been rebooted.
