@@ -23,7 +23,9 @@ except ImportError:
     UNIX = False
 
 from copy import deepcopy
-from os import chdir
+from glob import glob
+from os import chdir, path
+from shlex import quote as shlex_quote
 from shlex import split as shlex_split
 from typing import List, Union
 
@@ -84,6 +86,20 @@ ACTIONS_TO_EXEC = [
     "if_playing",
     "if_muted",
     "if_not_muted",
+]
+
+
+# The actions with parameters that are files or directories
+FILE_ACTIONS = [
+    "announce",
+    "announce_all",
+    "play_file",
+    "play_local_file",
+    "play_m3u",
+    "play_local_m3u",
+    "play_dir",
+    "play_directory",
+    "play_cd",
 ]
 
 
@@ -517,6 +533,8 @@ def interactive_loop(
                         else:
                             if output != "":
                                 print(output)
+                            if error_msg != "":
+                                print(error_msg)
                             if action == "rename":
                                 info = speaker.get_speaker_info(refresh=True) or {}
                                 speaker_name = info.get("zone_name", speaker_name)
@@ -833,12 +851,41 @@ def _rescan(use_local_speaker_list=False, max_scan=False):
         print("Rescan failed: please check your network connection [{}]".format(e))
 
 
-def _exec(command_args: List[str]) -> bool:
+def _quote(arg: str) -> str:
+    """Quote an argument if needed, so that the system shell uses it as it is."""
+    if UNIX:
+        return shlex_quote(arg)
+    if arg == "" or any(character in " \t&|<>^()" for character in arg):
+        return '"' + arg + '"'
+    return arg
+
+
+def _expand_filenames(sequence: List[str]) -> List[str]:
+    """
+    Expand '~', variables and wildcards in the parameters of actions that play
+    files, as the system shell would.
+    """
+    expanded = []  # type: List[str]
+    is_filename = False
+    for arg in sequence:
+        if is_filename and UNIX:
+            name = path.expandvars(path.expanduser(arg))
+            matches = [] if path.exists(name) else sorted(glob(name))
+            expanded += matches or [name]
+        else:
+            expanded.append(arg)
+        if arg.lower() in FILE_ACTIONS:
+            is_filename = True
+    return expanded
+
+
+def _exec(command_args: List[str], quoted: bool = False) -> bool:
     """
     Runs a command as a subprocess, in its own shell.
 
     Args:
         command_args (list): The command to execute.
+        quoted (bool): Whether the arguments are already quoted.
 
     Returns:
         bool: True if the subprocess was interrupted by CTRL-C, False otherwise.
@@ -847,7 +894,7 @@ def _exec(command_args: List[str]) -> bool:
     # Check for spaces within any of the command line args,
     # and quote if required
     for index, cl_arg in enumerate(command_args):
-        if " " in cl_arg:
+        if " " in cl_arg and not quoted:
             command_args[index] = '"' + command_args[index] + '"'
 
     # Convert command list to a unified command line
@@ -874,7 +921,7 @@ def _exec_action(speaker_ip: str, action: str, args: List[str]) -> bool:
     if action in ACTIONS_TO_EXEC_NO_SPEAKER:
         command_line = [sys.argv[0], action, *args]
     else:
-        command_line = [sys.argv[0], speaker_ip, action, *args]
+        command_line = [sys.argv[0], speaker_ip, *_expand_filenames([action, *args])]
 
     # Pass through logging option
     command_line.insert(1, LOG_SETTING)
@@ -884,7 +931,7 @@ def _exec_action(speaker_ip: str, action: str, args: List[str]) -> bool:
         print("(Use CTRL-C to return to the Sonos shell prompt.)")
         CTRL_C_MSG_ISSUED = True
 
-    return _exec(command_line)
+    return _exec([_quote(arg) for arg in command_line], quoted=True)
 
 
 def _exec_command_line(command_line: str) -> None:
@@ -948,7 +995,9 @@ def _exec_loop(
                 sequence = command_sequences.pop_next()
                 if not first:
                     command_line += " : "
-                command_line += " ".join(sequence)
+                command_line += " ".join(
+                    _quote(arg) for arg in _expand_filenames(sequence)
+                )
                 if first:
                     first = False
             except IndexError:

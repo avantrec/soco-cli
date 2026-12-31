@@ -5,6 +5,7 @@ Covers pure helpers and logic-bearing functions that can be exercised
 without a running REPL or live Sonos network.
 """
 
+import shlex
 import sys
 from copy import deepcopy
 from unittest.mock import MagicMock, patch
@@ -339,7 +340,7 @@ class TestExecAction:
     def test_speaker_action_includes_ip_in_command(self):
         captured = {}
 
-        def fake_exec(args):
+        def fake_exec(args, **kwargs):
             captured["args"] = args[:]
             return False
 
@@ -354,7 +355,7 @@ class TestExecAction:
     def test_no_speaker_action_omits_ip(self):
         captured = {}
 
-        def fake_exec(args):
+        def fake_exec(args, **kwargs):
             captured["args"] = args[:]
             return False
 
@@ -369,7 +370,7 @@ class TestExecAction:
     def test_log_setting_inserted_at_position_1(self):
         captured = {}
 
-        def fake_exec(args):
+        def fake_exec(args, **kwargs):
             captured["args"] = args[:]
             return False
 
@@ -379,6 +380,17 @@ class TestExecAction:
                 _exec_action("1.2.3.4", "play", [])
 
         assert captured["args"][1] == "--log=debug"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="Uses POSIX quoting")
+    def test_arguments_are_not_interpreted_by_the_system_shell(self):
+        args = ["play_fav", "R&B", "it's", "$HOME", "two words", "", "a;b"]
+        with patch("soco_cli.interactive.subprocess.run") as mock_run:
+            with patch.object(sys, "argv", ["sonos"]):
+                _exec_action("1.2.3.4", "if_playing", args)
+        command_line = mock_run.call_args[0][0]
+        expected = ["sonos", "--log=none", "1.2.3.4", "if_playing"] + args
+        assert shlex.split(command_line) == expected
+        assert "R&B" not in command_line.replace("'R&B'", "")
 
     def test_returns_exec_result_true(self):
         with patch("soco_cli.interactive._exec", return_value=True):
@@ -399,6 +411,35 @@ class TestExecAction:
 
 
 class TestExecLoop:
+    @pytest.mark.skipif(sys.platform == "win32", reason="Uses POSIX quoting")
+    def test_filenames_are_expanded(self, tmp_path, monkeypatch):
+        for name in ["a b.mp3", "c&d.mp3", "[1] e.mp3"]:
+            (tmp_path / name).write_bytes(b"")
+        monkeypatch.setenv("HOME", str(tmp_path))
+
+        def words(*sequence):
+            with patch("soco_cli.interactive.subprocess.run") as mock_run:
+                remaining = RewindableList([["loop", "2"]])
+                _exec_loop(None, list(sequence), remaining, False)
+            return shlex.split(mock_run.call_args[0][0])[2:-3]
+
+        files = [str(tmp_path / n) for n in ["[1] e.mp3", "a b.mp3", "c&d.mp3"]]
+        play = ["Gym", "if_playing", "play_file"]
+        assert words(*play, "~/*.mp3") == play + files
+        # A name that exists isn't a pattern
+        assert words(*play, "~/[1] e.mp3") == play + files[:1]
+        assert words(*play, "none*.mp3") == play + ["none*.mp3"]
+        assert words("Gym", "play_fav", "~/*.mp3") == ["Gym", "play_fav", "~/*.mp3"]
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="Uses POSIX quoting")
+    def test_parameters_stay_quoted(self):
+        remaining = RewindableList([["wait", "1h"], ["loop", "2"]])
+        with patch("soco_cli.interactive.subprocess.run") as mock_run:
+            command = ["Gym", "play_fav", "Radio 4 & more"]
+            assert _exec_loop(None, command, remaining, False) is True
+        parts = shlex.split(mock_run.call_args[0][0])
+        assert parts[2:] == command + [":", "wait", "1h", ":", "loop", "2"]
+
     def setup_method(self):
         self._orig_log = interactive_mod.LOG_SETTING
         interactive_mod.LOG_SETTING = "--log=none"

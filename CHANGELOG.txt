@@ -27,6 +27,9 @@ v0.7.1    - Fix 'play_favourite' and 'add_favourite_to_queue' failing with 'UPnP
             an error
           - 'play_fav_radio_station_no' refuses numbers below 1, instead of
             playing a different station
+          - Fix the interactive shell losing quotes around parameters in loops,
+            and letting the system shell interpret special characters, such as
+            '&', in the parameters of actions such as 'if_playing'
 v0.7.0    - New '--json' option, to print the result of each action as a line of
             JSON. Also available in the HTTP API, using '?json=true', and in
             the Python API, using 'run_command(..., json_output=True)'
