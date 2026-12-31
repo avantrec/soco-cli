@@ -1791,6 +1791,24 @@
       "sequence_only": false
     },
     {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "`ir_repeater`: Returns whether a soundbar passes infrared remote control signals on to the TV, 'on' or 'off', or 'unavailable' if the soundbar doesn't allow this at present. Useful if the soundbar blocks the TV's infrared sensor. Requires SoCo v0.34.0 or later. `ir_repeater <on|off>`: Sets whether a soundbar passes infrared remote control signals on to the TV.",
+      "destructive": "with_args",
+      "name": "ir_repeater",
+      "sequence_only": false
+    },
+    {
+      "aliases": [],
+      "blocking": false,
+      "category": "Speaker and Sonos System Information",
+      "description": "`ir_signal_light`: Returns whether a soundbar's light flashes when it receives an infrared remote control signal, 'on' or 'off'. Requires SoCo v0.34.0 or later. `ir_signal_light <on|off>`: Sets whether a soundbar's light flashes when it receives an infrared remote control signal.",
+      "destructive": "with_args",
+      "name": "ir_signal_light",
+      "sequence_only": false
+    },
+    {
       "aliases": [
         "shares"
       ],

@@ -694,6 +694,10 @@ The actions below search the Sonos Music library.
 - **`is_satellite`**: Returns `yes` if the target device is a satellite (surround) speaker, otherwise `no`.
 - **`is_subwoofer`**: Returns `yes` if the target device is a subwoofer, otherwise `no`.
 - **`add_library_share <share>`**: Adds a shared folder to the music library, e.g., `//server/Music`. It must be a shared folder that doesn't need a username or password. Won't replace a folder that's already in the library. Use `reindex` afterwards to update the library. Requires SoCo v0.34.0 or later.
+- **`ir_repeater`**: Returns whether a soundbar passes infrared remote control signals on to the TV, 'on' or 'off', or 'unavailable' if the soundbar doesn't allow this at present. Useful if the soundbar blocks the TV's infrared sensor. Requires SoCo v0.34.0 or later.
+- **`ir_repeater <on|off>`**: Sets whether a soundbar passes infrared remote control signals on to the TV.
+- **`ir_signal_light`**: Returns whether a soundbar's light flashes when it receives an infrared remote control signal, 'on' or 'off'. Requires SoCo v0.34.0 or later.
+- **`ir_signal_light <on|off>`**: Sets whether a soundbar's light flashes when it receives an infrared remote control signal.
 - **`libraries`** (or **`shares`**): List the local music library shares.
 - **`mic_enabled`**: Reports whether a voice-enabled speaker's microphone is active. Returns `True` or `False`. If the speaker does not have a microphone, or if voice services are not enabled, an error will be reported. (Note that the microphone state is not under software control, so this action can only be used to inspect its state, not to change it.)
 - **`reindex`**: Start a reindex of the local music libraries. Will not proceed if a reindex is already underway. **The music library can be empty until the reindex finishes, which can take a long time for a large library.** Use `is_indexing` to check whether it has finished.
@@ -889,6 +893,7 @@ Durations are in seconds unless stated otherwise, and settings that are on or of
 | Actions that report on/off or yes/no, such as `mute`, `shuffle` and `is_indexing`; `mic_enabled` | `true` or `false` |
 | Actions that report a number, such as `volume`, `bass`, `sub_gain` and `queue_length` | Number |
 | `state`, `play_mode`, `repeat`, `get_uri`, `get_channel`, `album_art`, `audio_format` | Text |
+| `ir_repeater` | `true` or `false`, or `null` if it's unavailable |
 | `line_in_level` | `left`, `right` |
 | `line_in_autoplay`, `tv_autoplay` | The name of the room, or `null` if it's off |
 | `line_in_autoplay_volume`, `tv_autoplay_volume` | Number, or `null` if it's off |
@@ -1545,7 +1550,7 @@ AI assistants make mistakes, so by default the server won't let them change your
 - The queue: clearing, removing and reordering tracks (e.g., `clear_queue`, `remove_from_queue`, `reorder_queue`).
 - Scenes: saving and deleting (`save_scene`, `delete_scene`). Applying a scene is allowed.
 - System changes: `pair`, `unpair`, `add_satellites`, `separate_satellites`, `rename`, `reindex`, `add_library_share`, `reset_eq` and `end_session`.
-- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `reindex_time`, `line_in_level`, `line_in_name`, `height_channel_level`, `sub_polarity`, the `line_in_autoplay` and `tv_autoplay` actions, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
+- Speaker settings, **when given arguments** (reading them is allowed): `status_light`, `buttons`, `fixed_volume`, `volume_limit`, `reindex_time`, `line_in_level`, `line_in_name`, `height_channel_level`, `sub_polarity`, `ir_repeater`, `ir_signal_light`, the `line_in_autoplay` and `tv_autoplay` actions, `trueplay`, `tv_audio_delay`, `sub_enabled`, `surround_enabled` and `surround_full_volume_enabled`.
 
 The check applies to every step of a sequence or macro (actions are matched by name or alias, in any case), and follows the `if_*` conditional actions to the action that they run. Command line options (e.g., `--no-env`) are never accepted in sequences or macros, and `run_background` doesn't accept the `:` separator in its arguments (use `run_sequence` for multi-step commands).
 

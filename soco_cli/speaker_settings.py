@@ -1,5 +1,5 @@
 """
-Actions for the line-in, TV autoplay, sound and music library settings.
+Actions for the line-in, TV autoplay, sound, infrared and music library settings.
 
 These need SoCo v0.34.0 or later. With older versions, setting one of SoCo's
 properties would appear to work but do nothing, so each action checks first.
@@ -220,6 +220,41 @@ def sub_polarity(speaker, action, args, soco_function, use_local_speaker_list):
         error_report("The Sub polarity can't be changed while Trueplay is on")
         return False
     speaker.sub_polarity = args[0].lower() == "inverted"
+    return True
+
+
+@zero_or_one_parameter
+def infrared(speaker, action, args, soco_function, use_local_speaker_list):
+    """
+    The infrared remote control settings of a soundbar. 'soco_function' is the
+    name of SoCo's property.
+    """
+    if not soco_is_supported(speaker, action):
+        return False
+    if not speaker.has_ht_control:
+        error_report(
+            "Speaker '{}' has no infrared settings".format(speaker.player_name)
+        )
+        return False
+    enabled = getattr(speaker, soco_function)
+    if len(args) == 0:
+        if enabled is None:
+            report(None, "unavailable")
+        else:
+            report(enabled, "on" if enabled else "off")
+        return True
+    if args[0].lower() not in ["on", "off"]:
+        parameter_type_error(action, "on|off")
+        return False
+    if enabled is None:
+        # The soundbar would refuse the change
+        error_report(
+            "Action '{}' is unavailable on speaker '{}'".format(
+                action, speaker.player_name
+            )
+        )
+        return False
+    setattr(speaker, soco_function, args[0].lower() == "on")
     return True
 
 

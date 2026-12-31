@@ -302,6 +302,14 @@
   "  zone_name = Gym",
   ""
  ],
+ "ir_repeater": [
+  "on",
+  ""
+ ],
+ "ir_signal_light": [
+  "off",
+  ""
+ ],
  "is_indexing": [
   "no",
   ""

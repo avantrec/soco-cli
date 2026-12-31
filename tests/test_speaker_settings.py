@@ -37,6 +37,9 @@ class FakeSpeaker:
         self.height_channel_level = 0 if height else None
         self.sub_polarity = False
         self.trueplay = False
+        self.has_ht_control = soundbar
+        self.ir_repeater_enabled = False if soundbar else None
+        self.ir_signal_light = True if soundbar else None
         self.eq_resets = 0
         self.autoplay = {
             source: {"room": "", "linked": False, "volume": 50, "use": False}
@@ -238,6 +241,45 @@ def test_sub_polarity(capsys):
         assert "no Sub" in refused(capsys, speaker, "sub_polarity", *args)
 
 
+# Infrared remote control
+
+
+@pytest.mark.parametrize(
+    "action, setting",
+    [("ir_repeater", "ir_repeater_enabled"), ("ir_signal_light", "ir_signal_light")],
+)
+def test_infrared_settings(capsys, monkeypatch, action, setting):
+    speaker = FakeSpeaker(soundbar=True)
+    for value, enabled in [("on", True), ("OFF", False)]:
+        assert run(speaker, action, value) is True
+        assert getattr(speaker, setting) is enabled
+        assert text(capsys, speaker, action) == value.lower() + "\n"
+        assert data(monkeypatch, speaker, action) is enabled
+    assert "on|off" in refused(capsys, speaker, action, "yes")
+    assert getattr(speaker, setting) is False
+
+
+@pytest.mark.parametrize("action", ["ir_repeater", "ir_signal_light"])
+def test_speaker_without_infrared_settings(capsys, action):
+    speaker = FakeSpeaker()
+    before = dict(vars(speaker))
+    for args in [[], ["on"]]:
+        error = refused(capsys, speaker, action, *args)
+        assert "Speaker 'Kitchen' has no infrared settings" in error
+    assert vars(speaker) == before
+
+
+def test_infrared_repeater_unavailable(capsys, monkeypatch):
+    # The soundbar would refuse the change
+    speaker = FakeSpeaker(soundbar=True)
+    speaker.ir_repeater_enabled = None
+    assert text(capsys, speaker, "ir_repeater") == "unavailable\n"
+    assert data(monkeypatch, speaker, "ir_repeater") is None
+    assert "unavailable" in refused(capsys, speaker, "ir_repeater", "on")
+    assert speaker.ir_repeater_enabled is None
+    assert run(speaker, "ir_signal_light", "off") is True
+
+
 # All of them
 
 LINE_IN = (
@@ -245,7 +287,8 @@ LINE_IN = (
     + ["line_in_autoplay" + suffix for suffix in ("", "_group", "_volume")]
 )
 TV = ["tv_autoplay", "tv_autoplay_group", "tv_autoplay_volume"]
-SETTINGS = LINE_IN + TV + ["height_channel_level", "sub_polarity"]
+INFRARED = ["ir_repeater", "ir_signal_light"]
+SETTINGS = LINE_IN + TV + INFRARED + ["height_channel_level", "sub_polarity"]
 
 
 @pytest.mark.parametrize("action", LINE_IN + TV)

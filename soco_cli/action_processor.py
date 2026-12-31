@@ -4423,6 +4423,12 @@ actions = {
         speaker_settings.height_channel_level, "", False
     ),
     "sub_polarity": SonosFunction(speaker_settings.sub_polarity, "", False),
+    "ir_repeater": SonosFunction(
+        speaker_settings.infrared, "ir_repeater_enabled", False
+    ),
+    "ir_signal_light": SonosFunction(
+        speaker_settings.infrared, "ir_signal_light", False
+    ),
     "sub_gain": SonosFunction(sub_gain, "", False),
     "speech_enhance_level": SonosFunction(speech_enhance_level, "", False),
     "speech_level": SonosFunction(speech_enhance_level, "", False),

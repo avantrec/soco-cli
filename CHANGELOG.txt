@@ -6,6 +6,8 @@ v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             'line_in_autoplay_volume', and 'tv_autoplay' actions for soundbars
           - New sound actions: 'reset_eq', 'height_channel_level' and
             'sub_polarity'
+          - New infrared remote control actions for soundbars: 'ir_repeater' and
+            'ir_signal_light' (not yet tested on a real soundbar)
           - New music library actions: 'reindex full', 'reindex_time' (the time
             of the daily update) and 'add_library_share' (for shared folders
             that don't need a password)

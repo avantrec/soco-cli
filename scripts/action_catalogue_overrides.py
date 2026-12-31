@@ -88,6 +88,8 @@ DESTRUCTIVE_WITH_ARGS = [
     "tv_autoplay_volume",
     "height_channel_level",
     "sub_polarity",
+    "ir_repeater",
+    "ir_signal_light",
     "trueplay",
     "tv_audio_delay",
     "sub_enabled",
