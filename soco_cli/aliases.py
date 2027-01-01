@@ -2,10 +2,13 @@
 
 import logging
 import pickle
-from os import path
+import sys
+import tempfile
+from os import path, remove, replace
 from typing import List, Tuple, Union
 
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.utils import read_text_lines
 
 ALIAS_FILE = path.join(CONFIG_DIR, "aliases.pickle")
 
@@ -13,6 +16,7 @@ ALIAS_FILE = path.join(CONFIG_DIR, "aliases.pickle")
 class AliasManager:
     def __init__(self):
         self._aliases = {}
+        self.last_error = ""
 
     def create_alias(
         self, alias_name: str, alias_actions: Union[str, None]
@@ -47,18 +51,47 @@ class AliasManager:
         return list(self._aliases.keys())
 
     def save_aliases(self) -> None:
+        logging.info("Saving aliases")
         ensure_config_dir(CONFIG_DIR)
-        with open(ALIAS_FILE, "wb") as f:
-            logging.info("Saving aliases")
-            pickle.dump(self._aliases, f)
+        data = pickle.dumps(self._aliases)
+        # Replace the file in one step, so that it's never left incomplete. If
+        # it's a symbolic link, replace the file that it links to.
+        alias_file = path.realpath(ALIAS_FILE)
+        descriptor, temporary = tempfile.mkstemp(
+            dir=path.dirname(alias_file), prefix="aliases-"
+        )
+        try:
+            with open(descriptor, "wb") as f:
+                f.write(data)
+            replace(temporary, alias_file)
+        except BaseException:
+            remove(temporary)
+            raise
 
     def load_aliases(self) -> None:
         logging.info("Reading aliases")
         try:
             with open(ALIAS_FILE, "rb") as f:
-                self._aliases = pickle.load(f)
-        except:
-            logging.info("Failed to read aliases from file")
+                saved = pickle.load(f)
+            if not isinstance(saved, dict):
+                raise ValueError("not a set of aliases")
+            self._aliases = saved
+        except FileNotFoundError:
+            logging.info("No saved aliases")
+        except Exception as e:
+            self._set_aside_alias_file(e)
+
+    @staticmethod
+    def _set_aside_alias_file(error: Exception) -> None:
+        """Rename a file that can't be read, so that it isn't overwritten."""
+        message = "Warning: can't read the saved aliases ({})".format(error)
+        backup = ALIAS_FILE + ".unreadable"
+        try:
+            replace(ALIAS_FILE, backup)
+            message += "; the file has been renamed to '{}'".format(backup)
+        except OSError as e:
+            logging.info("Failed to rename '{}': {}".format(ALIAS_FILE, e))
+        print(message, file=sys.stderr, flush=True)
 
     def print_aliases(self) -> None:
         if len(self._aliases) == 0:
@@ -68,31 +101,48 @@ class AliasManager:
         print(self._aliases_to_text())
 
     def save_aliases_to_file(self, filename: str) -> bool:
-        try:
-            with open(filename, "w") as f:
-                f.write("# Soco-CLI Aliases File\n")
-                f.write(self._aliases_to_text(raw=True))
-                return True
-        except:
+        """Returns False if this fails, with the reason in 'last_error'."""
+        if not self._aliases:
+            # Don't replace what could be the only copy of some aliases
+            self.last_error = "there are no aliases to save"
             return False
+        text = "# Soco-CLI Aliases File\n" + self._aliases_to_text(raw=True)
+        try:
+            with open(filename, "w", encoding="utf-8") as f:
+                f.write(text)
+        except Exception as e:
+            self.last_error = str(e)
+            return False
+        return True
 
     def load_aliases_from_file(self, filename: str) -> bool:
+        """
+        Add the aliases in a file to the present ones, and save them. Returns
+        False if this fails, with the reason in 'last_error'.
+        """
         try:
-            with open(filename, "r") as f:
-                line = f.readline()
-                while line != "":
-                    if not line.startswith("#") and line != "\n":
-                        if "=" not in line:
-                            print("Malformed alias ... ignored")
-                            print(line, end="")
-                        else:
-                            name, _, actions = line.partition("=")
-                            self.create_alias(name, actions)
-                    line = f.readline()
+            # Read all of the file before changing anything
+            loaded = []
+            for line in read_text_lines(filename):
+                line = line.strip()
+                if line == "" or line.startswith("#"):
+                    continue
+                name, separator, actions = line.partition("=")
+                if separator == "" or name.strip() == "":
+                    print("Malformed alias ... ignored")
+                    print(line)
+                    continue
+                loaded.append((name, actions))
+            if not loaded:
+                self.last_error = "no aliases found in the file"
+                return False
+            for name, actions in loaded:
+                self.create_alias(name, actions)
             self.save_aliases()
-            return True
-        except:
+        except Exception as e:
+            self.last_error = str(e)
             return False
+        return True
 
     def _aliases_to_text(self, raw: bool = False) -> str:
         output = ""

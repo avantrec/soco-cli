@@ -30,6 +30,15 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
             for anything that isn't a readable directory
           - Macros and asynchronous actions no longer need 'sonos' to be on the
             PATH of the HTTP API server, e.g., when it's run as a service
+          - '--save-aliases', '--load-aliases' and '--overwrite-aliases' show why
+            they failed, and return an error exit code
+          - '--save-aliases' no longer replaces the file if there are no aliases,
+            and '--overwrite-aliases' no longer removes all of the aliases if
+            there are none in the file
+          - Alias files are always written as UTF-8, and can be read with a byte
+            order mark, or in an older Windows encoding
+          - Saved aliases that can't be read are reported, and the file is
+            renamed, instead of being silently replaced
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
           - Action names ignore case everywhere, including in the HTTP API

@@ -1,6 +1,7 @@
 """Common utilities used across multiple modules."""
 
 import datetime
+import locale
 import logging
 import math
 import os
@@ -16,7 +17,7 @@ import threading
 from collections.abc import Sequence
 from platform import python_version
 from time import sleep
-from typing import Callable, Optional
+from typing import Callable, List, Optional
 
 import soco  # type: ignore
 
@@ -847,6 +848,21 @@ def check_args(args):
     if message == "":
         return None
     return message
+
+
+def read_text_lines(filename: str) -> List[str]:
+    """
+    Read the lines of a file that's probably UTF-8, with or without a byte
+    order mark, but could use the system's encoding, or an older Windows one.
+    """
+    for encoding in ["utf-8-sig", locale.getpreferredencoding(False)]:
+        try:
+            with open(filename, "r", encoding=encoding) as f:
+                return f.readlines()
+        except UnicodeDecodeError:
+            logging.info("File '{}' is not in {}".format(filename, encoding))
+    with open(filename, "r", encoding="cp1252", errors="replace") as f:
+        return f.readlines()
 
 
 pathname = os.path.join(CONFIG_DIR, "saved_search.pickle")

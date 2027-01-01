@@ -1056,7 +1056,7 @@ sonos --load-aliases <filename>
 sonos --overwrite-aliases <filename>
 ```
 
-Aliases can be exported to, and loaded from, plain text files using the command line options above. The command will terminate once the file operation is complete. Option `save-aliases` will export the current aliases to the supplied filename; `load-aliases` will load a list of aliases and merge them with the current list (overwriting any duplicate alias names); `overwrite-aliases` will overwrite all current aliases with the list from the file.
+Aliases can be exported to, and loaded from, plain text files using the command line options above. The command will terminate once the file operation is complete. Option `save-aliases` will export the current aliases to the supplied filename; `load-aliases` will load a list of aliases and merge them with the current list (overwriting any duplicate alias names); `overwrite-aliases` will overwrite all current aliases with the list from the file. Nothing is changed if there are no aliases to save or load; this is reported as an error.
 
 The alias file format consists of lines containing `<alias_name> = <alias actions>`, e.g:
 

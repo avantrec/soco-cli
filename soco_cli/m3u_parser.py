@@ -5,11 +5,9 @@
 # more info on the M3U file format available here:
 # http://n4k3d.com/the-m3u-file-format/
 
-import locale
-import logging
 from typing import List, Union
 
-from soco_cli.utils import error_report
+from soco_cli.utils import error_report, read_text_lines
 
 
 class Track:
@@ -28,23 +26,8 @@ class Track:
 # file name - relative or absolute path of file
 
 
-def _read_lines(m3u_file: str) -> List[str]:
-    """
-    Read the lines of a file that's probably UTF-8, with or without a byte
-    order mark, but could use the system's encoding, or an older Windows one.
-    """
-    for encoding in ["utf-8-sig", locale.getpreferredencoding(False)]:
-        try:
-            with open(m3u_file, "r", encoding=encoding) as infile:
-                return infile.readlines()
-        except UnicodeDecodeError:
-            logging.info("File '{}' is not in {}".format(m3u_file, encoding))
-    with open(m3u_file, "r", encoding="cp1252", errors="replace") as infile:
-        return infile.readlines()
-
-
 def parse_m3u(m3u_file: str) -> List[Track]:
-    lines = _read_lines(m3u_file)
+    lines = read_text_lines(m3u_file)
 
     # Files with an M3U/M3U8 extension must follow conventions
     if m3u_file.lower().endswith((".m3u", ".m3u8")):
