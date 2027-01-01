@@ -8,13 +8,24 @@ on:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    name: Python ${{ matrix.python-version }}${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash  # On Windows too
     strategy:
       fail-fast: false
       matrix:
         # All stable Python versions that uv can provide
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        os: [ubuntu-latest]
+        # The oldest (see below) and newest versions on the other platforms
+        include:
+          - {os: macos-latest, platform: " (macOS)", python-version: "3.9"}
+          - {os: macos-latest, platform: " (macOS)", python-version: "3.15"}
+          - {os: windows-latest, platform: " (Windows)", python-version: "3.9"}
+          - {os: windows-latest, platform: " (Windows)", python-version: "3.15"}
 
     steps:
       - uses: actions/checkout@v7
@@ -37,7 +48,8 @@ jobs:
 
       - name: Run tests
         # test_cli.py needs real Sonos speakers on the local network
-        run: .venv/bin/python -m pytest tests --ignore=tests/test_cli.py -v
+        # 'uv run' finds the environment's Python on every platform
+        run: uv run --no-project python -m pytest tests --ignore=tests/test_cli.py -v
 
   typecheck:
     name: Pyright
