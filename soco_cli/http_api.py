@@ -41,6 +41,7 @@ from soco_cli.utils import version as print_version
 
 # Globals
 USE_LOCAL = False
+HOST = "0.0.0.0"  # All network interfaces
 PORT = 8000
 INFO = "SoCo-CLI HTTP API Server v" + version
 PREFIX = "SoCo-CLI: "
@@ -614,6 +615,15 @@ def args_processor() -> None:
         description=INFO,
     )
     parser.add_argument(
+        "--host",
+        default="0.0.0.0",
+        help=(
+            "The IP address or hostname on which to listen: use 127.0.0.1 to only"
+            " accept requests from this computer (default: %(default)s, which accepts"
+            " requests from anywhere on the network)"
+        ),
+    )
+    parser.add_argument(
         "--port",
         "-p",
         type=int,
@@ -651,6 +661,9 @@ def args_processor() -> None:
     if args.version:
         print_version()
         exit(0)
+
+    global HOST
+    HOST = args.host
 
     global PORT
     if args.port is not None:
@@ -706,7 +719,7 @@ def main() -> None:
 
         # Start the server
         try:
-            uvicorn.run(sc_app, host="0.0.0.0", use_colors=False, port=PORT)
+            uvicorn.run(sc_app, host=HOST, use_colors=False, port=PORT)
         except KeyboardInterrupt:
             pass
         print(PREFIX + INFO + " stopped")

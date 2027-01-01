@@ -48,6 +48,9 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
           - Local speaker lists: keep the present speakers if discovery fails,
             rediscover the speakers if the file's contents are invalid, and carry
             on with a warning if the file can't be written
+          - New '--host' option for the HTTP API server, to choose the address on
+            which it listens, e.g., '--host 127.0.0.1' to only accept requests
+            from the same computer. The default is unchanged (all addresses)
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
           - Action names ignore case everywhere, including in the HTTP API

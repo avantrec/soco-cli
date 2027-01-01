@@ -1177,6 +1177,8 @@ INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 
 By default, the server listens for incoming requests on **port 8000**. This can be changed using the **`--port (or -p)`** command line option (e.g., `sonos-http-api-server -p 51000`). The listen port must be available, otherwise the server will terminate with an error.
 
+The server accepts requests from any computer that can reach it, and it has **no authentication**: anyone on your network can control your speakers, and list the names of audio files in directories on the server. To only accept requests from the computer on which it's running, use the **`--host`** option: `sonos-http-api-server --host 127.0.0.1`. To only listen on one of the computer's network interfaces, supply that interface's IP address. The default is `0.0.0.0` (all interfaces).
+
 If accessing the HTTP server from another machine on the network, make sure that your firewall allows incoming TCP requests on your chosen port.
 
 For each request, the server will report the equivalent `sonos` command line (if applicable), execute the sonos command, and report the exit code/error, followed by the URL requested and the HTTP response code, e.g.:
