@@ -100,6 +100,14 @@ sc_app = FastAPI(
 )
 
 
+def _sonos_argv(parameters: List[str]) -> List[str]:
+    """
+    The command to run 'sonos' in a subprocess. It uses this installation,
+    because 'sonos' might not be on the PATH, e.g., when run as a service.
+    """
+    return [sys.executable, "-m", "soco_cli"] + parameters
+
+
 def command_core(
     speaker: str,
     action: str,
@@ -139,7 +147,7 @@ def command_core(
             try:
                 address = speaker_address(device)
                 ASYNC_OPS.stop_async_process(address)
-                proc = Popen(["sonos", address, action, *args])
+                proc = Popen(_sonos_argv([address, action, *args]))
                 ASYNC_OPS.add_async_pid(address, proc.pid, proc)
                 exit_code = 0
                 error_msg = ""
@@ -196,24 +204,32 @@ def root() -> Dict:
 
 @sc_app.get("/speakers")
 def speakers() -> Dict:
-    if USE_LOCAL:
-        speakers = SPEAKER_LIST.get_all_speaker_names()
-    else:
-        speakers = get_all_speaker_names()
+    try:
+        if USE_LOCAL:
+            speakers = SPEAKER_LIST.get_all_speaker_names()
+        else:
+            speakers = get_all_speaker_names()
+    except Exception as e:  # E.g., no network connection
+        print(PREFIX + "Listing speakers failed: {}".format(e))
+        return {"speakers": [], "error_msg": "Error: {}".format(e)}
     print(PREFIX + "Speakers: {}".format(speakers))
     return {"speakers": speakers}
 
 
 @sc_app.get("/rediscover")
 def rediscover() -> Dict:
-    if USE_LOCAL:
-        SPEAKER_LIST.discover()
-        SPEAKER_LIST.save()
-        print(PREFIX + "Saved new local speaker list")
-        speakers = SPEAKER_LIST.get_all_speaker_names()
-    else:
-        rescan_speakers(timeout=2.0)
-        speakers = get_all_speaker_names()
+    try:
+        if USE_LOCAL:
+            SPEAKER_LIST.discover()
+            SPEAKER_LIST.save()
+            print(PREFIX + "Saved new local speaker list")
+            speakers = SPEAKER_LIST.get_all_speaker_names()
+        else:
+            rescan_speakers(timeout=2.0)
+            speakers = get_all_speaker_names()
+    except Exception as e:  # E.g., no network connection
+        print(PREFIX + "Discovery failed: {}".format(e))
+        return {"speakers_discovered": [], "error_msg": "Error: {}".format(e)}
     print(PREFIX + "Speakers (re)discovered: {}".format(speakers))
     return {"speakers_discovered": speakers}
 
@@ -226,8 +242,9 @@ def list_audio_files(directory: str) -> List[str]:
             for file in files:
                 if is_supported_type(file.name):
                     tracks.append(file.name)
-    except FileNotFoundError:
-        pass
+    except (OSError, ValueError) as e:
+        # Not found, not a directory, not readable, or not a valid name
+        print(PREFIX + "Can't list audio files: {}".format(e))
     return tracks
 
 
@@ -701,7 +718,11 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
         return "", "Error: macro '{}' not found".format(macro_name)
 
     # Substitute variable arguments
-    sonos_command_line = _substitute_variables(macro, args)
+    try:
+        sonos_command_line = _substitute_variables(macro, args)
+    except ValueError as e:  # E.g., an unbalanced quote
+        print(PREFIX_MACRO + "Macro '{}' is invalid: {}".format(macro_name, e))
+        return "", "Error: macro '{}' is invalid: {}".format(macro_name, e)
 
     # Finalise the command line
     if USE_LOCAL:
@@ -710,6 +731,7 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
         # Substitute speaker names for IP addresses, for efficiency
         sonos_command_line = _substitute_speaker_ips(sonos_command_line)
         sonos_command_line = "sonos " + sonos_command_line
+    argv = _sonos_argv(shlex.split(sonos_command_line)[1:])
 
     # Execute the command
     if is_async:
@@ -720,7 +742,7 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
             + "' in a background subprocess"
         )
         try:
-            proc = Popen(shlex.split(sonos_command_line))
+            proc = Popen(argv)
             ASYNC_OPS.add_pid(proc.pid, proc)
             print(PREFIX_MACRO + "Async macro started with PID {}".format(proc.pid))
             return sonos_command_line, ""
@@ -730,13 +752,16 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
     else:
         print(PREFIX_MACRO + "Executing: '" + sonos_command_line + "' in a subprocess")
         try:
-            output = check_output(shlex.split(sonos_command_line), stderr=STDOUT)
+            output = check_output(argv, stderr=STDOUT)
             print(PREFIX_MACRO + "Exit code = 0")
-            return sonos_command_line, output.decode("utf-8").rstrip()
+            return sonos_command_line, output.decode("utf-8", "replace").rstrip()
         except CalledProcessError as exc:
-            error = exc.output.decode("utf-8").rstrip().replace("\n", "; ")
+            error = exc.output.decode("utf-8", "replace").rstrip().replace("\n", "; ")
             print(PREFIX_MACRO + "Exit code = {} [{}]".format(exc.returncode, error))
             return sonos_command_line, error
+        except Exception as e:
+            print(PREFIX_MACRO + "Macro failed: {}".format(e))
+            return sonos_command_line, "Error: {}".format(e)
 
 
 def _lookup_macro(macro_name: str) -> str:

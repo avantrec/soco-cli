@@ -24,6 +24,12 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
             requests with relative pathnames fail in the HTTP API server
           - Fix option 'i' of 'play_m3u' and 'play_directory' using all of a CPU
             if there's no keyboard input
+          - The HTTP API server returns an error message, instead of 'HTTP 500:
+            Internal Server Error', if a macro is invalid or can't be run, or if
+            speaker discovery fails. '/list_audio_files' returns an empty list
+            for anything that isn't a readable directory
+          - Macros and asynchronous actions no longer need 'sonos' to be on the
+            PATH of the HTTP API server, e.g., when it's run as a service
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
           - Action names ignore case everywhere, including in the HTTP API

@@ -408,7 +408,7 @@ class TestProcessMacroSync:
         with patch("soco_cli.http_api.check_output", return_value=b"") as mock_co:
             command, _ = _process_macro("morning")
         args = mock_co.call_args[0][0]
-        assert args[1] == "-l"
+        assert args[args.index("soco_cli") + 1] == "-l"
 
     def test_command_contains_substituted_arg(self, loaded_macros):
         with patch("soco_cli.http_api.check_output", return_value=b""):

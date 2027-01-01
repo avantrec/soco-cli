@@ -1421,6 +1421,8 @@ To list the available speakers, use the `/speakers` endpoint, e.g.: `http://192.
 
 If the configuration of your speakers changes in some way (e.g., if speakers are renamed or if there are IP address changes), the server can be instructed to reload its speaker data using the `/rediscover` endpoint, e.g.: `http://192.168.0.100:8000/rediscover`. The returned JSON string will list the speakers discovered.
 
+If discovery fails, e.g., because there's no network connection, both endpoints return an empty list of speakers, and an `error_msg`.
+
 If using the local speaker cache option, the speaker cache file will be overwritten with the new discovery results.
 
 ### Inspecting the HTTP API
