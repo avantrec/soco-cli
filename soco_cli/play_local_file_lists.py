@@ -4,7 +4,7 @@ import logging
 import os
 import sys
 from multiprocessing import Process
-from os import chdir, name, path, scandir
+from os import name, path, scandir
 from pathlib import Path
 from random import choice, sample
 from typing import List
@@ -29,6 +29,9 @@ def interaction_manager(address: str) -> None:
         try:
             # keypress = wait_for_keypress()
             keypress = input("")[0]
+        except EOFError:
+            logging.info("Interactive mode: end of input")
+            return
         except:
             keypress = ""
         if keypress in ["N", "n"]:
@@ -87,8 +90,9 @@ def play_file_list(speaker: SoCo, tracks: List[str], options: str = "") -> bool:
         _end_thread_capture(stderr=False)
 
     if "r" in options:
-        # Choose a single random track
-        track = choice(tracks)
+        # Choose a single random track, from those that can be played
+        playable = [t for t in tracks if path.exists(t) and is_supported_type(t)]
+        track = choice(playable or tracks)
         tracks = [track]
         logging.info("Choosing random track: {}".format(track))
 
@@ -114,6 +118,8 @@ def play_file_list(speaker: SoCo, tracks: List[str], options: str = "") -> bool:
             logging.info("Exception ignored: {}".format(e))
             keypress_process = None
 
+    attempted = False
+    failed = False
     zero_pad = len(str(len(tracks)))
     for index, track in enumerate(tracks):
         if not path.exists(track):
@@ -130,12 +136,21 @@ def play_file_list(speaker: SoCo, tracks: List[str], options: str = "") -> bool:
                 track,
             )
 
-        play_local_file(speaker, track)
+        attempted = True
+        if not play_local_file(speaker, track):
+            failed = True
 
     if keypress_process:
         keypress_process.terminate()
 
-    return True
+    if tracks and not attempted:
+        error_report(
+            "None of the files could be played: not found, or not a supported type"
+            " (e.g., '{}')".format(tracks[0])
+        )
+        return False
+
+    return not failed
 
 
 def play_m3u_file(speaker: SoCo, m3u_file: str, options: str = "") -> bool:
@@ -149,10 +164,9 @@ def play_m3u_file(speaker: SoCo, m3u_file: str, options: str = "") -> bool:
         error_report("No tracks found in '{}'".format(m3u_file))
         return False
 
-    directory, _ = path.split(m3u_file)
-    if directory != "":
-        chdir(directory)
-    tracks = [str(Path(track.path).absolute()) for track in track_list]  # type: ignore
+    # Relative pathnames are relative to the directory of the M3U file
+    directory = Path(path.abspath(m3u_file)).parent
+    tracks = [str(directory / track.path) for track in track_list]  # type: ignore
     logging.info("Files to to play: {}".format(tracks))
 
     return play_file_list(speaker, tracks, options)
@@ -168,6 +182,13 @@ def play_directory_files(speaker: SoCo, directory: str, options: str = "") -> bo
                     tracks.append(path.abspath(path.join(directory, file.name)))
     except FileNotFoundError:
         error_report("Directory '{}' not found".format(directory))
+        return False
+    except NotADirectoryError:
+        error_report("'{}' is not a directory".format(directory))
+        return False
+
+    if len(tracks) == 0:
+        error_report("No audio files found in '{}'".format(directory))
         return False
 
     tracks.sort()

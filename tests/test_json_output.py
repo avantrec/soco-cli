@@ -210,9 +210,10 @@ def test_playlist_options_that_print_are_refused(options, monkeypatch, tmp_path)
 
 
 def test_shuffled_playlist_keeps_its_messages_off_stdout(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(play_local_file_lists, "play_local_file", lambda s, t: None)
+    monkeypatch.setattr(play_local_file_lists, "play_local_file", lambda s, t: True)
     playlist = tmp_path / "list.txt"
-    playlist.write_text("missing.mp3\n")
+    playlist.write_text("missing.mp3\nfound.mp3\n")
+    (tmp_path / "found.mp3").write_bytes(b"")
     monkeypatch.chdir(tmp_path)
     code, output, error = run_json(make_speaker(), "play_m3u", str(playlist), "s")
     assert (code, output["result"]) == (0, None)

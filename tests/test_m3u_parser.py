@@ -199,3 +199,35 @@ class TestParseMp3u:
         assert tracks[0].length is None
         assert tracks[0].title is None
         assert tracks[0].path == "/music/track.mp3"
+
+
+# ---------------------------------------------------------------------------
+# parse_m3u — text encodings
+# ---------------------------------------------------------------------------
+
+
+class TestEncodings:
+    @staticmethod
+    def _paths(tmp_path, content, name="list.m3u"):
+        m3u_file = tmp_path / name
+        m3u_file.write_bytes(content)
+        return [track.path for track in parse_m3u(str(m3u_file))]
+
+    @pytest.mark.parametrize("name", ["list.m3u", "list.m3u8"])
+    def test_byte_order_mark(self, tmp_path, name):
+        content = b"\xef\xbb\xbf#EXTM3U\r\nBj\xc3\xb6rk.mp3\r\n"
+        assert self._paths(tmp_path, content, name) == ["Bj\u00f6rk.mp3"]
+
+    def test_byte_order_mark_in_a_simple_list(self, tmp_path):
+        content = b"\xef\xbb\xbfa.mp3\n"
+        assert self._paths(tmp_path, content, "list.txt") == ["a.mp3"]
+
+    def test_utf_8_whatever_the_default_encoding(self, tmp_path, monkeypatch):
+        """E.g., on Windows"""
+        monkeypatch.setattr("locale.getpreferredencoding", lambda *_: "cp1252")
+        content = "#EXTM3U\nBj\u00f6rk.mp3\n".encode("utf-8")
+        assert self._paths(tmp_path, content) == ["Bj\u00f6rk.mp3"]
+
+    def test_windows_encoding(self, tmp_path):
+        content = "#EXTM3U\nBj\u00f6rk \u2019n.mp3\n".encode("cp1252")
+        assert self._paths(tmp_path, content) == ["Bj\u00f6rk \u2019n.mp3"]
