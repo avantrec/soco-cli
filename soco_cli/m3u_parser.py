@@ -7,7 +7,7 @@
 
 from typing import List, Union
 
-from soco_cli.utils import error_report
+from soco_cli.utils import error_report, read_text_lines
 
 
 class Track:
@@ -27,32 +27,32 @@ class Track:
 
 
 def parse_m3u(m3u_file: str) -> List[Track]:
-    with open(m3u_file, "r") as infile:
-        # Parse file contents. Files with an M3U/M3U8 extension must follow conventions.
-        if m3u_file.lower().endswith(".m3u") or m3u_file.lower().endswith(".m3u8"):
-            line = infile.readline()
-            if not line.startswith("#EXTM3U"):
-                error_report("File '{}' lacks '#EXTM3U' as first line".format(m3u_file))
-                return []
+    lines = read_text_lines(m3u_file)
 
-        playlist = []
-        song = Track(None, None, None)
-        for line in infile:
-            line = line.strip()
-            if line.startswith("#EXTINF:"):
-                # pull length and title from #EXTINF line; a malformed
-                # line without a comma keeps its length and has no title
-                # instead of crashing the whole playlist parse
-                length, separator, title = line[len("#EXTINF:") :].partition(",")
-                song = Track(length or None, title if separator else None, None)
-            elif line.startswith("#"):
-                # Comment line
-                pass
-            elif len(line) != 0:
-                # pull song path from all other, non-blank lines
-                song.path = line
-                playlist.append(song)
-                # reset the song variable so it doesn't use the same EXTINF more than once
-                song = Track(None, None, None)
+    # Files with an M3U/M3U8 extension must follow conventions
+    if m3u_file.lower().endswith((".m3u", ".m3u8")):
+        if not lines or not lines[0].startswith("#EXTM3U"):
+            error_report("File '{}' lacks '#EXTM3U' as first line".format(m3u_file))
+            return []
 
-        return playlist
+    playlist = []
+    song = Track(None, None, None)
+    for line in lines:
+        line = line.strip()
+        if line.startswith("#EXTINF:"):
+            # pull length and title from #EXTINF line; a malformed
+            # line without a comma keeps its length and has no title
+            # instead of crashing the whole playlist parse
+            length, separator, title = line[len("#EXTINF:") :].partition(",")
+            song = Track(length or None, title if separator else None, None)
+        elif line.startswith("#"):
+            # Comment line
+            pass
+        elif len(line) != 0:
+            # pull song path from all other, non-blank lines
+            song.path = line
+            playlist.append(song)
+            # reset the song variable so it doesn't use the same EXTINF more than once
+            song = Track(None, None, None)
+
+    return playlist

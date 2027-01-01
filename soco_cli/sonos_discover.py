@@ -111,6 +111,9 @@ def main():
         speaker_list.print()
         if saved:
             print("Saved speaker data at: {}\n".format(speaker_list.save_pathname))
+        elif speaker_list.speakers:
+            # The reason has been printed
+            exit(1)
         else:
             print("No speakers discovered. No cache data saved or overwritten.")
     except Exception as e:

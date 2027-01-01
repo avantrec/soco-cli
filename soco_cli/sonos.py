@@ -192,10 +192,12 @@ def main():
         if am.save_aliases_to_file(args.save_aliases):
             print("Saved shell aliases to '{}'".format(args.save_aliases), flush=True)
         else:
-            print(
-                "Failed to save shell aliases to '{}'".format(args.save_aliases),
-                flush=True,
+            error_report(
+                "Failed to save shell aliases to '{}': {}".format(
+                    args.save_aliases, am.last_error
+                )
             )
+            exit(1)
         exit(0)
 
     if args.load_aliases:
@@ -207,10 +209,12 @@ def main():
                 flush=True,
             )
         else:
-            print(
-                "Failed to load shell aliases from '{}'".format(args.load_aliases),
-                flush=True,
+            error_report(
+                "Failed to load shell aliases from '{}': {}".format(
+                    args.load_aliases, am.last_error
+                )
             )
+            exit(1)
         exit(0)
 
     if args.overwrite_aliases:
@@ -223,10 +227,12 @@ def main():
                 flush=True,
             )
         else:
-            print(
-                "Failed to load shell aliases from '{}'".format(args.overwrite_aliases),
-                flush=True,
+            error_report(
+                "Failed to load shell aliases from '{}': {}".format(
+                    args.overwrite_aliases, am.last_error
+                )
             )
+            exit(1)
         exit(0)
 
     if len(args.parameters) == 0 and not args.interactive:

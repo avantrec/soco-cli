@@ -17,6 +17,8 @@ Resolution order:
 import logging
 import os
 import platform
+import shutil
+import threading
 from typing import Mapping, Optional
 
 APP_DIR_NAME = "soco-cli"
@@ -80,6 +82,26 @@ def ensure_config_dir(directory: Optional[str] = None) -> bool:
     except OSError as e:
         logging.info("Failed to create directory '{}': {}".format(directory, e))
         return False
+
+
+def write_file(pathname: str, data: bytes) -> None:
+    """
+    Write a file, replacing any existing one in a single step, so that it's
+    never incomplete. If it's a symbolic link, the file it links to is replaced.
+    """
+    pathname = os.path.realpath(pathname)
+    # Not created using 'tempfile', as only this user could read the file
+    temporary = "{}.{}-{}.tmp".format(pathname, os.getpid(), threading.get_ident())
+    try:
+        with open(temporary, "wb") as f:
+            f.write(data)
+        if os.path.exists(pathname):
+            shutil.copymode(pathname, temporary)
+        os.replace(temporary, pathname)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+        raise
 
 
 CONFIG_DIR = get_config_dir()

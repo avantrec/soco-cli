@@ -10,7 +10,7 @@ from collections import namedtuple
 import soco  # type: ignore
 import tabulate  # type: ignore
 
-from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir, write_file
 from soco_cli.match_speaker_names import speaker_name_matches
 
 # Type for holding speaker details
@@ -199,22 +199,41 @@ class Speakers:
         self._subnets = subnets
 
     def save(self):
-        """Saves the speaker list as a pickle file."""
-        if self._speakers:
-            ensure_config_dir(self._save_directory)
-            with open(self.save_pathname, "wb") as f:
-                pickle.dump(self._speakers, f)
-            return True
-        return False
+        """
+        Saves the speaker list as a pickle file. Returns False if there are no
+        speakers, or if the file can't be written: the list can still be used.
+        """
+        if not self._speakers:
+            return False
+        ensure_config_dir(self._save_directory)
+        try:
+            write_file(self.save_pathname, pickle.dumps(self._speakers))
+        except OSError as e:
+            print(
+                "Warning: can't save the local speaker list: {}".format(e),
+                file=sys.stderr,
+                flush=True,
+            )
+            return False
+        return True
 
     def load(self):
         """Loads a saved speaker list"""
         if os.path.exists(self.save_pathname):
             try:
                 with open(self.save_pathname, "rb") as f:
-                    self._speakers = pickle.load(f)
-            except:
+                    speakers = pickle.load(f)
+            except Exception as e:
+                logging.info("Can't load the local speaker list: {}".format(e))
                 return False
+            if (
+                not isinstance(speakers, list)
+                or not speakers
+                or not all(isinstance(speaker, SonosDevice) for speaker in speakers)
+            ):
+                logging.info("Invalid local speaker list")
+                return False
+            self._speakers = speakers
             return True
         return False
 
@@ -282,9 +301,10 @@ class Speakers:
     def discover(self):
         """
         Discover the Sonos speakers on the network(s) to which
-        this host is attached.
+        this host is attached. The present list is kept until this is
+        complete, or if it fails.
         """
-        self.clear()
+        speakers = []
         devices = None
         if not (self._subnets_arg and not self.subnets):
             devices = soco.discovery.scan_network(
@@ -305,7 +325,8 @@ class Speakers:
                     device.ip_address, getattr(device, "port", DEFAULT_PORT)
                 )
                 if speaker_data is not None:
-                    self._speakers.append(speaker_data)
+                    speakers.append(speaker_data)
+        self._speakers = speakers
 
     def find(self, speaker_name, require_visible=True):
         """Find a speaker by name and return its SoCo object."""
@@ -352,7 +373,7 @@ class Speakers:
     def get_all_speaker_names(self, include_invisible=False):
         soco_speaker_names = []
         for speaker in self._speakers:
-            if speaker.is_visible:
+            if speaker.is_visible or include_invisible:
                 soco_speaker_names.append(speaker.speaker_name)
         soco_speaker_names.sort()
         return soco_speaker_names

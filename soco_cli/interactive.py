@@ -181,6 +181,13 @@ def interactive_loop(
     while True:
         # Catch all exceptions raised in the input loop
         try:
+            # A speaker named in a command is never kept for the next line,
+            # however the command ended
+            if temp_active_speaker:
+                temp_active_speaker = False
+                speaker = None
+                speaker_name = None
+
             if speaker_name and speaker:
                 prompt = (root_prompt + " [{}] > ").format(speaker_name)
             else:
@@ -190,7 +197,19 @@ def interactive_loop(
             if single_keystroke:
                 prompt = prompt.replace(">", ">>")
                 print(prompt, flush=True, end="")
-                command_line = get_keystroke()
+                try:
+                    command_line = get_keystroke()
+                except UnicodeDecodeError:
+                    # E.g., the arrow keys on Windows
+                    print()
+                    continue
+                except Exception as e:
+                    print("\nError: can't read single keystrokes: {}".format(e))
+                    single_keystroke = False
+                    set_single_keystroke(False)
+                    continue
+                if command_line == "":
+                    return _end_of_input()
                 # Handle Windows CTRL-C; disable exit
                 if command_line == "\x03":
                     logging.info("Windows CTRL-C received ... prevent exit")
@@ -206,7 +225,17 @@ def interactive_loop(
 
             # Normal input handling
             else:
-                command_line = input(prompt)
+                try:
+                    command_line = input(prompt)
+                except EOFError:
+                    return _end_of_input()
+                except UnicodeDecodeError as e:
+                    print("Error: {}".format(e))
+                    continue
+                except Exception as e:
+                    # Trying again would fail in the same way, endlessly
+                    print("\nError: can't read input: {}".format(e))
+                    return _end_of_input()
             if command_line == "":
                 continue
 
@@ -313,6 +342,7 @@ def interactive_loop(
                             use_local_speaker_list=use_local_speaker_list
                         )[speaker_number - 1]
                         speaker = get_speaker(speaker_name, use_local_speaker_list)
+                        temp_active_speaker = False
                         logging.info("{} : {}".format(speaker, speaker_name))
                     else:
                         print(
@@ -372,6 +402,7 @@ def interactive_loop(
                         logging.info("No active speaker state to pop ... ignored")
                         continue
                     logging.info("Popping the saved speaker state")
+                    temp_active_speaker = False
                     if saved_speaker:
                         speaker = saved_speaker
                         speaker_name = speaker.player_name
@@ -457,6 +488,7 @@ def interactive_loop(
                                 )
                                 speaker = new_speaker
                                 speaker_name = speaker.player_name
+                                temp_active_speaker = False
                             continue
                     except IndexError:
                         # No speaker name given
@@ -492,6 +524,7 @@ def interactive_loop(
                                 "Error: no action or arguments supplied for speaker"
                                 " '{}'".format(speaker.player_name)
                             )
+                            speaker = None
                             continue
 
                         # Temporarily establish an active speaker
@@ -550,12 +583,34 @@ def interactive_loop(
                         temp_active_speaker = False
                         speaker = None
                         speaker_name = None
-                except:
-                    print("Error: Invalid command")
+                except (Exception, SystemExit) as e:
+                    _print_exception(e)
+                    if temp_active_speaker:
+                        temp_active_speaker = False
+                        speaker = None
+                        speaker_name = None
 
-        # Catch all exceptions in the interactive loop
-        except:
+        # On Windows, input() raises this after CTRL-C has been handled
+        except KeyboardInterrupt:
             continue
+
+        # Catch all other exceptions in the interactive loop
+        except (Exception, SystemExit) as e:
+            _print_exception(e)
+
+
+def _end_of_input() -> bool:
+    """End the shell after CTRL-D, or when there's no more piped input."""
+    logging.info("End of input: exiting interactive mode")
+    print()
+    _save_readline_history()
+    return True
+
+
+def _print_exception(exception: BaseException) -> None:
+    logging.info("Exception: {!r}".format(exception))
+    # Some exceptions don't have a message
+    print("Error: {}".format(str(exception) or type(exception).__name__))
 
 
 SHELL_COMMANDS = [
@@ -648,7 +703,7 @@ This is SoCo-CLI interactive mode. Interactive commands are as follows:
                  : Check whether an update is available
     'docs'       :  Print a link to the online documentation.
     'exec'       :  Run a shell command, e.g.: 'exec ls -l'.
-    'exit'       :  Exit the shell.
+    'exit'       :  Exit the shell. (Also CTRL-D, except on Windows.)
     'help'       :  Show this help message (available shell commands).
     'pop'        :  Restore saved active speaker state.
     'push'       :  Save the current active speaker, and unset the active

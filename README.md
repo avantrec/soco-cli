@@ -343,7 +343,7 @@ Multiple files can be played in sequence by providing multiple audio file names 
 
 ### Local Playlists (M3U Files)
 
-The `play_m3u` (or `play_local_m3u`) action will play a local filesystem playlist in M3U (or M3U8) format. Files in the playlist should be available on the local filesystem; any that are not will be skipped. Simple lists of audio files in non-M3U format can also be supplied. Comments can be inserted in the file by prefixing each comment line with `#`.
+The `play_m3u` (or `play_local_m3u`) action will play a local filesystem playlist in M3U (or M3U8) format. Files in the playlist should be available on the local filesystem; any that are not will be skipped, and it's an error if none of them can be played. Simple lists of audio files in non-M3U format can also be supplied. Comments can be inserted in the file by prefixing each comment line with `#`.
 
 There are options to print the track filenames as they are played, to shuffle the playlist, and to select a single random track from the playlist. There is also an **interactive mode** option, which allows (N)ext track, (P)ause playback, and (R)esume playback, while the playlist is being played.
 
@@ -981,7 +981,7 @@ This is SoCo-CLI interactive mode. Interactive commands are as follows:
                  : Check whether an update is available
     'docs'       :  Print a link to the online documentation.
     'exec'       :  Run a shell command, e.g.: 'exec ls -l'.
-    'exit'       :  Exit the shell.
+    'exit'       :  Exit the shell. (Also CTRL-D, except on Windows.)
     'help'       :  Show this help message (available shell commands).
     'pop'        :  Restore saved active speaker state.
     'push'       :  Save the current active speaker, and unset the active
@@ -1094,7 +1094,7 @@ sonos --load-aliases <filename>
 sonos --overwrite-aliases <filename>
 ```
 
-Aliases can be exported to, and loaded from, plain text files using the command line options above. The command will terminate once the file operation is complete. Option `save-aliases` will export the current aliases to the supplied filename; `load-aliases` will load a list of aliases and merge them with the current list (overwriting any duplicate alias names); `overwrite-aliases` will overwrite all current aliases with the list from the file.
+Aliases can be exported to, and loaded from, plain text files using the command line options above. The command will terminate once the file operation is complete. Option `save-aliases` will export the current aliases to the supplied filename; `load-aliases` will load a list of aliases and merge them with the current list (overwriting any duplicate alias names); `overwrite-aliases` will overwrite all current aliases with the list from the file. Nothing is changed if there are no aliases to save or load; this is reported as an error.
 
 The alias file format consists of lines containing `<alias_name> = <alias actions>`, e.g:
 
@@ -1215,6 +1215,8 @@ INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 
 By default, the server listens for incoming requests on **port 8000**. This can be changed using the **`--port (or -p)`** command line option (e.g., `sonos-http-api-server -p 51000`). The listen port must be available, otherwise the server will terminate with an error.
 
+The server accepts requests from any computer that can reach it, and it has **no authentication**: anyone on your network can control your speakers, and list the names of audio files in directories on the server. To only accept requests from the computer on which it's running, use the **`--host`** option: `sonos-http-api-server --host 127.0.0.1`. To only listen on one of the computer's network interfaces, supply that interface's IP address. The default is `0.0.0.0` (all interfaces).
+
 If accessing the HTTP server from another machine on the network, make sure that your firewall allows incoming TCP requests on your chosen port.
 
 For each request, the server will report the equivalent `sonos` command line (if applicable), execute the sonos command, and report the exit code/error, followed by the URL requested and the HTTP response code, e.g.:
@@ -1230,7 +1232,7 @@ The server will continue running until stopped using CTRL-C (etc.).
 
 ### Using the Local Speaker Cache
 
-To use the local speaker cache file instead of speaker discovery, start the HTTP API server with the `--use-local-speaker-list` or `-l` command line option.
+To use the local speaker cache file instead of speaker discovery, start the HTTP API server with the `--use-local-speaker-list` or `-l` command line option. If there's no cache file, the speakers are discovered and saved when the server starts.
 
 When using this option, it's also possible to supply a `--subnets` command line specification, which will be used in the event of a `/rediscover` operation. The use of this option is described in the usage guide for `sonos-discover`.
 
@@ -1458,6 +1460,8 @@ To list the available speakers, use the `/speakers` endpoint, e.g.: `http://192.
 ### Rediscovering Speakers
 
 If the configuration of your speakers changes in some way (e.g., if speakers are renamed or if there are IP address changes), the server can be instructed to reload its speaker data using the `/rediscover` endpoint, e.g.: `http://192.168.0.100:8000/rediscover`. The returned JSON string will list the speakers discovered.
+
+If discovery fails, e.g., because there's no network connection, both endpoints return an empty list of speakers, and an `error_msg`.
 
 If using the local speaker cache option, the speaker cache file will be overwritten with the new discovery results.
 
