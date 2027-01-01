@@ -943,7 +943,7 @@ This is SoCo-CLI interactive mode. Interactive commands are as follows:
                  : Check whether an update is available
     'docs'       :  Print a link to the online documentation.
     'exec'       :  Run a shell command, e.g.: 'exec ls -l'.
-    'exit'       :  Exit the shell.
+    'exit'       :  Exit the shell. (Also CTRL-D, except on Windows.)
     'help'       :  Show this help message (available shell commands).
     'pop'        :  Restore saved active speaker state.
     'push'       :  Save the current active speaker, and unset the active

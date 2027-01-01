@@ -7,6 +7,13 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
           - Fix 'play_from_queue last_added' failing after adding an item as
             'next' when the queue was empty
           - Fix 'loop_to_start' in the interactive shell
+          - Fix the interactive shell running endlessly when its input ends, e.g.,
+            when commands are piped to it. CTRL-D now exits the shell
+          - Fix the interactive shell sometimes keeping a speaker that was only
+            named for one command as the active speaker, e.g., after an error or
+            CTRL-C
+          - The interactive shell shows the cause of unexpected errors, instead
+            of 'Invalid command' or nothing
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
           - Action names ignore case everywhere, including in the HTTP API
