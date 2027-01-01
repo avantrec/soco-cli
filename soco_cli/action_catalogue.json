@@ -1892,7 +1892,7 @@
       "aliases": [],
       "blocking": false,
       "category": "Speaker and Sonos System Information",
-      "description": "Prints a table of information about all speakers in the system.",
+      "description": "`sysinfo`: Prints a table of information about all speakers in the system. `sysinfo serial`: As above, but also includes the serial number of each device. (A serial number contains the device's MAC address, so consider this before sharing the output.)",
       "destructive": "never",
       "name": "sysinfo",
       "sequence_only": false

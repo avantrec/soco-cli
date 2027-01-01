@@ -96,14 +96,18 @@ def collect_speakers(device):
             "hardware_version": sco.speaker_info["hardware_version"],
             "software_version": sco.speaker_info["software_version"],
             "display_version": sco.speaker_info["display_version"],
+            "serial_number": sco.speaker_info.get("serial_number"),
         })
 
     speakers.sort(key=lambda details: (details["name"], details["ip_address"]))
     return speakers, errors
 
 
-def speaker_to_dict(details):
-    """The JSON output for one of the speakers from collect_speakers()."""
+def speaker_to_dict(details, serial=False):
+    """
+    The JSON output for one of the speakers from collect_speakers(), with its
+    serial number if requested.
+    """
     result = {}
     for field in [
         "name",
@@ -125,10 +129,16 @@ def speaker_to_dict(details):
         result[field] = value
     if result["mute"] is not None:
         result["mute"] = result["mute"] == "On"
+    if serial:
+        result["serial_number"] = details.get("serial_number")
     return result
 
 
-def print_speaker_table(device):
+def print_speaker_table(device, serial=False):
+    """
+    Serial numbers are only included if requested: they identify the devices,
+    and the table can be shared, e.g., when reporting a problem.
+    """
     all_speakers, errors = collect_speakers(device)
     details = [s for s in all_speakers if "model_number" in s]
     models = {s["model_number"] for s in details}
@@ -149,6 +159,11 @@ def print_speaker_table(device):
         ]
         for s in details
     ]
+    table_headers = list(headers)
+    if serial:
+        table_headers.append("Serial No.")
+        for row, s in zip(speakers, details):
+            row.append(s["serial_number"])
 
     # Print the date and time
     print()
@@ -161,7 +176,7 @@ def print_speaker_table(device):
 
     # Print the speaker information table in a nice format
     print()
-    print(tabulate.tabulate(speakers, headers, numalign="center"))
+    print(tabulate.tabulate(speakers, table_headers, numalign="center"))
 
     # Print the list of unique model numbers
     print("\nSonos model numbers present:", end="")

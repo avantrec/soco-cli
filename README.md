@@ -710,6 +710,7 @@ The actions below search the Sonos Music library.
 - **`status_light` (or `light`)**: Returns the state of the speaker's status light, 'on' or 'off'.
 - **`status_light <on|off>` (or `light`)**: Switch the speaker's status light on or off.
 - **`sysinfo`**: Prints a table of information about all speakers in the system.
+- **`sysinfo serial`**: As above, but also includes the serial number of each device. (A serial number contains the device's MAC address, so consider this before sharing the output.)
 - **`update <nowait>`**: Updates the speaker's software, if an update is available. Only the target speaker is updated. By default, waits for the update to complete, showing its progress (S2 speakers only), and then confirms the speaker's new software version; this can take several minutes. Use `nowait` to start the update and return immediately. Requires SoCo v0.33.0 or later.
 - **`update_status <cached>`**: Shows the speaker's installed software version, the latest version available for it, and whether an update is available. Use `cached` to use the update information the speaker already has, instead of asking the Sonos update server for the latest. Requires SoCo v0.33.0 or later.
 - **`zones` (or `visible_zones`, `rooms`, `visible_rooms`)**: Prints a simple list of comma separated visible zone/room names, each in double quotes.
@@ -922,7 +923,7 @@ Durations are in seconds unless stated otherwise, and settings that are on or of
 | `battery` | `health`, `level`, `temperature`, `power_source` |
 | `update_status` | `installed_version`, `latest_version`, `update_available` |
 | `info` | The same names and values as in the normal output |
-| `sysinfo` | List of `name`, `ip_address`, `visible`, `coordinator`, `volume`, `mute`, `state`, `model_name`, `model_number`, `hardware_version`, `software_version`, `display_version` |
+| `sysinfo` | List of `name`, `ip_address`, `visible`, `coordinator`, `volume`, `mute`, `state`, `model_name`, `model_number`, `hardware_version`, `software_version`, `display_version`. Also `serial_number`, with `sysinfo serial` |
 | `track` | `state`, `type`, `title`, `artist`, `album`, `channel`, `position`, `duration`, `elapsed`, `uri`, `album_art` |
 | `announce_all`, `_all_ announce` | List of `speaker`, `status` (`played`, `skipped` or `failed`), `message` |
 

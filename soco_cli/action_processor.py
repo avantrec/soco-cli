@@ -2210,15 +2210,19 @@ def list_libraries(speaker, action, args, soco_function, use_local_speaker_list)
     return True
 
 
-@zero_parameters
+@zero_or_one_parameter
 def system_info(speaker, action, args, soco_function, use_local_speaker_list):
+    serial = len(args) == 1
+    if serial and args[0].lower() != "serial":
+        parameter_type_error(action, "serial")
+        return False
     if json_mode():
         speakers, errors = collect_speakers(speaker)
         for error in errors:
             print(error, file=sys.stderr, flush=True)
-        report([speaker_to_dict(details) for details in speakers])
+        report([speaker_to_dict(details, serial) for details in speakers])
         return True
-    print_speaker_table(speaker)
+    print_speaker_table(speaker, serial)
     return True
 
 

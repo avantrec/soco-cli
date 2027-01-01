@@ -12,6 +12,7 @@ v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             of the daily update) and 'add_library_share' (for shared folders
             that don't need a password)
           - New 'features' action, to list a speaker's hardware features
+          - 'sysinfo serial' includes the serial number of each device
           - 'play_favourite' plays each favourite the right way for its type.
             Single tracks are now added to the queue, as albums are, and
             shortcuts are refused with a clear error
