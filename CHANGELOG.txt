@@ -39,6 +39,9 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
             order mark, or in an older Windows encoding
           - Saved aliases that can't be read are reported, and the file is
             renamed, instead of being silently replaced
+          - '--check-for-update' no longer offers an earlier version as an update
+            to a development version, and reports an error if it can't find the
+            latest version
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
           - Action names ignore case everywhere, including in the HTTP API

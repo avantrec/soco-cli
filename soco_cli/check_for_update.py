@@ -1,7 +1,8 @@
 """Checks GitHub for a later version of SoCo-CLI"""
 
 import logging
-from typing import Union
+import re
+from typing import List, Union
 from urllib.request import urlopen
 
 from soco_cli.__init__ import __version__  # type: ignore
@@ -14,42 +15,57 @@ init_file_url = (
 
 def get_latest_version() -> Union[str, None]:
     try:
-        file = urlopen(init_file_url, timeout=3.0)
+        with urlopen(init_file_url, timeout=3.0) as file:
+            lines = [line.decode("utf-8") for line in file]
     except Exception as e:
         error_report(
             "Unable to get latest version information from GitHub: {}".format(e)
         )
         return None
 
-    for line in file:
-        decoded_line = line.decode("utf-8")
-        if "__version__" in decoded_line:
+    for line in lines:
+        if "__version__" in line:
             latest_version = (
-                decoded_line.replace("__version__ = ", "")
-                .replace('"', "")
-                .replace("\n", "")
+                line.replace("__version__ = ", "").replace('"', "").replace("\n", "")
             )
             logging.info("Latest version is v{}".format(latest_version))
-            break
-    else:
-        logging.info("Unable to find latest version")
-        return None
+            return latest_version
 
-    return latest_version
+    error_report("Unable to find the latest version in the information from GitHub")
+    return None
+
+
+def _version_numbers(version: str) -> List[int]:
+    """The numbers in a version, for comparison: '0.7.10' is after '0.7.9'."""
+    match = re.match(r"\d+(\.\d+)*", version)
+    numbers = [int(n) for n in match.group().split(".")] if match else []
+    while numbers and numbers[-1] == 0:  # '1.0' is the same as '1.0.0'
+        numbers.pop()
+    return numbers
 
 
 def print_update_status() -> bool:
     latest_version = get_latest_version()
-    if latest_version is not None:
-        if __version__ == latest_version:
-            print("SoCo-CLI is up to date")
-        else:
-            print("An update is available: v" + latest_version)
-        return True
-    return False
+    if latest_version is None:
+        return False
+    installed = _version_numbers(__version__)
+    latest = _version_numbers(latest_version)
+    if latest > installed:
+        print("An update is available: v" + latest_version)
+    elif latest < installed:
+        print(
+            "SoCo-CLI is up to date (v{} is later than the latest release, v{})".format(
+                __version__, latest_version
+            )
+        )
+    else:
+        print("SoCo-CLI is up to date")
+    return True
 
 
 def update_available() -> bool:
-    if __version__ == get_latest_version():
+    """Returns False if the latest version can't be found."""
+    latest_version = get_latest_version()
+    if latest_version is None:
         return False
-    return True
+    return _version_numbers(latest_version) > _version_numbers(__version__)
