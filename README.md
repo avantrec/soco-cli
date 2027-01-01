@@ -1192,7 +1192,7 @@ The server will continue running until stopped using CTRL-C (etc.).
 
 ### Using the Local Speaker Cache
 
-To use the local speaker cache file instead of speaker discovery, start the HTTP API server with the `--use-local-speaker-list` or `-l` command line option.
+To use the local speaker cache file instead of speaker discovery, start the HTTP API server with the `--use-local-speaker-list` or `-l` command line option. If there's no cache file, the speakers are discovered and saved when the server starts.
 
 When using this option, it's also possible to supply a `--subnets` command line specification, which will be used in the event of a `/rediscover` operation. The use of this option is described in the usage guide for `sonos-discover`.
 

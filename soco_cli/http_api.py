@@ -26,6 +26,7 @@ from soco_cli.api import get_all_speaker_names
 from soco_cli.api import get_soco_object as get_speaker
 from soco_cli.api import rescan_speakers
 from soco_cli.api import run_command as sc_run
+from soco_cli.api import use_local_speakers
 from soco_cli.async_ops import ActiveAsyncOps
 from soco_cli.json_output import refused_message
 from soco_cli.macros import (
@@ -216,13 +217,19 @@ def speakers() -> Dict:
     return {"speakers": speakers}
 
 
+def _discover_local_speakers() -> None:
+    SPEAKER_LIST.discover()
+    if SPEAKER_LIST.save():
+        print(PREFIX + "Saved new local speaker list")
+    # Actions must use the same list
+    use_local_speakers(SPEAKER_LIST)
+
+
 @sc_app.get("/rediscover")
 def rediscover() -> Dict:
     try:
         if USE_LOCAL:
-            SPEAKER_LIST.discover()
-            SPEAKER_LIST.save()
-            print(PREFIX + "Saved new local speaker list")
+            _discover_local_speakers()
             speakers = SPEAKER_LIST.get_all_speaker_names()
         else:
             rescan_speakers(timeout=2.0)
@@ -679,8 +686,15 @@ def main() -> None:
     try:
         print(PREFIX + "Loading speakers ... ", end="", flush=True)
         if USE_LOCAL:
-            SPEAKER_LIST.load()
-            print(SPEAKER_LIST.get_all_speaker_names())
+            try:
+                if SPEAKER_LIST.load():
+                    use_local_speakers(SPEAKER_LIST)
+                else:
+                    print("no local speaker list ... discovering", flush=True)
+                    _discover_local_speakers()
+                print(SPEAKER_LIST.get_all_speaker_names())
+            except Exception as e:
+                print(PREFIX + "Discovery failed: {}: try '/rediscover'".format(e))
         else:
             try:
                 # This forces speaker discovery

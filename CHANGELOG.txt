@@ -42,6 +42,12 @@ v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of 
           - '--check-for-update' no longer offers an earlier version as an update
             to a development version, and reports an error if it can't find the
             latest version
+          - Fix '/rediscover' not affecting the speakers used by actions, in the
+            HTTP API server with option '-l', until the server was restarted. If
+            there's no local speaker list, it's now created when the server starts
+          - Local speaker lists: keep the present speakers if discovery fails,
+            rediscover the speakers if the file's contents are invalid, and carry
+            on with a warning if the file can't be written
           - Clearer error messages, e.g., for invalid times in 'seek_forward' and
             'seek_back', and when playing from an empty queue
           - Action names ignore case everywhere, including in the HTTP API

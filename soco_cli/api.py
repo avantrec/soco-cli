@@ -456,6 +456,13 @@ def _check_for_speaker_cache() -> None:
 speaker_list_set = False
 
 
+def use_local_speakers(speakers: Speakers) -> None:
+    """Use this speaker list whenever the local speaker list is needed."""
+    global speaker_list_set
+    set_speaker_list(speakers)
+    speaker_list_set = True
+
+
 def _setup_local_speaker_list() -> None:
     global speaker_list_set
     if not speaker_list_set:

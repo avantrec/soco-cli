@@ -3,11 +3,10 @@
 import logging
 import pickle
 import sys
-import tempfile
-from os import path, remove, replace
+from os import path, replace
 from typing import List, Tuple, Union
 
-from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir, write_file
 from soco_cli.utils import read_text_lines
 
 ALIAS_FILE = path.join(CONFIG_DIR, "aliases.pickle")
@@ -53,20 +52,7 @@ class AliasManager:
     def save_aliases(self) -> None:
         logging.info("Saving aliases")
         ensure_config_dir(CONFIG_DIR)
-        data = pickle.dumps(self._aliases)
-        # Replace the file in one step, so that it's never left incomplete. If
-        # it's a symbolic link, replace the file that it links to.
-        alias_file = path.realpath(ALIAS_FILE)
-        descriptor, temporary = tempfile.mkstemp(
-            dir=path.dirname(alias_file), prefix="aliases-"
-        )
-        try:
-            with open(descriptor, "wb") as f:
-                f.write(data)
-            replace(temporary, alias_file)
-        except BaseException:
-            remove(temporary)
-            raise
+        write_file(ALIAS_FILE, pickle.dumps(self._aliases))
 
     def load_aliases(self) -> None:
         logging.info("Reading aliases")
