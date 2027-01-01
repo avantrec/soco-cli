@@ -96,9 +96,9 @@ def test_env_override_expands_user(home, monkeypatch):
     monkeypatch.setenv("HOME", home)
     monkeypatch.setenv("USERPROFILE", home)
     env = {"SOCO_CLI_CONFIG_DIR": "~/custom"}
-    assert get_config_dir(system="Linux", home=home, environ=env) == os.path.join(
-        home, "custom"
-    )
+    config_dir = get_config_dir(system="Linux", home=home, environ=env)
+    # On Windows, the '/' is kept, which is also valid there
+    assert os.path.normpath(config_dir) == os.path.join(home, "custom")
 
 
 def test_ensure_config_dir_creates_nested(tmp_path):
