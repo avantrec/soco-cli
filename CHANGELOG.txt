@@ -1,3 +1,4 @@
+v0.7.3    -
 v0.7.2    - Fix 'list_all_playlist_tracks' only listing the first 100 tracks of each
             playlist
           - 'alarms' and 'alarms_spec' now show names such as 'R&B' correctly,
