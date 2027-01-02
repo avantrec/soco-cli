@@ -112,7 +112,7 @@ def test_encoded_paths_and_urls_can_have_more_parameters(parameters, path, expec
 def test_async_actions_split_in_the_same_way(parameters, monkeypatch):
     commands = []
 
-    def popen(command):
+    def popen(command, **_):
         commands.append(command[command.index("--") + 2 :])
         return MagicMock(pid=1)
 

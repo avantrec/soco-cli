@@ -11,12 +11,22 @@ import json
 import logging
 import shlex
 import sys
-from os import scandir
+from contextlib import asynccontextmanager
+from io import TextIOWrapper
+from os import environ, scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
 from threading import Lock
-from typing import Any, Dict, List, Mapping, Optional, Tuple  # noqa: F401
+from typing import (  # noqa: F401
+    Any,
+    AsyncIterator,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+)
 from urllib.parse import unquote
 
 import uvicorn  # type: ignore
@@ -31,6 +41,7 @@ from soco_cli.api import use_local_speakers
 from soco_cli.async_ops import ActiveAsyncOps
 from soco_cli.json_output import refused_message
 from soco_cli.macros import (
+    MAX_ARGUMENTS,
     load_macros,
     quote_if_contains_space,
     substitute_speaker_ips,
@@ -96,7 +107,23 @@ ASYNC_OPS = ActiveAsyncOps()
 ASYNC_LOCK = Lock()
 
 
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """
+    Stop the background processes when the server stops. They don't receive its
+    signal if it isn't from a terminal, e.g., if it's from a service manager.
+    """
+    yield
+    with ASYNC_LOCK:
+        count = ASYNC_OPS.stop_all_processes()
+    if count:
+        message = "Stopped {} background process(es)".format(count)
+        # The server can exit without flushing its output
+        print(PREFIX + message, flush=True)
+
+
 sc_app = FastAPI(
+    lifespan=_lifespan,
     title="SoCo-CLI HTTP API Server",
     description="**Use this interface to review and test SoCo-CLI's HTTP API**",
     version=version,
@@ -125,6 +152,29 @@ def _sonos_argv(
         + ["--"]
         + parameters
     )
+
+
+def _sonos_environment(captured: bool = False) -> Dict[str, str]:
+    """
+    The environment variables for a 'sonos' command. Its output must never fail
+    because of its encoding, and the output that's returned is always UTF-8.
+    """
+    environment = dict(environ)
+    if captured:
+        environment["PYTHONIOENCODING"] = "utf-8:backslashreplace"
+    else:
+        environment.setdefault("PYTHONIOENCODING", ":backslashreplace")
+    return environment
+
+
+def _allow_any_output() -> None:
+    """
+    Escape any characters that the server's output can't show, e.g., on Windows
+    if it goes to a file. Otherwise, printing them makes a request fail.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
 
 
 def _count_options(macro: str) -> int:
@@ -183,7 +233,7 @@ def command_core(
                 )
                 with ASYNC_LOCK:
                     ASYNC_OPS.stop_async_process(address)
-                    proc = Popen(argv)
+                    proc = Popen(argv, env=_sonos_environment())
                     ASYNC_OPS.add_async_pid(address, proc.pid, proc)
                 exit_code = 0
                 error_msg = ""
@@ -283,7 +333,9 @@ def list_audio_files(directory: str) -> List[str]:
         with scandir(directory) as files:
             for file in files:
                 if is_supported_type(file.name):
-                    tracks.append(file.name)
+                    # The name might not be valid UTF-8
+                    name = file.name.encode("utf-8", "surrogateescape")
+                    tracks.append(name.decode("utf-8", "replace"))
     except (OSError, ValueError) as e:
         # Not found, not a directory, not readable, or not a valid name
         print(PREFIX + "Can't list audio files: {}".format(e))
@@ -327,8 +379,10 @@ def cancel_async() -> Dict:
 def _run_macro(request: Request) -> Dict:
     # The URL is '/macro/name/arguments'
     _, macro_name, *args = _url_parts(request.scope)
-    command, result = _process_macro(macro_name, *args)
-    return {"command": command, "result": result}
+    if args and args[-1] == "":  # A trailing slash
+        args.pop()
+    command, result, exit_code = _process_macro(macro_name, *args)
+    return {"command": command, "result": result, "exit_code": exit_code}
 
 
 # As for actions, the arguments are taken from the undecoded URL, and the separate
@@ -509,6 +563,14 @@ def run_macro_12(
     return _run_macro(request)
 
 
+@sc_app.get("/macro/{macro_name}/{args:path}", include_in_schema=False)
+def run_macro_any(macro_name: str, args: str, request: Request) -> Dict:
+    """
+    Handle a trailing slash, and too many arguments.
+    """
+    return _run_macro(request)
+
+
 def _url_parts(scope: Mapping[str, Any]) -> List[str]:
     """
     The parts of a request's URL, given its ASGI scope.
@@ -548,6 +610,10 @@ def _split_parameters(action: str, scope: Mapping[str, Any]) -> List[str]:
 
     if action.startswith(ASYNC_PREFIX):
         action = action[len(ASYNC_PREFIX) :]
+    if parameters and parameters[-1] == "":
+        # A trailing slash is only part of a directory or URL with plain slashes
+        if action not in PATH_ACTIONS or len(parameters) < 2 or "/" in parameters[0]:
+            parameters.pop()
     if len(parameters) < 2 or action not in FILE_ACTIONS | PATH_ACTIONS:
         return parameters
     if "/" in parameters[0]:
@@ -713,6 +779,7 @@ def args_processor() -> None:
 
 
 def main() -> None:
+    _allow_any_output()
     args_processor()
     print(PREFIX + "Starting " + INFO)
 
@@ -760,7 +827,11 @@ def main() -> None:
         exit(1)
 
 
-def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
+def _process_macro(macro_name: str, *args) -> Tuple[str, str, int]:
+    """
+    Run a macro. Returns the command line, its output, and its exit code. For an
+    async macro, the exit code is whether it started.
+    """
     # Check for async prefix
     is_async = macro_name.startswith(ASYNC_PREFIX)
     if is_async:
@@ -772,7 +843,12 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
         print(PREFIX_MACRO + "Processing macro '{}' = '{}'".format(macro_name, macro))
     except KeyError:
         print(PREFIX_MACRO + "macro '{}' not found".format(macro_name))
-        return "", "Error: macro '{}' not found".format(macro_name)
+        return "", "Error: macro '{}' not found".format(macro_name), 1
+
+    if len(args) > MAX_ARGUMENTS:
+        error = "Error: macros take up to {} arguments".format(MAX_ARGUMENTS)
+        print(PREFIX_MACRO + error)
+        return "", error, 1
 
     # Substitute variable arguments
     try:
@@ -780,7 +856,7 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
         option_count = _count_options(macro)
     except ValueError as e:  # E.g., an unbalanced quote
         print(PREFIX_MACRO + "Macro '{}' is invalid: {}".format(macro_name, e))
-        return "", "Error: macro '{}' is invalid: {}".format(macro_name, e)
+        return "", "Error: macro '{}' is invalid: {}".format(macro_name, e), 1
 
     # Finalise the command line
     if USE_LOCAL:
@@ -803,26 +879,28 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
         )
         try:
             with ASYNC_LOCK:
-                proc = Popen(argv)
+                proc = Popen(argv, env=_sonos_environment())
                 ASYNC_OPS.add_pid(proc.pid, proc)
             print(PREFIX_MACRO + "Async macro started with PID {}".format(proc.pid))
-            return sonos_command_line, ""
+            return sonos_command_line, "", 0
         except Exception as e:
             print(PREFIX_MACRO + "Async macro failed: {}".format(e))
-            return sonos_command_line, "Error: {}".format(e)
+            return sonos_command_line, "Error: {}".format(e), 1
     else:
         print(PREFIX_MACRO + "Executing: '" + sonos_command_line + "' in a subprocess")
         try:
-            output = check_output(argv, stderr=STDOUT)
+            output = check_output(
+                argv, stderr=STDOUT, env=_sonos_environment(captured=True)
+            )
             print(PREFIX_MACRO + "Exit code = 0")
-            return sonos_command_line, output.decode("utf-8", "replace").rstrip()
+            return sonos_command_line, output.decode("utf-8", "replace").rstrip(), 0
         except CalledProcessError as exc:
             error = exc.output.decode("utf-8", "replace").rstrip().replace("\n", "; ")
             print(PREFIX_MACRO + "Exit code = {} [{}]".format(exc.returncode, error))
-            return sonos_command_line, error
+            return sonos_command_line, error, exc.returncode
         except Exception as e:
             print(PREFIX_MACRO + "Macro failed: {}".format(e))
-            return sonos_command_line, "Error: {}".format(e)
+            return sonos_command_line, "Error: {}".format(e), 1
 
 
 def _lookup_macro(macro_name: str) -> str:

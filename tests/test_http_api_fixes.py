@@ -1,16 +1,18 @@
 """Tests for bug fixes in the HTTP API server."""
 
+import io
 import itertools
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from subprocess import CalledProcessError
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
 
-from soco_cli import async_ops, http_api
+from soco_cli import async_ops, http_api, macros, utils
 
 
 @pytest.fixture
@@ -70,7 +72,7 @@ def test_generic_macro_arguments_are_not_options(server):
     http_api.MACROS["__"] = "%1 %2 %3"
     server.get("/macro/__/--save_aliases=x/Kitchen/volume")
     (command,) = server.commands
-    assert after_options(command) == ["--save_aliases=x", "Kitchen", "volume"]
+    assert after_options(command) == ["--save_aliases=x", "10.0.0.1", "volume"]
 
 
 def test_macro_definitions_can_start_with_options(server):
@@ -204,3 +206,125 @@ TRACK = "https://music.apple.com/gb/album/x/123?i=456"
 def test_links_keep_their_queries(server, path, expected):
     server.get("/Kitchen/" + path)
     assert server.actions == [[path.split("/")[0]] + expected]
+
+
+# Errors and clean-up
+
+
+def test_output_that_cannot_be_encoded(server, monkeypatch):
+    """E.g., on Windows, if the output goes to a file"""
+    output = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", output)
+    http_api._allow_any_output()
+    response = server.get("/Kitchen/play_fav/%E6%97%A5%E6%9C%AC")
+    assert response.status_code == 200
+    output.flush()
+    assert b"play_fav \\u65e5\\u672c" in output.buffer.getvalue()
+
+
+def test_output_that_cannot_be_configured(monkeypatch):
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys, "stderr", None)
+    http_api._allow_any_output()
+
+
+def test_macro_output_is_utf_8(monkeypatch):
+    """This really runs a command"""
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+    monkeypatch.setattr(http_api, "MACROS", {"any": "127.0.0.1:1 k\u00fcche\u65e5"})
+    monkeypatch.setattr(http_api, "USE_LOCAL", False)
+    monkeypatch.setattr(http_api, "_substitute_speaker_ips", lambda macro: macro)
+    result = TestClient(http_api.sc_app).get("/macro/any").json()["result"]
+    assert "k\u00fcche\u65e5" in result
+
+
+def test_audio_file_names_that_are_not_utf_8(server, monkeypatch):
+    files = MagicMock()
+    files.__enter__.return_value = [SimpleNamespace(name="Bj\udcf6rk.mp3")]
+    monkeypatch.setattr(http_api, "scandir", lambda _: files)
+    response = server.get("/list_audio_files//music")
+    assert response.status_code == 200
+    assert response.json() == ["Bj\ufffdrk.mp3"]
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1252"])
+def test_macro_file_encodings(tmp_path, monkeypatch, encoding):
+    monkeypatch.setattr(utils.locale, "getpreferredencoding", lambda _: "cp1252")
+    path = tmp_path / "macros.txt"
+    path.write_bytes("low = K\u00fcche volume 10\n".encode(encoding))
+    found = {}
+    assert macros.load_macros(found, str(path), log=lambda _: None)
+    assert found["low"] == "K\u00fcche volume 10"
+
+
+def test_indented_comments_and_blank_lines_in_macro_files(tmp_path):
+    path = tmp_path / "macros.txt"
+    path.write_text("  # a = b\n   \n\t\n low = Kitchen volume 10\n")
+    found, lines = {}, []
+    macros.load_macros(found, str(path), log=lines.append)
+    assert set(found) == {"__", "low"}
+    assert not any("Malformed" in line for line in lines)
+
+
+def test_stopping_the_server_stops_background_actions(server):
+    with server:
+        server.get("/Kitchen/async_play_file/a.mp3")
+        operations = http_api.ASYNC_OPS
+        operations.stop_all_processes = MagicMock(return_value=1)
+    operations.stop_all_processes.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("volume/", []),
+        ("volume/30/", ["30"]),
+        ("play_directory//home/me/", ["/home/me/"]),
+        ("play_uri/http://h/stream/", ["http://h/stream/"]),
+    ],
+)
+def test_trailing_slash(server, path, expected):
+    """It's only part of a path or a link"""
+    server.get("/Kitchen/" + path)
+    assert server.actions == [[path.split("/")[0]] + expected]
+
+
+def test_trailing_slash_after_a_macro(server):
+    assert server.get("/macro/vol/").json()["result"] == "done"
+    assert server.get("/macro/vol/5/").json()["result"] == "done"
+    assert [after_options(c) for c in server.commands] == [
+        ["10.0.0.1", "volume"],
+        ["10.0.0.1", "volume", "5"],
+    ]
+
+
+def test_too_many_macro_arguments(server):
+    url = "/macro/vol/" + "/".join(str(i) for i in range(1, 13))
+    assert server.get(url).json()["exit_code"] == 0
+    response = server.get(url + "/13").json()
+    assert response["exit_code"] == 1 and "12 arguments" in response["result"]
+    assert len(server.commands) == 1
+
+
+def test_only_speakers_are_looked_up(server):
+    http_api.MACROS["nap"] = "Kitchen pause : wait 5 : _all_ mute on : loop_for 1m"
+    server.get("/macro/nap")
+    assert server.lookups == ["Kitchen"]
+    server.lookups.clear()
+    http_api.MACROS["now"] = "--json Kitchen track"
+    server.get("/macro/now")
+    assert server.lookups == ["Kitchen"]
+    assert after_options(server.commands[-1]) == ["10.0.0.1", "track"]
+
+
+def test_macro_exit_codes(server, monkeypatch):
+    def exit_code(name):
+        return server.get("/macro/" + name).json()["exit_code"]
+
+    http_api.MACROS["bad"] = 'Kitchen "'
+    assert [exit_code(n) for n in ("vol", "async_vol", "none", "bad")] == [0, 0, 1, 1]
+    failure = CalledProcessError(2, "sonos", output=b"Error: no")
+    monkeypatch.setattr(http_api, "check_output", MagicMock(side_effect=failure))
+    assert exit_code("vol") == 2
+    monkeypatch.setattr(http_api, "Popen", MagicMock(side_effect=OSError("no")))
+    assert exit_code("async_vol") == 1

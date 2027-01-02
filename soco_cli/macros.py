@@ -6,8 +6,24 @@ from typing import Callable, Optional, Tuple
 
 from soco_cli import action_catalogue
 from soco_cli.speakers import speaker_address
+from soco_cli.utils import read_text_lines
 
 PREFIX_MACRO = "SoCo-CLI: Macro: "
+
+# The number of arguments that a macro can use: %1 to %12
+MAX_ARGUMENTS = 12
+
+# These take the place of a speaker name
+NOT_SPEAKERS = [
+    "_all_",
+    "loop",
+    "loop_for",
+    "loop_to_start",
+    "loop_until",
+    "wait",
+    "wait_for",
+    "wait_until",
+]
 
 # The actions with parameters that can be speaker names
 SPEAKER_ACTIONS = [
@@ -37,7 +53,7 @@ def substitute_variables(
     macro: str, args: Tuple[str, ...], log: Callable[[str], None] = print
 ) -> str:
     """Substitute positional parameters with supplied variables."""
-    parameters_list = ["%{}".format(i) for i in range(1, 13)]
+    parameters_list = ["%{}".format(i) for i in range(1, MAX_ARGUMENTS + 1)]
     supplied_parameters = set(parameters_list[: len(args)])
     parameters = set(parameters_list)
     used_parameters = []
@@ -124,8 +140,16 @@ def substitute_speaker_ips(
             takes_speakers = False
             new_macro_list.append(element)
             continue
+        if position == 0 and element.startswith("-"):
+            # An option of the 'sonos' command
+            new_macro_list.append(quote_if_contains_space(element))
+            continue
         is_target = position == 0
         position += 1
+        if is_target and element.lower() in NOT_SPEAKERS:
+            # Looking for a speaker with this name could search the network
+            new_macro_list.append(element)
+            continue
         if not is_target and not takes_speakers:
             entry = action_catalogue.lookup(element) if position == 2 else None
             if entry is not None and entry.name.startswith("if_"):
@@ -162,20 +186,15 @@ def load_macros(
     # Create the 'generic' macro
     macros["__"] = "%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12"
     try:
-        with open(filename, "r") as f:
-            line = f.readline()
-            while line != "":
-                if not line.startswith("#") and line != "\n":
-                    if "=" not in line:
-                        log(
-                            PREFIX_MACRO
-                            + "Malformed macro '{}'... ignored".format(line)
-                        )
-                        log(line.rstrip("\n"))
-                    else:
-                        name, _, value = line.partition("=")
-                        macros[name.strip()] = value.strip()
-                line = f.readline()
+        for line in read_text_lines(filename):
+            line = line.strip()
+            if line == "" or line.startswith("#"):
+                continue
+            if "=" not in line:
+                log(PREFIX_MACRO + "Malformed macro '{}'... ignored".format(line))
+            else:
+                name, _, value = line.partition("=")
+                macros[name.strip()] = value.strip()
         log(PREFIX_MACRO + "Loaded macros:")
         log(pprint.pformat(macros, indent=len(PREFIX_MACRO)))
         return True

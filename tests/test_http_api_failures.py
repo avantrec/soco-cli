@@ -50,6 +50,7 @@ def test_macro_command_cannot_be_started(client, monkeypatch, prefix, function):
     assert response == {
         "command": "sonos Kitchen volume 10",
         "result": "Error: can't start",
+        "exit_code": 1,
     }
 
 
@@ -86,7 +87,8 @@ def test_async_commands_do_not_need_sonos_on_the_path(
     popen = MagicMock(return_value=MagicMock(pid=1))
     monkeypatch.setattr(http_api, "Popen", popen)
     get(client, url)
-    popen.assert_called_once_with(
+    popen.assert_called_once()
+    assert popen.call_args[0][0] == (
         [sys.executable, "-m", "soco_cli", "--no-env", "--"] + parameters
     )
 

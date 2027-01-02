@@ -69,6 +69,7 @@
       * [Asynchronous Actions](#asynchronous-actions)
       * [Macros: Defining Custom HTTP API Server Actions](#macros-defining-custom-http-api-server-actions)
          * [Macro Definition and Usage](#macro-definition-and-usage)
+         * [Macro Return Values](#macro-return-values)
          * [Macro Arguments](#macro-arguments)
          * [Using the Generic Macro](#using-the-generic-macro)
          * [Troubleshooting](#troubleshooting)
@@ -1323,7 +1324,7 @@ All async processes (actions and macros) are tracked by the server. To cancel al
 http://192.168.0.100:8000/cancel_async
 ```
 
-This sends an interrupt signal to every tracked async process and returns the count of processes signalled.
+This sends an interrupt signal to every tracked async process and returns the count of processes signalled. Async processes are also stopped when the server stops.
 
 The `async_` prefix also works with macros. See [Asynchronous Macros](#asynchronous-macros) below.
 
@@ -1362,6 +1363,10 @@ http://192.168.0.100:8000/macro/front_R3
 **Options** of the `sonos` command can only be used at the start of a macro's definition, e.g., `now_playing = --json Kitchen track`. If an option takes a value, use `=` to supply it, e.g., `--log=info`. Options can't be supplied as macro arguments.
 
 **Speaker names** should ideally use the **exact** speaker name, including capitalisation, and using enclosing quotes where necessary. Shortened names will work, but will be less efficient. (Note: this does not apply when using the local speaker cache option.)
+
+#### Macro Return Values
+
+The response to a macro request has three fields. **`command`** is the `sonos` command line that was run, **`result`** is its output, including any error messages, and **`exit_code`** is zero if it completed successfully. For an asynchronous macro, `exit_code` only indicates whether the macro was started.
 
 #### Macro Arguments
 

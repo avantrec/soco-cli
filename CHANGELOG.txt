@@ -16,6 +16,19 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
           - HTTP API server: '/macros/reload' removes deleted macros, and returns an
             'error_msg' if the macros can't be loaded
           - Empty parameters ("") in macros are no longer dropped
+          - HTTP API server: the results of macros include an 'exit_code'
+          - HTTP API server: text that the server's output can't show, e.g., on
+            Windows, no longer makes requests fail. The results of macros can
+            contain any characters
+          - HTTP API server: '/list_audio_files' works if a file name isn't UTF-8
+          - HTTP API server: background actions are stopped when the server stops
+          - HTTP API server: a slash at the end of a request is ignored, unless it's
+            part of a directory or URL
+          - HTTP API server: using more than 12 macro arguments is reported
+          - Macro files can be UTF-8 on Windows, with or without a byte order mark,
+            and comments can be indented
+          - Macros that use 'wait', 'loop' or '_all_' no longer search the network
+            for speakers with those names
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

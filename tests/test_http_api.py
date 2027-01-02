@@ -378,7 +378,7 @@ class TestLookupMacro:
 
 class TestProcessMacroSync:
     def test_unknown_macro_returns_error(self):
-        command, result = _process_macro("no_such_macro")
+        command, result, _ = _process_macro("no_such_macro")
         assert command == ""
         assert "not found" in result
 
@@ -388,7 +388,7 @@ class TestProcessMacroSync:
                 "soco_cli.http_api._substitute_speaker_ips",
                 side_effect=lambda x, **kw: x,
             ):
-                command, result = _process_macro("vol", "30")
+                command, result, _ = _process_macro("vol", "30")
         assert result == "30"
         assert "sonos" in command
         assert mock_co.called
@@ -400,13 +400,13 @@ class TestProcessMacroSync:
                 "soco_cli.http_api._substitute_speaker_ips",
                 side_effect=lambda x, **kw: x,
             ):
-                command, result = _process_macro("vol", "30")
+                command, result, _ = _process_macro("vol", "30")
         assert result == "error detail"
 
     def test_use_local_prepends_flag(self, loaded_macros):
         http_api.USE_LOCAL = True
         with patch("soco_cli.http_api.check_output", return_value=b"") as mock_co:
-            command, _ = _process_macro("morning")
+            command, _, _ = _process_macro("morning")
         args = mock_co.call_args[0][0]
         assert "-l" in args[: args.index("--")]
 
@@ -416,7 +416,7 @@ class TestProcessMacroSync:
                 "soco_cli.http_api._substitute_speaker_ips",
                 side_effect=lambda x, **kw: x,
             ):
-                command, _ = _process_macro("vol", "99")
+                command, _, _ = _process_macro("vol", "99")
         assert "99" in command
 
 
@@ -435,7 +435,7 @@ class TestProcessMacroAsync:
                     "soco_cli.http_api._substitute_speaker_ips",
                     side_effect=lambda x, **kw: x,
                 ):
-                    command, result = _process_macro("async_vol", "50")
+                    command, result, _ = _process_macro("async_vol", "50")
         mock_popen.assert_called_once()
         mock_co.assert_not_called()
         assert result == ""
@@ -448,7 +448,7 @@ class TestProcessMacroAsync:
                 "soco_cli.http_api._substitute_speaker_ips",
                 side_effect=lambda x, **kw: x,
             ):
-                command, result = _process_macro("async_vol", "40")
+                command, result, _ = _process_macro("async_vol", "40")
         assert result == ""
         assert "sonos" in command
 
@@ -461,11 +461,11 @@ class TestProcessMacroAsync:
                 "soco_cli.http_api._substitute_speaker_ips",
                 side_effect=lambda x, **kw: x,
             ):
-                command, result = _process_macro("async_vol", "20")
+                command, result, _ = _process_macro("async_vol", "20")
         assert "not found" not in result
 
     def test_async_unknown_macro_returns_error(self):
-        command, result = _process_macro("async_no_such_macro")
+        command, result, _ = _process_macro("async_no_such_macro")
         assert command == ""
         assert "not found" in result
 
@@ -511,7 +511,7 @@ class TestProcessMacroAsync:
                 "soco_cli.http_api._substitute_speaker_ips",
                 side_effect=lambda x, **kw: x,
             ):
-                command, result = _process_macro("async_vol", "30")
+                command, result, _ = _process_macro("async_vol", "30")
         assert "boom" in result
 
 
