@@ -118,6 +118,18 @@ class TestSingleKeystrokeInput:
         shell.run(single_keystroke=True)
         assert shell.get_keystroke.call_count == 2
 
+    @pytest.mark.parametrize("key", ["\x1b[A", "\x1b", "\x00", "\x7f"])
+    def test_special_key_is_not_a_command(self, shell, key):
+        shell.get_keystroke.side_effect = [key, "x"]
+        shell.run(single_keystroke=True)
+        assert shell.get_keystroke.call_count == 2
+        shell.get_speaker.assert_not_called()
+
+    def test_ordinary_keys_are_still_commands(self, shell):
+        shell.get_keystroke.side_effect = ["\n", " ", "é", "x"]
+        shell.run(single_keystroke=True)
+        assert [call[0][0] for call in shell.get_speaker.call_args_list] == ["é"]
+
 
 class TestTemporarySpeaker:
     def test_unset_after_an_action(self, shell):

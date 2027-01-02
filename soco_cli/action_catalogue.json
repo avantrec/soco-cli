@@ -535,7 +535,7 @@
       ],
       "blocking": false,
       "category": "Playback Control",
-      "description": "`play_from_queue <track>`: Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played. `play_from_queue <track_number, or 'current', or 'last_added', or 'last', or 'random'>`: Play `<track_number>` from the queue. Track numbers start from 1. If no `<track_number>` is provided, play starts from the beginning of the queue. If `current` is provided, play starts at the current queue position. If `last_added` is provided, play starts from the queue position of the last added track or set of tracks. If `last` is provided, the last track in the queue is played. If `random` is provided, playback will start at a random queue position.",
+      "description": "`play_from_queue [<track>]`: Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played. `play_from_queue <track_number, or 'current', or 'last_added', or 'last', or 'random'>`: Play `<track_number>` from the queue. Track numbers start from 1. If no `<track_number>` is provided, play starts from the beginning of the queue. If `current` is provided, play starts at the current queue position. If `last_added` is provided, play starts from the queue position of the last added track or set of tracks. If `last` is provided, the last track in the queue is played. If `random` is provided, playback will start at a random queue position.",
       "destructive": "never",
       "name": "play_from_queue",
       "sequence_only": false

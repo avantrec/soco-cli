@@ -24,6 +24,7 @@ import soco  # type: ignore
 from soco_cli import json_output
 from soco_cli.__init__ import __version__  # type: ignore
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
+from soco_cli.keystroke_capture import restore_terminal
 from soco_cli.match_speaker_names import AmbiguousSpeakerName, select_speaker
 from soco_cli.speakers import create_soco, parse_speaker_address, speaker_address
 
@@ -425,10 +426,6 @@ def sig_handler(signal_received, frame):
     # Allow SIGTERM termination, but issue warning if interactive
     if signal_received == signal.SIGTERM and INTERACTIVE:
         print("\nSoCo-CLI process terminating ...", flush=True)
-        print(
-            "This can leave some terminals in a misconfigured state.",
-            flush=True,
-        )
 
     if speaker_playing_local_file:
         logging.info(
@@ -448,6 +445,7 @@ def sig_handler(signal_received, frame):
     unsub_all_remembered_event_subs()
 
     print("", file=json_output.message_stream(), flush=True)
+    restore_terminal()
     _end_program(signal_received)
 
 

@@ -208,7 +208,7 @@ $ sonos wait_stop : volume 10
 Windows:
 
 ```
-C:\ set SPKR="Front Reception"
+C:\ set SPKR=Front Reception
 C:\ sonos play
 C:\ sonos wait_stop : volume 10
 ```
@@ -478,14 +478,14 @@ sonos Kitchen sharelink "https://open.spotify.com/track/AAA" "https://open.spoti
 - **`pause_all`**: Pause playback on all speakers in the system. (Note: only pauses speakers that are in the same Sonos Household.)
 - **`pauseplay`** (or **`playpause`**): Inverts a playing/paused state: if a speaker is currently playing, it will be paused or stopped; if a speaker is paused or stopped, playback will be started.
 - **`play`** (or **`start`**): Start playback.
-- **`play_directory <directory_name> <options>`** (or **`play_dir`**, **`play_cd`**): Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.
+- **`play_directory <directory_name> [<options>]`** (or **`play_dir`**, **`play_cd`**): Play all of the audio files in the specified local directory. Takes the same `<options>` as the `play_m3u` action. Does not traverse into subdirectories.
 - **`play_file <filename> ...`** (or **`play_local_file`**): Play MP3, M4A, MP4, AAC, FLAC, OGG, WMA, WAV, or AIFF audio files from your computer. Multiple filenames can be provided and will be played in sequence. To configure termination of the command if playback is paused (as well as stopped), add `_end_on_pause_` to the command, i.e.: `play_file filename _end_on_pause_`.
-- **`play_from_queue <track>`** (or **`play_queue`, `pfq`, `pq`**): Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played.
-- **`play_m3u <m3u_file> <options>`** (or **`play_local_m3u`**): Plays a local M3U/M3U8 playlist consisting of local audio files (in supported audio formats). Can be followed by options `p` to print each filename before it plays, and/or `s` to shuffle the playlist, or `r` to play a single, random track from the playlist. (If using multiple options, concatenate them: e.g., `ps`.) Example: `sonos Study play_m3u my_playlist.m3u ps`. Add the `i` option to invoke **interactive** mode, which allows use of the keyboard to go to the (N)ext track, to (P)ause, or to (R)esume playback.
+- **`play_from_queue [<track>]`** (or **`play_queue`, `pfq`, `pq`**): Play track number `<track>` from the queue. Tracks begin at 1. If `<track>` is omitted, the first item in the queue is played.
+- **`play_m3u <m3u_file> [<options>]`** (or **`play_local_m3u`**): Plays a local M3U/M3U8 playlist consisting of local audio files (in supported audio formats). Can be followed by options `p` to print each filename before it plays, and/or `s` to shuffle the playlist, or `r` to play a single, random track from the playlist. (If using multiple options, concatenate them: e.g., `ps`.) Example: `sonos Study play_m3u my_playlist.m3u ps`. Add the `i` option to invoke **interactive** mode, which allows use of the keyboard to go to the (N)ext track, to (P)ause, or to (R)esume playback.
 - **`play_mode` (or `mode`)**: Returns the play mode of the speaker, one of `NORMAL`, `REPEAT_ONE`, `REPEAT_ALL`, `SHUFFLE`, `SHUFFLE_REPEAT_ONE`, or `SHUFFLE_NOREPEAT`.
 - **`play_mode <mode>` (or `mode`)**: Sets the play mode of the speaker to `<mode>`, which is one of the values above.
 - **`play_sharelink <sharelink> [<sharelink2> ...] [<position>]`**: Adds one or more sharelinks to the queue and starts playback from the first one added. An optional position applies to the first sharelink; the rest are appended after it.
-- **`play_uri <uri> <title>` (or `uri`, `pu`)**: Plays the audio object given by the `<uri>` parameter (e.g., a radio stream URL). `<title>` is optional, and if present will be used for the title of the audio stream.
+- **`play_uri <uri> [<title>]` (or `uri`, `pu`)**: Plays the audio object given by the `<uri>` parameter (e.g., a radio stream URL). `<title>` is optional, and if present will be used for the title of the audio stream.
 - **`previous` (or `prev`)**: Move to the previous track (if applicable for the audio source).
 - **`repeat` (or `rpt`)**: Returns the repeat mode state: 'off', 'one', or 'all'.
 - **`repeat <off,none|one|all>` (or `rpt`)**: Sets the repeat mode state to one of: 'off' (or 'none'), 'one', or 'all'.
@@ -549,7 +549,7 @@ The available actions are:
 - **`queue_search_results <search_result_numbers> [<position>]`** (or **`qsr`**, **`queue_search_result_number`**, **`queue_search_number`**, **`qsn`**, **`queue_multiple_search_results`**, **`qmsr`**): Queue one or more items from the list of items returned by the last search performed, at the end of the queue by default. Search result numbers start from 1, and can be supplied as single integers, sequences (e.g., '4,7,3'), ranges (e.g., '5-10'), or 'all' (for all tracks). Note: do not use spaces either side of the commas and dashes. Sequences and ranges can be mixed, e.g., '1,3-6,10'.
 - **`queue_track <track_name> [<position>]`** (or **`qt`**): Add `<track_name>` from the local library to the queue. If multiple (fuzzy) matches are found for the track name, a random match will be chosen. Optionally, `next` or `play_next` can be added to insert the track at the next_play position in the queue. The queue position of the track will be returned.
 - **`remove_current_track_from_queue` (or `rctfq`)**: Remove from the queue the track at the current queue position. If the track is playing, this will have the effect of stopping playback and starting to play the next track. (If the last track in the queue is playing, playback will stop and the previous track will start to play.)
-- **`remove_last_track_from_queue <count>` (or `rltfq`)**: Removes the last `<count>` tracks from the queue. If `<count>` is omitted, the last track is removed.
+- **`remove_last_track_from_queue [<count>]` (or `rltfq`)**: Removes the last `<count>` tracks from the queue. If `<count>` is omitted, the last track is removed.
 - **`remove_from_queue <track_number|sequence|range>`** (or **`rfq`, `rq`**): Remove tracks from the queue. Track numbers start from 1, and can be supplied as single integers, sequences (e.g., '4,7,3'), ranges (e.g., '5-10'), or 'all' (for all tracks). Note: do not use spaces either side of the commas and dashes. Sequences and ranges can be mixed, e.g., '1,3-6,10'.
 - **`reorder_queue <track_number|range> <insert_before>`** (or **`roq`**): Move a track, or a range of tracks (e.g., '5-10'), so that they are inserted before the track currently at position `<insert_before>`. Use `end` as `<insert_before>` to move the tracks to the end of the queue. Track numbers start from 1. E.g., `reorder_queue 20-25 3` moves tracks 20 to 25 to positions 3 to 8.
 - **`save_queue <title>`** (or **`sq`, `create_playlist_from_queue`**): Save the current queue as a Sonos playlist called `<title>`.
@@ -590,7 +590,7 @@ The following has issues and requires further development. For example, it's cur
 
 The following operate on the stations in TuneIn's 'My Radio Stations' list.
 
-- **`cue_favourite_radio_station`** (or **`cue_favorite_radio_station`**, **`cfrs`**): Cue a favourite radio station for later playback. This is a convenience action that issues the sequence: `mute, play_favourite_radio_station, stop, unmute`. It's useful for silently setting a speaker to a state where it's ready to play the nominated favourite. Mute and group mute states are preserved.
+- **`cue_favourite_radio_station <station_name>`** (or **`cue_favorite_radio_station`**, **`cfrs`**): Cue a favourite radio station for later playback. This is a convenience action that issues the sequence: `mute, play_favourite_radio_station, stop, unmute`. It's useful for silently setting a speaker to a state where it's ready to play the nominated favourite. Mute and group mute states are preserved.
 - **`favourite_radio_stations`** (or **`favorite_radio_stations`**, **`lfrs`**, **`frs`**): List the favourite radio stations.
 - **`play_favourite_radio_station <station_name>`** (or **`play_favorite_radio_station`, `pfrs`**): Play a favourite radio station.
 - **`play_fav_radio_station_no <station_number>`** (or **`pfrsn`**): Play a favourite radio station by its number.
@@ -672,11 +672,11 @@ The actions below search the Sonos Music library.
 - **`list_albums`** (or **`albums`**): Lists all the albums in the music library.
 - **`list_artists`** (or **`artists`**): Lists all the artists in the music library.
 - **`last_search`** (or **`ls`**): Prints the results of the last album, track or artist search performed, or the last use of `tracks_in_album`, `list_albums`, or `list_playlist_tracks`. Use with `queue_search_results` to add specific items to the queue. If the last search found nothing, there are no saved results.
-- **`search_albums <album_name> <strict>`** (or **`search_album`**, **`salb`**): Searches the albums in your music library for a fuzzy match with `<album_name>`. Prints out the list of matching albums. Use `strict` to require an exact (case-insensitive) match.
--  **`search_artists <artist_name> <strict>`** (or **`search_artist`**, **`sart`**): Searches the artists in your music library for a fuzzy match with `<artist_name>`. Prints out the list of albums featuring any artists that match the search. Use `strict` to require an exact (case-insensitive) match.
-- **`search_library <name> <strict>`** (or **`sl`**): Searches the titles in your music library for a fuzzy match with `<name>` against artists, albums and tracks. Prints out the lists of matches. This action is a superset of `search_artists`, `search_albums`, and `search_tracks`, i.e., it searches across all categories. Note: only the last populated search is saved.
-- **`search_tracks <track_name> <strict>`** (or **`search_track`**, **`st`**): Searches the tracks in your music library for a fuzzy match with `<track_name>`. Prints out the list of matching tracks. Use `strict` to require an exact (case-insensitive) match.
-- **`tracks_in_album <album_name> <strict>`** (or **`tia`**, **`lta`**): Searches the albums in your music library for a fuzzy match with `<album_name>`. Prints out the list of tracks in each matching album. Use `strict` to require an exact (case-insensitive) match.
+- **`search_albums <album_name> [strict]`** (or **`search_album`**, **`salb`**): Searches the albums in your music library for a fuzzy match with `<album_name>`. Prints out the list of matching albums. Use `strict` to require an exact (case-insensitive) match.
+-  **`search_artists <artist_name> [strict]`** (or **`search_artist`**, **`sart`**): Searches the artists in your music library for a fuzzy match with `<artist_name>`. Prints out the list of albums featuring any artists that match the search. Use `strict` to require an exact (case-insensitive) match.
+- **`search_library <name> [strict]`** (or **`sl`**): Searches the titles in your music library for a fuzzy match with `<name>` against artists, albums and tracks. Prints out the lists of matches. This action is a superset of `search_artists`, `search_albums`, and `search_tracks`, i.e., it searches across all categories. Note: only the last populated search is saved.
+- **`search_tracks <track_name> [strict]`** (or **`search_track`**, **`st`**): Searches the tracks in your music library for a fuzzy match with `<track_name>`. Prints out the list of matching tracks. Use `strict` to require an exact (case-insensitive) match.
+- **`tracks_in_album <album_name> [strict]`** (or **`tia`**, **`lta`**): Searches the albums in your music library for a fuzzy match with `<album_name>`. Prints out the list of tracks in each matching album. Use `strict` to require an exact (case-insensitive) match.
 
 ### Speaker and Sonos System Information
 
@@ -712,8 +712,8 @@ The actions below search the Sonos Music library.
 - **`status_light <on|off>` (or `light`)**: Switch the speaker's status light on or off.
 - **`sysinfo`**: Prints a table of information about all speakers in the system.
 - **`sysinfo serial`**: As above, but also includes the serial number of each device. (A serial number contains the device's MAC address, so consider this before sharing the output.)
-- **`update <nowait>`**: Updates the speaker's software, if an update is available. Only the target speaker is updated. By default, waits for the update to complete, showing its progress (S2 speakers only), and then confirms the speaker's new software version; this can take several minutes. Use `nowait` to start the update and return immediately. Requires SoCo v0.33.0 or later.
-- **`update_status <cached>`**: Shows the speaker's installed software version, the latest version available for it, and whether an update is available. Use `cached` to use the update information the speaker already has, instead of asking the Sonos update server for the latest. Requires SoCo v0.33.0 or later.
+- **`update [nowait]`**: Updates the speaker's software, if an update is available. Only the target speaker is updated. By default, waits for the update to complete, showing its progress (S2 speakers only), and then confirms the speaker's new software version; this can take several minutes. Use `nowait` to start the update and return immediately. Requires SoCo v0.33.0 or later.
+- **`update_status [cached]`**: Shows the speaker's installed software version, the latest version available for it, and whether an update is available. Use `cached` to use the update information the speaker already has, instead of asking the Sonos update server for the latest. Requires SoCo v0.33.0 or later.
 - **`zones` (or `visible_zones`, `rooms`, `visible_rooms`)**: Prints a simple list of comma separated visible zone/room names, each in double quotes.
 - **`all_zones`** (or **`all_rooms`**): As `zones`, but returns all devices, including ones not visible in the Sonos controller apps.
 
@@ -767,7 +767,7 @@ Note that if a speaker is already playing, `wait_start` will proceed immediately
 
 `sonos <speaker> wait_start : <speaker> wait_stop : <speaker> vol 50`
 
-The **`wait_end_track`** action will pause execution of `sonos` commands until the current track has ended, or until playback has otherwise paused or stopped. This is useful, for example, when one want to stop playback after the current track has ended:
+The **`wait_end_track`** action will pause execution of `sonos` commands until the current track has ended, or until playback has otherwise paused or stopped. This is useful, for example, when one wants to stop playback after the current track has ended:
 
 `sonos <speaker> wait_end_track : <speaker> stop`
 
@@ -800,7 +800,7 @@ loop_to_start
 
 The **`loop`** action loops back to the beginning of a sequence of commands and executes the sequence again. Do not supply a speaker name. `loop` will continue indefinitely until manually stopped. It continues even if the commands fail, e.g., due to a brief network problem, but a mistake in a `loop` or `wait` action ends the program.
 
-To loop a specific number of times, use **`loop <iterations>`**, giving an integer number of iterations to perform before command processing continues. The number of iterations includes the one just performed, i.e., in the sequence `sonos <speaker> vol 25: wait 1h : loop 2`, the commands preceding the `loop 2` action will be performed twice in total.
+To loop a specific number of times, use **`loop <iterations>`**, giving an integer number of iterations to perform before command processing continues. The number of iterations includes the one just performed, i.e., in the sequence `sonos <speaker> vol 25 : wait 1h : loop 2`, the commands preceding the `loop 2` action will be performed twice in total.
 
 To loop for a specific period of time, use **`loop_for <duration>`**, where the format for `<duration>` follows the same rules as `wait`. Note that timer starts from the point when the `loop` statement is reached, not from the overall start of command execution.
 
@@ -1113,7 +1113,7 @@ m = mute on
 
 Single keystroke mode allows the shell to be controlled by single character presses on the keyboard, without requiring the return key to be pressed. This is useful for some headless automation use cases, as well as sometimes being convenient for interactive use. All single character actions are available, including aliases. 
 
-Enable by using the action `sk` or `single-keystroke` at the shell prompt. Type `x` to exit back to the normal shell.
+Enable by using the action `sk` or `single-keystroke` at the shell prompt. Type `x` to exit back to the normal shell. Special keys, such as the arrow keys, are ignored.
 
 To start SoCo-CLI in single keystroke mode, use the command line option `--sk`, along with the interactive (`-i` or `--interactive`) option.
 
@@ -1170,13 +1170,13 @@ These options only have an effect when combined with the `-l` **and** `-r` optio
 
 ### Options for the `sonos-discover` Command
 
-Without options, `sonos-discover` will execute the discovery process and print out its results. It will create a speaker cache file, or replace it if already present.
+Without options, `sonos-discover` will execute the discovery process and print out its results. It will create a speaker cache file, or replace it if already present. If no speakers are found, this is reported as an error, and any existing file is unchanged.
 
 Discovery works by interrogating all network adapters on the device running SoCo-CLI, to build a list of the IP addresses to search for Sonos speakers. If your speakers reside on a subnet that is not directly attached (e.g., they're on a separate VLAN), then use the `--subnets` option to specify manually which networks to search.
 
 **Options**:
 
-- **`--print, -p`**: Print the the current contents of the speaker cache file
+- **`--print, -p`**: Print the current contents of the speaker cache file
 - **`--delete-local-speaker-cache, -d`**: Delete the local speaker cache file.
 - **`--network-discovery-threads, -t`**: The maximum number of parallel threads used to scan the local network.
 - **`--network-discovery-timeout, -n`**: The timeout used when scanning each host on the local network (how long to wait for a socket connection on port 1400 before giving up). Use this if `sonos-discover` is not finding all of your Sonos devices.

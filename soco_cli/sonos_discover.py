@@ -1,16 +1,19 @@
 """The main entry point into the 'sonos-discover' command."""
 
 import argparse
+from signal import SIGINT, SIGTERM, signal
 
 from soco_cli.check_for_update import print_update_status
 from soco_cli.speakers import Speakers
 from soco_cli.utils import (
+    allow_any_output,
     check_args,
     configure_common_args,
     configure_logging,
     docs,
     error_report,
     logo,
+    sig_handler,
     version,
 )
 
@@ -50,7 +53,11 @@ def main():
     # Parse the command line
     args = parser.parse_args()
 
+    allow_any_output()
     configure_logging(args.log)
+
+    for sig in [SIGINT, SIGTERM]:
+        signal(sig, sig_handler)
 
     if args.version:
         version()
@@ -83,8 +90,10 @@ def main():
             file = speaker_list.remove_save_file()
             print("Removed file: {}".format(file))
             exit(0)
-        except Exception:
+        except FileNotFoundError:
             error_report("No current speaker data file")
+        except OSError as e:
+            error_report("Can't delete the speaker data file: {}".format(e))
 
     # Parameter validation for various args
     message = check_args(args)
@@ -115,7 +124,7 @@ def main():
             # The reason has been printed
             exit(1)
         else:
-            print("No speakers discovered. No cache data saved or overwritten.")
+            error_report("No speakers discovered. No cache data saved or overwritten.")
     except Exception as e:
         error_report(str(e))
 

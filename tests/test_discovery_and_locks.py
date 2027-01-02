@@ -116,7 +116,7 @@ def run_discover(monkeypatch, subnets):
     monkeypatch.setattr(utils, "INTERACTIVE", False)
     monkeypatch.setattr(sys, "argv", ["sonos-discover", "--subnets", subnets])
     monkeypatch.setattr(Speakers, "discover", lambda self: used.append(self.subnets))
-    monkeypatch.setattr(Speakers, "save", lambda self: False)
+    monkeypatch.setattr(Speakers, "save", lambda self: True)
     sonos_discover.main()
     return used
 

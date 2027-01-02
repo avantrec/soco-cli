@@ -84,6 +84,14 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
             'Playback', e.g., the artist 'Uriah Heep', or fails if there are none
           - 'track_follow' output appears straight away when it's sent to a file or
             another program
+          - Single keystroke mode: special keys, e.g., the arrow keys, are ignored
+            instead of being used as several commands. CTRL-D ends the shell
+          - The terminal still works normally if the interactive shell is ended by
+            SIGTERM
+          - 'sonos-discover' has an exit code of 1 if no speakers are found
+          - 'sonos-discover' ends tidily with CTRL-C, can show any speaker name, and
+            gives the reason if it can't delete the speaker data file
+          - README corrections, including how to set SPKR on Windows
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

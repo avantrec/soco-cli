@@ -36,7 +36,11 @@ from soco_cli.aliases import AliasManager
 from soco_cli.api import get_soco_object, run_command
 from soco_cli.check_for_update import print_update_status
 from soco_cli.cmd_parser import CLIParser
-from soco_cli.keystroke_capture import get_keystroke
+from soco_cli.keystroke_capture import (
+    discard_keystrokes,
+    get_keystroke,
+    save_terminal,
+)
 from soco_cli.speakers import speaker_address
 from soco_cli.utils import (
     RewindableList,
@@ -166,6 +170,7 @@ def interactive_loop(
         print("Note: Autocompletion not currently available on Windows.\n")
 
     set_interactive()
+    save_terminal()
     am.load_aliases()
 
     if RL and readline is not None:
@@ -215,10 +220,16 @@ def interactive_loop(
                     logging.info("Windows CTRL-C received ... prevent exit")
                     print("Please use 'x' to exit >> ")
                     continue
+                if not command_line.isprintable() and not command_line.isspace():
+                    # E.g., the arrow keys
+                    logging.info("Ignoring key: {!r}".format(command_line))
+                    print()
+                    continue
                 print(command_line)
                 # Normal exit
                 if command_line in ["x", "X"]:
                     logging.info("Exit from single keystroke mode")
+                    discard_keystrokes()
                     single_keystroke = False
                     set_single_keystroke(False)
                     continue
@@ -713,7 +724,7 @@ This is SoCo-CLI interactive mode. Interactive commands are as follows:
                     speaker.
     'rescan'     :  If your speaker doesn't appear in the 'speakers' list,
                     use this to perform a more comprehensive scan.
-    'rescan_max' :  Try this if you're having having trouble finding all your
+    'rescan_max' :  Try this if you're having trouble finding all your
                     speakers.
     'set <spkr>' :  Set the active speaker using its name.
                     Use quotes when needed for the speaker name, e.g.,
