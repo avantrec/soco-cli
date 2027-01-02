@@ -113,7 +113,7 @@ def test_async_actions_split_in_the_same_way(parameters, monkeypatch):
     commands = []
 
     def popen(command):
-        commands.append(command[command.index("soco_cli") + 2 :])
+        commands.append(command[command.index("--") + 2 :])
         return MagicMock(pid=1)
 
     monkeypatch.setattr(http_api, "Popen", popen)

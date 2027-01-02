@@ -1359,6 +1359,8 @@ http://192.168.0.100:8000/macro/front_R3
 
 **Macro names** are case-sensitive, and should not contain spaces or special characters except for underscores (`_`) and dashes (`-`).
 
+**Options** of the `sonos` command can only be used at the start of a macro's definition, e.g., `now_playing = --json Kitchen track`. If an option takes a value, use `=` to supply it, e.g., `--log=info`. Options can't be supplied as macro arguments.
+
 **Speaker names** should ideally use the **exact** speaker name, including capitalisation, and using enclosing quotes where necessary. Shortened names will work, but will be less efficient. (Note: this does not apply when using the local speaker cache option.)
 
 #### Macro Arguments

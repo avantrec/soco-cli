@@ -1,4 +1,8 @@
-v0.8.2    -
+v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' action or
+            a macro could supply options for the 'sonos' command, including those
+            that overwrite files or replace the shell aliases. Options are now only
+            used at the start of a macro's definition, and an option that takes a
+            value must use '=', e.g., '--log=info'
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

@@ -15,7 +15,7 @@ from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
-from typing import Any, Dict, List, Mapping, Tuple  # noqa: F401
+from typing import Any, Dict, List, Mapping, Optional, Tuple  # noqa: F401
 from urllib.parse import unquote
 
 import uvicorn  # type: ignore
@@ -103,12 +103,30 @@ sc_app = FastAPI(
 )
 
 
-def _sonos_argv(parameters: List[str]) -> List[str]:
+def _sonos_argv(
+    parameters: List[str], options: Optional[List[str]] = None
+) -> List[str]:
     """
     The command to run 'sonos' in a subprocess. It uses this installation,
     because 'sonos' might not be on the PATH, e.g., when run as a service.
+
+    Parameters can come from a request, so they follow '--'. None of them can
+    then be taken as an option, some of which write files.
     """
-    return [sys.executable, "-m", "soco_cli"] + parameters
+    return [sys.executable, "-m", "soco_cli"] + (options or []) + ["--"] + parameters
+
+
+def _count_options(macro: str) -> int:
+    """
+    The number of options at the start of a macro's definition. They don't come
+    from a request, so they can be used.
+    """
+    count = 0
+    for element in shlex.split(macro):
+        if not element.startswith("-"):
+            break
+        count += 1
+    return count
 
 
 def command_core(
@@ -748,18 +766,21 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
     # Substitute variable arguments
     try:
         sonos_command_line = _substitute_variables(macro, args)
+        option_count = _count_options(macro)
     except ValueError as e:  # E.g., an unbalanced quote
         print(PREFIX_MACRO + "Macro '{}' is invalid: {}".format(macro_name, e))
         return "", "Error: macro '{}' is invalid: {}".format(macro_name, e)
 
     # Finalise the command line
     if USE_LOCAL:
+        option_count += 1  # For '-l'
         sonos_command_line = "sonos -l " + sonos_command_line
     else:
         # Substitute speaker names for IP addresses, for efficiency
         sonos_command_line = _substitute_speaker_ips(sonos_command_line)
         sonos_command_line = "sonos " + sonos_command_line
-    argv = _sonos_argv(shlex.split(sonos_command_line)[1:])
+    elements = shlex.split(sonos_command_line)[1:]
+    argv = _sonos_argv(elements[option_count:], options=elements[:option_count])
 
     # Execute the command
     if is_async:
