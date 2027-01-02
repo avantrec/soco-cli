@@ -1,4 +1,10 @@
-v0.8.1    -
+v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
+            systems, is now an error that lists their IP addresses, instead of
+            using the first one found. Without the '-l' option, usually only one
+            system is searched, so this can't always be detected
+          - 'rename' updates the right speaker in the local speaker list if
+            another has the same name
+          - 'run_command()' gives the reason if a speaker name is ambiguous
 v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             go
           - New line-in actions: 'line_in_level', 'line_in_name', and

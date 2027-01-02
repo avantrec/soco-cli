@@ -2970,7 +2970,7 @@ def rename(speaker, action, args, soco_function, use_local_speaker_list):
         return False
     speaker.player_name = new_name
     rename_speaker_in_cache(
-        old_name, new_name, use_local_speaker_list=use_local_speaker_list
+        speaker, old_name, new_name, use_local_speaker_list=use_local_speaker_list
     )
     return True
 

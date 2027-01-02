@@ -1249,3 +1249,18 @@ def test_tool_descriptions_have_no_docstring_layout():
     for t in tools:
         assert t.description and t.description == t.description.strip(), t.name
         assert "\n        " not in t.description, t.name
+
+
+def test_first_speaker_is_not_looked_up_again_by_name(fake_run, monkeypatch):
+    # Another Sonos system can have a speaker with the same name
+    def lookup(name, **_):
+        raise AssertionError("looked up " + name)
+
+    lounge = _speaker("Lounge")
+    monkeypatch.setattr(mcp_runner, "get_soco_object", lookup)
+    monkeypatch.setattr(
+        mcp_everyday, "get_all_speakers", lambda use_scan=False: [lounge]
+    )
+    server = build_server(ServerConfig())
+    call(server, "list_favourites")
+    assert fake_run.call_args.args[0] is lounge

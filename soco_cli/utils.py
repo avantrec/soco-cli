@@ -24,7 +24,7 @@ import soco  # type: ignore
 from soco_cli import json_output
 from soco_cli.__init__ import __version__  # type: ignore
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir
-from soco_cli.match_speaker_names import speaker_name_matches
+from soco_cli.match_speaker_names import AmbiguousSpeakerName, select_speaker
 from soco_cli.speakers import create_soco, parse_speaker_address, speaker_address
 
 
@@ -591,53 +591,35 @@ class SpeakerCache:
         logging.info("Adding speaker to cache")
         self._cache.add((speaker, speaker.player_name))
 
+    @staticmethod
+    def _select(name, speakers):
+        """
+        Find a speaker by name, from (speaker, speaker_name) tuples. Raises
+        AmbiguousSpeakerName if more than one speaker has exactly this name.
+        """
+        try:
+            return select_speaker(
+                name, [(s, s_name, speaker_address(s)) for s, s_name in speakers]
+            )
+        except AmbiguousSpeakerName as e:
+            if e.exact:
+                raise
+            error_report(str(e))
+            return None
+
     def find_indirect(self, name):
-        speakers_found = set()
-        speakers_found_names = set()
+        found = []
         for cached, _ in self._cache:
             try:
                 zones = [(zone, zone.player_name) for zone in cached.visible_zones]
             except Exception as e:
                 logging.info("Can't get the zones from {}: {}".format(cached, e))
                 continue
-            for speaker, speaker_name in zones:
-                match, exact = speaker_name_matches(name, speaker_name)
-                if match and exact:
-                    return speaker
-                if match and not exact:
-                    speakers_found.add(speaker)
-                    speakers_found_names.add(speaker_name)
-
-        if len(speakers_found) == 1:
-            return speakers_found.pop()
-
-        if len(speakers_found) > 1:
-            error_report("'{}' is ambiguous: {}".format(name, speakers_found_names))
-
-        return None
+            found.extend(zones)
+        return self._select(name, found)
 
     def find(self, name):
-        speakers_found = set()
-        speakers_found_names = set()
-        for speaker, speaker_name in self._cache:
-            match, exact = speaker_name_matches(name, speaker_name)
-            if match and exact:
-                return speaker
-            if match and not exact:
-                speakers_found.add(speaker)
-                speakers_found_names.add(speaker_name)
-
-        if len(speakers_found) == 1:
-            return speakers_found.pop()
-
-        if len(speakers_found) > 1:
-            error_report(
-                "Speaker name '{}' is ambiguous within {}".format(
-                    name, speakers_found_names
-                )
-            )
-
-        return None
+        return self._select(name, self._cache)
 
     def get_all_speakers(self, use_scan=False):
         if use_scan:
@@ -655,9 +637,13 @@ class SpeakerCache:
         names.sort()
         return names
 
-    def rename_speaker(self, old_name, new_name):
+    def rename_speaker(self, old_name, new_name, renamed=None):
+        """
+        Update the name of a speaker in the cache. Other Sonos systems can have
+        a speaker with the same name, so 'renamed' is the speaker, if supplied.
+        """
         for speaker in self._cache:
-            if speaker[1] == old_name:
+            if speaker[1] == old_name and renamed in (None, speaker[0]):
                 logging.info("Updating speaker cache with new name")
                 self._cache.remove(speaker)
                 self._cache.add((speaker[0], new_name))
@@ -718,6 +704,15 @@ def get_speaker(name, local=False):
     # Use discovery
     # Try various lookup methods in order of expense,
     # and cache results where possible
+    try:
+        return _discover_speaker(name)
+    except AmbiguousSpeakerName as e:
+        # Looking further can only find more speakers with the name
+        error_report(str(e))
+        return None
+
+
+def _discover_speaker(name):
     cache = ensure_speaker_cache()
     logging.info("Trying direct cache lookup")
     speaker = cache.find(name)
@@ -766,10 +761,12 @@ def get_right_hand_speaker(left_hand_speaker):
     return None
 
 
-def rename_speaker_in_cache(old_name, new_name, use_local_speaker_list=True):
+def rename_speaker_in_cache(speaker, old_name, new_name, use_local_speaker_list=True):
     if use_local_speaker_list:
-        return require_local_speaker_list().rename(old_name, new_name)
-    return ensure_speaker_cache().rename_speaker(old_name, new_name)
+        return require_local_speaker_list().rename(
+            old_name, new_name, speaker_address(speaker)
+        )
+    return ensure_speaker_cache().rename_speaker(old_name, new_name, speaker)
 
 
 # Argument processing

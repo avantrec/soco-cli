@@ -297,10 +297,15 @@ def _run_command(
         else:
             return_tuple = (0, output_msg, error_out)
     else:
+        message = "Speaker '{}' not found".format(speaker_name)
+        # E.g., that the name is ambiguous
+        details = error.getvalue().rstrip() if error is not None else ""
+        if exception_error:
+            details = str(exception_error) or type(exception_error).__name__
         return_tuple = (
             1,
             "",
-            "Speaker '{}' not found: {}".format(speaker_name, exception_error),
+            "{}: {}".format(message, details) if details else message,
         )
 
     return return_tuple

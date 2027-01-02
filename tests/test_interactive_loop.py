@@ -176,3 +176,11 @@ class TestErrorMessages:
         shell.get_speaker.side_effect = RuntimeError("network down")
         shell.run("1")
         assert "Error: network down" in capsys.readouterr().out
+
+
+def test_choosing_a_speaker_number_that_is_not_found(shell, capsys):
+    # E.g., because two speakers have the same name
+    shell.get_speaker.side_effect = lambda *_: None
+    shell.run("2")
+    assert "Error: Speaker 'Kitchen' not found" in capsys.readouterr().out
+    assert "Kitchen" not in shell.prompts[-1]

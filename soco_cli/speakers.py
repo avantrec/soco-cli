@@ -11,7 +11,7 @@ import soco  # type: ignore
 import tabulate  # type: ignore
 
 from soco_cli.config_dir import CONFIG_DIR, ensure_config_dir, write_file
-from soco_cli.match_speaker_names import speaker_name_matches
+from soco_cli.match_speaker_names import AmbiguousSpeakerName, select_speaker
 
 # Type for holding speaker details
 SonosDevice = namedtuple(
@@ -246,8 +246,21 @@ class Speakers:
         os.remove(self.save_pathname)
         return self.save_pathname
 
-    def rename(self, old_name, new_name):
+    def rename(self, old_name, new_name, address=None):
+        """
+        Rename a speaker in the list, and any others in its room. Other Sonos
+        systems can have a speaker with the same name, so 'address' (from
+        speaker_address()) identifies the speaker, if supplied.
+        """
         household_id = None
+        if address is not None:
+            for speaker in self._speakers:
+                if speaker_address(speaker) == address:
+                    household_id = speaker.household_id
+            if household_id is None:
+                logging.info("Speaker at {} is not in the list".format(address))
+                return False
+        renamed = False
         for index, speaker in enumerate(self._speakers):
             if old_name.replace("’", "'") != speaker.speaker_name.replace("’", "'"):
                 continue
@@ -256,7 +269,8 @@ class Speakers:
                 household_id = speaker.household_id
             if speaker.household_id == household_id:
                 self._speakers[index] = speaker._replace(speaker_name=new_name)
-        if household_id is None:
+                renamed = True
+        if not renamed:
             logging.info("Failed to find speaker '{}' for rename".format(old_name))
             return False
         logging.info(
@@ -331,36 +345,31 @@ class Speakers:
     def find(self, speaker_name, require_visible=True):
         """Find a speaker by name and return its SoCo object."""
 
-        speaker_names = set()
-        return_speaker = None
+        def select(visible):
+            return select_speaker(
+                speaker_name,
+                [
+                    (speaker, speaker.speaker_name, speaker_address(speaker))
+                    for speaker in self._speakers
+                    if speaker.is_visible == visible
+                ],
+            )
 
-        for speaker in self._speakers:
-            if require_visible and not speaker.is_visible:
-                continue
-
-            match, exact = speaker_name_matches(speaker_name, speaker.speaker_name)
-
-            if match and exact:
-                speaker_names.add(speaker.speaker_name)
-                return create_soco(speaker.ip_address, speaker.port)
-
-            if match and not exact:
-                speaker_names.add(speaker.speaker_name)
-                if not return_speaker:
-                    return_speaker = create_soco(speaker.ip_address, speaker.port)
-
-        if len(speaker_names) > 1:
+        try:
+            # A hidden speaker can have the same name as a visible one, e.g., in
+            # a stereo pair
+            speaker = select(True)
+            if speaker is None and not require_visible:
+                speaker = select(False)
+        except AmbiguousSpeakerName as e:
             # stderr, like the other speaker lookup errors (so that callers such
             # as the Python API and the MCP server report it)
-            print(
-                "Speaker name '{}' is ambiguous within {}".format(
-                    speaker_name, speaker_names
-                ),
-                file=sys.stderr,
-            )
+            print("Error: {}".format(e), file=sys.stderr, flush=True)
             return None
 
-        return return_speaker
+        if speaker is None:
+            return None
+        return create_soco(speaker.ip_address, speaker.port)
 
     def get_all_speakers(self):
         soco_speakers = []

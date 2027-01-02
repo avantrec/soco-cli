@@ -1142,7 +1142,7 @@ Speaker naming does not need to be exact. Matching is case-insensitive, and work
 
 If you have more than one Sonos system on your network (e.g., S1 and S2), a partial name is usually looked up in only one of them: SoCo-CLI uses the first match that it finds, because a full search for speakers is slow. For example, `reception` can match `Rear Reception` without an error, even if there's a `Front Reception` in the other system. To be certain of using the right speaker, use full names, or use [Cached Discovery](#cached-discovery), which checks the names in every system.
 
-Note that if you have speakers with the same names in multiple Sonos systems (Households), SoCo-CLI will fail because it cannot disambiguate the speakers. Speakers should have unique names within a network (or fall back on using IP addresses instead of speaker names).
+If you have speakers with the same name in more than one Sonos system, use their IP addresses, or rename one of them using its IP address (e.g., `sonos 192.168.0.30 rename "Kitchen 2"`). With [Cached Discovery](#cached-discovery), using a name that belongs to more than one speaker is an error that lists their IP addresses. Without it, SoCo-CLI usually looks in only one system, as above, so it can use either speaker **without an error**.
 
 ### Refreshing the Local Speaker List
 

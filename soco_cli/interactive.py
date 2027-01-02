@@ -342,6 +342,9 @@ def interactive_loop(
                             use_local_speaker_list=use_local_speaker_list
                         )[speaker_number - 1]
                         speaker = get_speaker(speaker_name, use_local_speaker_list)
+                        if not speaker:
+                            print("Error: Speaker '{}' not found".format(speaker_name))
+                            speaker_name = None
                         temp_active_speaker = False
                         logging.info("{} : {}".format(speaker, speaker_name))
                     else:

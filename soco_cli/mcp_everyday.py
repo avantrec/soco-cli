@@ -53,8 +53,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         if speaker.strip().lower() == "_all_":
             raise ToolError(ALL_SPEAKERS_MSG)
 
-    def run(speaker: str, action: str, *args: str) -> Dict[str, Any]:
-        check_speaker(speaker)
+    def run(speaker: Any, action: str, *args: str) -> Dict[str, Any]:
+        """'speaker' is a speaker name or SoCo object."""
+        if isinstance(speaker, str):
+            check_speaker(speaker)
         return mcp_runner.run_action(speaker, action, list(args), config.use_local)
 
     def all_speakers(use_scan: bool = False) -> List[Any]:
@@ -63,8 +65,9 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
             return mcp_runner.local_speakers()
         return get_all_speakers(use_scan=use_scan)
 
-    def first_speaker() -> str:
+    def first_speaker() -> Any:
         """A speaker to run household-wide queries on: preferably a visible coordinator."""
+        # Not its name, which a speaker in another Sonos system could also have
         # In a consistent order, in case there's more than one Sonos system
         speakers = sorted(all_speakers(), key=lambda s: getattr(s, "ip_address", ""))
         if not speakers:
@@ -80,10 +83,10 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
             for s in speakers:
                 try:
                     if wanted(s):
-                        return s.player_name
+                        return s
                 except Exception:  # e.g. an unreachable speaker
                     continue
-        return speakers[0].player_name
+        return speakers[0]
 
     def snapshot(speaker: Any) -> Dict[str, Any]:
         """Track, playback state and volume for a speaker name or SoCo object."""
