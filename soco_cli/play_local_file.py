@@ -9,7 +9,7 @@ import urllib.parse
 from http.server import HTTPServer
 from ipaddress import IPv4Address, IPv4Network
 from os import chdir, name, path
-from socketserver import ThreadingMixIn
+from socketserver import TCPServer, ThreadingMixIn
 from threading import Thread
 from typing import List, Optional, Tuple
 
@@ -61,6 +61,12 @@ class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
 
     # Whether any of the file has been sent to a speaker
     file_sent = False
+
+    def server_bind(self) -> None:
+        # HTTPServer also looks up the computer's name, which isn't needed, and
+        # can take a long time
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]  # type: ignore
 
 
 class MyHTTPHandler(RangeRequestHandler):

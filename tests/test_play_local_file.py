@@ -203,3 +203,13 @@ def test_each_server_has_its_own_port(tmp_path):
     finally:
         for server in servers:
             server.shutdown()
+
+
+def test_server_does_not_look_up_its_name(tmp_path, monkeypatch):
+    # That can take a long time, and the name isn't used
+    lookup = MagicMock(return_value="name")
+    monkeypatch.setattr("socket.getfqdn", lookup)
+    server = http_server("127.0.0.1", str(tmp_path), "a", [])
+    server.shutdown()
+    lookup.assert_not_called()
+    assert server.server_port == server.server_address[1]

@@ -61,6 +61,8 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
             from exiting
           - On Windows, two programs playing local files or announcements can no
             longer use the same port
+          - Playing local files and announcements no longer starts late if the
+            computer's own name is slow to look up
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one
