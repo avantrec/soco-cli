@@ -297,6 +297,7 @@ def _register_general(
         tokens = [address, action] + args
         # Check the whole command line, as the sonos CLI will run it
         check_command_line(tokens, config.allow_destructive)
+        mcp_runner.check_background_args(entry.name, args)
         argv = mcp_runner.sonos_argv(tokens, config.use_local)
         return mcp_runner.run_background(argv, address, ops)
 

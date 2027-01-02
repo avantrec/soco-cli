@@ -265,7 +265,7 @@ def test_run_action_points_blocking_and_sequence_only_elsewhere():
 
 def test_run_sequence_passes_argv_without_shell(monkeypatch):
     fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "ok\n", ""))
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     r = call(
         build_server(ServerConfig()),
         "run_sequence",
@@ -273,14 +273,12 @@ def test_run_sequence_passes_argv_without_shell(monkeypatch):
     )
     argv = fake.call_args[0][0]
     assert argv[-6:] == ["Test's Room", "volume", "20", ":", "Kitchen", "pause"]
-    assert fake.call_args[1].get("shell") is None
-    assert fake.call_args[1]["stdin"] == subprocess.DEVNULL
     assert r["output"] == "ok"
 
 
 def test_run_sequence_refuses_destructive_segment(monkeypatch):
     fake = MagicMock()
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     res = call_raw(
         build_server(ServerConfig()),
         "run_sequence",
@@ -297,7 +295,7 @@ def test_run_sequence_failure_includes_output(monkeypatch):
     fake = MagicMock(
         return_value=subprocess.CompletedProcess([], 1, "", "Error: nope\n")
     )
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     res = call_raw(
         build_server(ServerConfig()), "run_sequence", {"command_line": "Kitchen pause"}
     )
@@ -315,7 +313,7 @@ def test_run_sequence_timeout_kills_and_reports():
 
 def test_run_sequence_timeout_is_capped(monkeypatch):
     fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     call(
         build_server(ServerConfig(timeout_cap_s=5)),
         "run_sequence",
@@ -382,7 +380,7 @@ def test_background_immediate_failure_is_reported(monkeypatch, fake_run):
     res = call_raw(
         build_server(ServerConfig(), ops),
         "run_background",
-        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["bad"]},
+        {"speaker": "Kitchen", "action": "wait_stopped_for", "args": ["10s"]},
     )
     assert res.is_error and "action needs a duration" in res.content[0].text
     assert ops.get_async_pid("192.168.0.10") is None
@@ -460,7 +458,7 @@ def test_list_macros_reloads_each_call(tmp_path):
 def test_run_macro_refuses_destructive_expansion(tmp_path, monkeypatch):
     (tmp_path / "m.txt").write_text("wipe = %1 clear_queue\n")
     fake = MagicMock()
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     monkeypatch.setattr(
         "soco_cli.macros.substitute_speaker_ips",
         MagicMock(side_effect=AssertionError("no lookups")),
@@ -486,7 +484,7 @@ def test_run_macro_separator_argument_cannot_smuggle_destructive_action(tmp_path
 def test_run_macro_runs_expansion(tmp_path, monkeypatch):
     (tmp_path / "m.txt").write_text("quiet = %1 volume 5\n")
     fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     monkeypatch.setattr(
         "soco_cli.macros.substitute_speaker_ips", lambda line, **k: line
     )
@@ -533,7 +531,7 @@ def test_sonos_argv_ignores_env_and_ends_options():
 
 def test_run_sequence_conditional_cannot_hide_destructive_action(monkeypatch):
     fake = MagicMock()
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     for line in ("Kitchen if_stopped cq", "Kitchen if_stopped if_queue clear_queue"):
         res = call_raw(
             build_server(ServerConfig()), "run_sequence", {"command_line": line}
@@ -554,7 +552,7 @@ def test_run_macro_conditional_cannot_hide_destructive_action(tmp_path):
 
 def test_mid_segment_option_reaches_cli_only_after_double_dash(monkeypatch):
     fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     call(
         build_server(ServerConfig()),
         "run_sequence",
@@ -574,8 +572,8 @@ def test_background_option_in_args_is_after_double_dash(monkeypatch, fake_run):
         "run_background",
         {
             "speaker": "Kitchen",
-            "action": "wait_stopped_for",
-            "args": ["--save-aliases", "/tmp/x"],
+            "action": "play_m3u",
+            "args": [__file__, "--save-aliases"],
         },
     )
     argv = popen.call_args[0][0]
@@ -584,7 +582,7 @@ def test_background_option_in_args_is_after_double_dash(monkeypatch, fake_run):
 
 def test_run_sequence_timeout_has_minimum_of_one(monkeypatch):
     fake = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
-    monkeypatch.setattr(mcp_runner.subprocess, "run", fake)
+    monkeypatch.setattr(mcp_runner, "run_process", fake)
     call(
         build_server(ServerConfig()),
         "run_sequence",
@@ -622,23 +620,11 @@ def playlists(monkeypatch):
     return calls
 
 
-def test_play_playlist_clears_then_queues_then_plays_even_without_flag(
-    fake_run, playlists
-):
-    call(
-        build_server(ServerConfig()),
-        "play_playlist",
-        {"speaker": "Kitchen", "name": "Pilates"},
-    )
-    assert actions(fake_run) == [
-        "clear_queue",
-        "add_playlist_to_queue",
-        "play_from_queue",
-    ]
-    assert fake_run.call_args.args[2:] == ("1",)
-
-
 def test_play_playlist_library_flag(fake_run, playlists):
+    lengths = iter("02")
+    fake_run.side_effect = lambda dev, action, *a, **k: (
+        (0, next(lengths), "") if action == "queue_length" else (0, "", "")
+    )
     call(
         build_server(ServerConfig()),
         "play_playlist",

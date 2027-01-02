@@ -4,7 +4,9 @@ Running SoCo-CLI actions and command lines for the MCP server.
 Never writes to stdout: with the stdio transport it carries the protocol.
 """
 
+import os
 import shlex
+import signal
 import subprocess
 import sys
 import threading
@@ -12,8 +14,10 @@ from typing import Any, Dict, List, Optional
 
 from soco_cli import api, utils
 from soco_cli.action_processor import get_playlist
+from soco_cli.announce import check_announcement
 from soco_cli.api import get_soco_object, run_command
 from soco_cli.async_ops import ActiveAsyncOps
+from soco_cli.play_local_file import SUPPORTED_TYPES, is_supported_type
 from soco_cli.speakers import speaker_address
 
 try:
@@ -116,17 +120,54 @@ def _display(argv: List[str]) -> str:
     return " ".join(shlex.quote(t) for t in argv[argv.index("--") + 1 :])
 
 
+# How long a command that has timed out can take to clean up, e.g., to restore
+# the volumes after an announcement
+CLEAN_UP_TIME_S = 10.0
+
+
+def _interrupt(process: Any) -> None:
+    """
+    Interrupt a command, as CTRL-C does, so that it can clean up. End it if that
+    takes too long.
+    """
+    try:
+        process.send_signal(signal.SIGINT)
+    except ValueError:  # Not possible on Windows
+        process.terminate()
+    try:
+        process.communicate(timeout=CLEAN_UP_TIME_S)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def run_process(argv: List[str], timeout: float) -> "subprocess.CompletedProcess[str]":
+    """
+    As subprocess.run(), capturing the output, but a command that times out is
+    interrupted instead of being killed.
+    """
+    with subprocess.Popen(
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        universal_newlines=True,
+    ) as process:
+        try:
+            output, error = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _interrupt(process)
+            raise
+        except BaseException:
+            process.kill()
+            raise
+    return subprocess.CompletedProcess(argv, process.returncode, output, error)
+
+
 def run_foreground(argv: List[str], timeout_s: float) -> Dict[str, Any]:
     """Run a command line to completion, with a timeout; raise ToolError on failure."""
     try:
-        proc = subprocess.run(
-            argv,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            universal_newlines=True,
-            timeout=timeout_s,
-        )
+        proc = run_process(argv, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         raise ToolError(
             "Timed out after {} s; use background=true for long-running commands".format(
@@ -156,6 +197,72 @@ def _drain(stream: Any, tail: List[str], keep: int = 4096) -> None:
                 tail.pop(0)
     except Exception:
         pass
+
+
+# The blocking actions, by the parameters that they take
+_NO_PARAMETERS = ["wait_start", "wait_stop", "wait_stop_not_pause", "wait_end_track"]
+_DURATION = ["wait", "wait_stopped_for", "wait_stopped_for_not_pause"]
+_ANNOUNCEMENTS = ["announce", "announce_all"]
+_FILE_LISTS = ["play_m3u", "play_directory"]
+
+
+def _find_problem(action: str, args: List[str]) -> Optional[str]:
+    takes = "Action '{}' takes ".format(action)
+    if action in _NO_PARAMETERS:
+        return takes + "no parameters" if args else None
+
+    if action in _DURATION or action == "wait_until":
+        if len(args) != 1:
+            return takes + "1 parameter"
+        try:
+            if action == "wait_until":
+                utils.seconds_until(args[0])
+            elif utils.convert_to_seconds(args[0]) < 0:
+                raise ValueError
+        except ValueError:
+            times = "Time h/m/s or HH:MM:SS"
+            if action == "wait_until":
+                times = "time in 24hr HH:MM(:SS) format"
+            return takes + "parameter(s): " + times
+
+    elif action in _ANNOUNCEMENTS:
+        if len(args) not in [1, 2]:
+            return takes + "1 or 2 parameter(s)"
+        try:
+            volume = int(args[1]) if len(args) == 2 else None
+        except ValueError:
+            return takes + "parameter(s): filename and integer volume (0 to 100)"
+        return check_announcement(args[0], volume)
+
+    elif action in _FILE_LISTS:
+        if len(args) not in [1, 2]:
+            return takes + "1 or 2 parameter(s)"
+        if not os.path.exists(args[0]):
+            return "'{}' not found".format(args[0])
+
+    elif action == "play_file":
+        files = [arg for arg in args if arg != "_end_on_pause_"]
+        if not files:
+            return takes + "1 or more parameter(s)"
+        for file in files:
+            if not os.path.exists(file):
+                return "File '{}' not found".format(file)
+            if not is_supported_type(file):
+                return "Unsupported file type; must be one of: {}".format(
+                    ", ".join(SUPPORTED_TYPES)
+                )
+    return None
+
+
+def check_background_args(action: str, args: List[str]) -> None:
+    """
+    Raise ToolError if a blocking action, given by its full name, would fail
+    because of its parameters. Starting a command stops the speaker's earlier
+    one, so this must be known first.
+    """
+    problem = _find_problem(action, args)
+    if problem:
+        raise ToolError("Error: " + problem)
 
 
 # How long to watch a background command for an immediate failure (bad

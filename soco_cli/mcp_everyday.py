@@ -219,24 +219,44 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
     def play_playlist(speaker: str, name: str, library: bool = False) -> Dict[str, Any]:
         """
         Play a Sonos playlist (or a music library playlist with library=True) by name. This replaces the
-        speaker's queue. Wraps clear_queue, add_playlist_to_queue / add_library_playlist_to_queue and
-        play_from_queue.
+        speaker's queue. Wraps add_playlist_to_queue / add_library_playlist_to_queue, play_from_queue and
+        remove_from_queue.
         """
         check_speaker(speaker)
-        # Check the playlist exists before clearing the queue
         if not mcp_runner.playlist_exists(speaker, name, library, config.use_local):
             raise ToolError(
                 "{} '{}' not found; the queue wasn't changed".format(
                     "Library playlist" if library else "Playlist", name
                 )
             )
-        run(speaker, "clear_queue")
+
+        def queue_length() -> int:
+            length = str(run(speaker, "queue_length")["result"])
+            try:
+                return int(length)
+            except ValueError:
+                raise ToolError("Can't read the length of the queue: " + length)
+
+        # Only remove the old tracks once the playlist has been added and is
+        # playing, so that a failure doesn't lose the queue
+        old_length = queue_length()
         run(
             speaker,
             "add_library_playlist_to_queue" if library else "add_playlist_to_queue",
             name,
         )
-        return run(speaker, "play_from_queue", "1")
+        if queue_length() <= old_length:
+            raise ToolError("Playlist '{}' is empty; nothing was added".format(name))
+        result = run(speaker, "play_from_queue", str(old_length + 1))
+        if old_length > 0:
+            try:
+                run(speaker, "remove_from_queue", "1-{}".format(old_length))
+            except ToolError as e:
+                raise ToolError(
+                    "Playlist '{}' is playing, but the earlier tracks couldn't be"
+                    " removed from the queue: {}".format(name, e)
+                )
+        return result
 
     @tool(server, config, read_only=True, destructive=False)
     def search_library(
