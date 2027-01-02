@@ -23,7 +23,8 @@ v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and 
             soundbar is grouped with another speaker
           - Fix 'play_favourite_radio_station' for grouped speakers, and for
             stations with '&' in their names
-          - 'auq' accepts a queue position, as 'add_uri_to_queue' does
+          - 'auq' accepts a queue position, and prints the position of the new
+            item, as 'add_uri_to_queue' does
           - 'multi_group' works if another speaker has the target speaker's name
           - 'groupstatus' no longer describes a speaker as paired or bonded if it's
             only grouped with a stereo pair
