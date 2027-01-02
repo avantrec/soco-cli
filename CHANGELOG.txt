@@ -30,6 +30,8 @@ v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and 
             only grouped with a stereo pair
           - 'wait_stopped_for' fails if it can't get the speaker's playback state
           - An empty favourite or playlist name no longer matches the first one
+          - Requires SoCo v0.34.1 or later. SoCo v0.34.0 doesn't work with Python
+            3.6 or 3.7
 v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             go
           - New line-in actions: 'line_in_level', 'line_in_name', and
