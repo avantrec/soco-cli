@@ -2,12 +2,13 @@
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+from xml.etree import ElementTree
 
 import pytest
 from soco.data_structures import SearchResult
 
-from soco_cli import action_processor, utils
-from soco_cli.action_processor import process_action
+from soco_cli import action_catalogue, action_processor, utils
+from soco_cli.action_processor import actions, process_action
 
 QUEUE_URI = "x-rincon-queue:RINCON_1#0"
 RADIO_URI = "x-sonosapi-stream:s1?sid=254&flags=32"
@@ -187,3 +188,142 @@ def test_search_library_saves_the_last_results_found(found, saved_titles):
     library(speaker, **found)
     assert process_action(speaker, "search_library", ["x"])
     assert [i.title for i in utils.read_search()] == saved_titles
+
+
+# Failures, and actions that used the wrong speaker
+
+
+@pytest.mark.parametrize("metadata", ["", "NOT_IMPLEMENTED", None, "<not xml"])
+@pytest.mark.parametrize("json_output", [False, True])
+def test_track_without_a_title_or_metadata(monkeypatch, capsys, metadata, json_output):
+    speaker = make_speaker(source="http://10.0.0.9/two.mp3", is_playing_line_in=False)
+    speaker.is_playing_tv = False
+    speaker.get_current_track_info.return_value.update(
+        metadata=metadata, artist="Artist", album="", album_art=""
+    )
+    monkeypatch.setattr(action_processor, "json_mode", lambda: json_output)
+    monkeypatch.setattr(action_processor, "report", lambda value: print(value))
+    assert process_action(speaker, "track", [])
+    assert "Artist" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "action, results", [("search_tracks", "tracks"), ("search_albums", "albums")]
+)
+def test_last_search_after_a_strict_search(capsys, action, results):
+    speaker = make_speaker()
+    library(speaker, **{results: ["Help", "Help Me"]})
+    assert process_action(speaker, action, ["help", "strict"])
+    capsys.readouterr()
+    assert process_action(speaker, "last_search", [])
+    output = capsys.readouterr().out
+    assert "Help" in output and "Help Me" not in output
+    assert ("Album: Help" in output) == (results == "albums")
+
+
+@pytest.mark.parametrize(
+    "item_class, expected",
+    [
+        ("object.item.audioItem.musicTrack", "Title: Help"),
+        ("object.container.album.musicAlbum", "Album: Help"),
+    ],
+)
+def test_last_search_saved_by_an_older_version(capsys, item_class, expected):
+    utils.save_search([item("Help", item_class)])
+    assert process_action(make_speaker(), "last_search", [])
+    assert expected in capsys.readouterr().out
+
+
+def test_artist_without_albums(capsys):
+    speaker = make_speaker()
+    library(speaker, artists=["Abba"])
+    assert process_action(speaker, "search_artists", ["abba"])
+
+
+def test_artists_in_the_heading(capsys):
+    speaker = make_speaker()
+    library(speaker, artists=["Abba Tribute", "Abba"], albums_of=["All", "Gold"])
+    assert process_action(speaker, "search_artists", ["abba", "strict"])
+    assert "Artist(s): Abba\n" in capsys.readouterr().out
+    assert process_action(speaker, "search_artists", ["abba"])
+    assert "Artist(s): Abba Tribute, Abba\n" in capsys.readouterr().out
+
+
+def grouped(**member):
+    coordinator = make_speaker("Kitchen", is_soundbar=False)
+    speaker = make_speaker("Lounge", **member)
+    speaker.is_coordinator = False
+    speaker.group.coordinator = coordinator
+    return speaker, coordinator
+
+
+def test_soundbar_grouped_with_another_coordinator(capsys):
+    soundbar, _ = grouped(is_soundbar=True, audio_delay=3)
+    soundbar.soundbar_audio_input_format = "Dolby 5.1"
+    assert process_action(soundbar, "tv_audio_delay", [])
+    assert process_action(soundbar, "audio_format", [])
+    assert capsys.readouterr().out.split("\n")[:2] == ["3", "Dolby 5.1"]
+    assert process_action(soundbar, "tv_audio_delay", ["4"])
+    assert soundbar.audio_delay == 4
+
+
+STATION_ACTIONS = [
+    "play_favourite_radio_station",
+    "play_favorite_radio_station",
+    "pfrs",
+]
+
+
+@pytest.mark.parametrize("action", STATION_ACTIONS)
+def test_radio_station_is_played_by_the_coordinator(action):
+    speaker, coordinator = grouped()
+    station = SimpleNamespace(title="R&B <FM>", get_uri=lambda: RADIO_URI)
+    for s in (speaker, coordinator):
+        s.music_library.get_favorite_radio_stations.return_value = [station]
+    assert process_action(speaker, action, ["R&B"])
+    speaker.play_uri.assert_not_called()
+    played = coordinator.play_uri.call_args[1]
+    # SoCo escapes the URI
+    assert played["uri"] == RADIO_URI
+    metadata = ElementTree.fromstring(played["meta"])
+    title = metadata.find(".//{http://purl.org/dc/elements/1.1/}title")
+    assert title is not None and title.text == "R&B <FM>"
+
+
+@pytest.mark.parametrize("action", ["add_uri_to_queue", "auq"])
+@pytest.mark.parametrize("args, position", [([], 6), (["first"], 1), (["3"], 3)])
+def test_uri_queue_position(capsys, action, args, position):
+    speaker = make_speaker()
+    assert process_action(speaker, action, ["http://10.0.0.9/two.mp3"] + args)
+    assert speaker.add_uri_to_queue.call_args[1]["position"] == position
+    assert utils.read_queue_insertion_position() == position
+    assert capsys.readouterr().out.strip() == str(position)
+
+
+@pytest.mark.parametrize("action", ["multi_group", "mg"])
+def test_multi_group_does_not_look_up_its_own_speaker(monkeypatch, action):
+    # Another speaker can have the same name
+    study = make_speaker("Study")
+    monkeypatch.setattr(
+        action_processor, "get_speaker", lambda name, _: {"Study": study}.get(name)
+    )
+    kitchen = make_speaker("Kitchen")
+    assert process_action(kitchen, action, ["Study"])
+    study.join.assert_called_once_with(kitchen)
+
+
+def test_multi_group_with_itself(monkeypatch, capsys):
+    kitchen = make_speaker("Kitchen")
+    monkeypatch.setattr(action_processor, "get_speaker", lambda *_: kitchen)
+    assert process_action(kitchen, "multi_group", ["Kitchen"]) is False
+    assert "Speakers are the same" in capsys.readouterr().err
+
+
+def test_aliases_do_the_same_as_their_actions():
+    for entry in action_catalogue.entries():
+        functions = {
+            (f.processing_function, f.soco_function, f.switch_to_coordinator)
+            for f in map(actions.get, [entry.name] + list(entry.aliases))
+            if f is not None
+        }
+        assert len(functions) <= 1, entry.name

@@ -15,6 +15,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta
 from os import get_terminal_size
 from random import randint
+from xml.sax.saxutils import escape
 
 import soco  # type: ignore
 from soco.data_structures import DidlResource, didl_class_to_soco_class  # type: ignore
@@ -697,8 +698,8 @@ def _collect_track_elements(speaker):
                     logging.info(
                         "Found title in metadata: {}".format(elements["Title"])
                     )
-            except KeyError:
-                pass
+            except Exception as e:  # E.g., there's no metadata
+                logging.info("No title in metadata: {}".format(e))
 
     # Remove blank and 'None' items
     elements = {
@@ -1360,10 +1361,11 @@ def play_favourite_radio(speaker, action, args, soco_function, use_local_speaker
                     {service}
                 </desc>
             </item>
-        </DIDL-Lite>' """
+        </DIDL-Lite>"""
         tunein_service = "SA_RINCON65031_"
-        uri = uri.replace("&", "&amp;")
-        metadata = meta_template.format(title=the_fav.title, service=tunein_service)
+        metadata = meta_template.strip().format(
+            title=escape(the_fav.title), service=tunein_service
+        )
         logging.info("Trying 'play_uri()': URI={}, Metadata={}".format(uri, metadata))
         speaker.play_uri(uri=uri, meta=metadata)
         return True
@@ -1448,6 +1450,10 @@ def group_or_pair(speaker, action, args, soco_function, use_local_speaker_list):
     if not speaker2:
         error_report("Speaker '{}' not found".format(args[0]))
         return False
+    return _group_or_pair(speaker, speaker2, soco_function)
+
+
+def _group_or_pair(speaker, speaker2, soco_function):
     if speaker == speaker2:
         error_report("Speakers are the same")
         return False
@@ -1495,13 +1501,7 @@ def multi_group(speaker, action, args, soco_function, use_local_speaker_list):
                 target_speaker.player_name, speaker.player_name
             )
         )
-        if not group_or_pair(
-            target_speaker,
-            action,
-            [speaker.player_name],
-            soco_function,
-            use_local_speaker_list,
-        ):
+        if not _group_or_pair(target_speaker, speaker, soco_function):
             success = False
     return success
 
@@ -1826,10 +1826,6 @@ def playlist_operations(speaker, action, args, soco_function, use_local_speaker_
         return False
     if soco_function == "create_sonos_playlist":
         getattr(speaker, soco_function)(name)
-        return True
-    if soco_function == "add_uri_to_queue":
-        title, mime_type = get_uri_title_and_mime_type(name)
-        speaker.add_uri_to_queue(name, title=title, mime_type=mime_type)
         return True
 
     if soco_function in ["clear_sonos_playlist", "remove_sonos_playlist"]:
@@ -2421,6 +2417,13 @@ def _strict_is_valid(args):
     return True
 
 
+def _strict_matches(items, name):
+    """Only keep the items with exactly this name, ignoring case"""
+    # Change the list in place, as it also holds details of the search
+    items[:] = [item for item in items if item.title.lower() == name.lower()]
+    return items
+
+
 def _save_last_found(results):
     """
     Save the last of these lists of search results that isn't empty. If they
@@ -2449,20 +2452,18 @@ def _search_artists(speaker, args):
 
     # Accumulate search results & artist names
     all_search_results = None
-    all_artists = ""
-    for index, artist in enumerate(artists):
+    all_artists = []
+    for artist in artists:
         if len(args) == 2 and name.lower() != artist.title.lower():  # Strict
             continue
         search_result = ml.get_music_library_information(
             "artists", subcategories=[artist.title], max_items=SONOS_MAX_ITEMS
         )
         # Remove the first, unnecessary element from the list
-        search_result.pop(0)
-        if len(search_result) > 0:
-            if index == 0:
-                all_artists += artist.title
-            else:
-                all_artists += ", " + artist.title
+        if search_result:
+            search_result.pop(0)
+        if search_result:
+            all_artists.append(artist.title)
         if all_search_results is None:
             all_search_results = search_result
         else:
@@ -2476,7 +2477,7 @@ def _search_artists(speaker, args):
 
     report_list(
         "Sonos Music Library Albums including Artist(s):",
-        all_artists,
+        ", ".join(all_artists),
         all_search_results,
         album_to_dict,
         print_albums,
@@ -2520,7 +2521,7 @@ def _search_albums(speaker, args):
     )
 
     if len(args) == 2:  # Strict
-        albums = [album for album in albums if album.title.lower() == name.lower()]
+        albums = _strict_matches(albums, name)
 
     if len(albums) > 0:
         report_list(
@@ -2552,7 +2553,7 @@ def _search_tracks(speaker, args):
     )
 
     if len(args) == 2:  # Strict
-        tracks = [track for track in tracks if track.title.lower() == name.lower()]
+        tracks = _strict_matches(tracks, name)
 
     if len(tracks) > 0:
         report_list(
@@ -2601,7 +2602,7 @@ def tracks_in_album(speaker, action, args, soco_function, use_local_speaker_list
     )
 
     if len(args) == 2:  # Strict
-        albums = [album for album in albums if album.title.lower() == name.lower()]
+        albums = _strict_matches(albums, name)
 
     logging.info("Found {} album(s) matching '{}'".format(len(albums), name))
 
@@ -2844,9 +2845,11 @@ def queue_position(speaker, action, args, soco_function, use_local_speaker_list)
 @zero_parameters
 def last_search(speaker, action, args, soco_function, use_local_speaker_list):
     items = read_search()
+    # Earlier versions saved 'strict' searches without a type
+    search_type = getattr(items, "search_type", None)
     if items and json_mode():
         # 'search_artists' finds albums, but its search type is 'artists'
-        if items.search_type == "albums" or "object.container.album" in (
+        if search_type == "albums" or "object.container.album" in (
             getattr(items[0], "item_class", None) or ""
         ):
             report(to_dicts(items, album_to_dict))
@@ -2856,11 +2859,16 @@ def last_search(speaker, action, args, soco_function, use_local_speaker_list):
         if len(items) > 0:
             print()
             print_list_header("Sonos Music Library: Saved Search", "")
-            if items.search_type == "albums":
+            if search_type == "albums" or (
+                search_type is None
+                and "object.container.album" in (
+                    getattr(items[0], "item_class", None) or ""
+                )
+            ):
                 print_albums(items)
             # 'artists' search_type is used for tracks when 'tracks_in_album' has
             #  been used for the search
-            elif items.search_type in ["tracks", "artists", "browse"]:
+            elif search_type in ["tracks", "artists", "browse", None]:
                 print_tracks(items)
             print()
     else:
@@ -3720,6 +3728,7 @@ def tv_audio_delay(speaker, action, args, soco_function, use_local_speaker_list)
 
     if len(args) == 0:
         report(speaker.audio_delay)
+        return True
     else:
         try:
             speaker.audio_delay = int(args[0])
@@ -4223,8 +4232,7 @@ actions = {
     ),
     "clear_playlist": SonosFunction(playlist_operations, "clear_sonos_playlist", True),
     "create_playlist": SonosFunction(playlist_operations, "create_sonos_playlist"),
-    # "add_uri_to_queue": SonosFunction(playlist_operations, "add_uri_to_queue"),
-    "auq": SonosFunction(playlist_operations, "add_uri_to_queue", True),
+    "auq": SonosFunction(add_uri_to_queue, "", True),
     "remove_from_playlist": SonosFunction(
         remove_from_playlist, "remove_from_sonos_playlist", True
     ),
@@ -4239,8 +4247,12 @@ actions = {
     ),
     "frs": SonosFunction(list_numbered_things, "get_favorite_radio_stations"),
     "lfrs": SonosFunction(list_numbered_things, "get_favorite_radio_stations"),
-    "play_favourite_radio_station": SonosFunction(play_favourite_radio, "play_uri"),
-    "play_favorite_radio_station": SonosFunction(play_favourite_radio, "play_uri"),
+    "play_favourite_radio_station": SonosFunction(
+        play_favourite_radio, "play_uri", True
+    ),
+    "play_favorite_radio_station": SonosFunction(
+        play_favourite_radio, "play_uri", True
+    ),
     "pfrs": SonosFunction(play_favourite_radio, "play_uri", True),
     # "tracks": SonosFunction(list_numbered_things, "get_tracks"),
     "libraries": SonosFunction(list_libraries, "list_library_shares"),
@@ -4318,7 +4330,7 @@ actions = {
     "queue_position": SonosFunction(queue_position, "", True),
     "qp": SonosFunction(queue_position, "", True),
     "last_search": SonosFunction(last_search, "", True),
-    "ls": SonosFunction(last_search, ""),
+    "ls": SonosFunction(last_search, "", True),
     "queue_search_results": SonosFunction(queue_search_results, "", True),
     "qsr": SonosFunction(queue_search_results, "", True),
     "queue_search_result_number": SonosFunction(
@@ -4442,9 +4454,9 @@ actions = {
     "is_satellite": SonosFunction(true_false_action, "is_satellite", False),
     "sub_enabled": SonosFunction(on_off_action, "sub_enabled", False),
     "surround_enabled": SonosFunction(on_off_action, "surround_enabled", False),
-    "audio_format": SonosFunction(audio_format, "", True),
+    "audio_format": SonosFunction(audio_format, "", False),
     "copy_modify_alarm": SonosFunction(alarms.copy_modify_alarm, "", False),
-    "tv_audio_delay": SonosFunction(tv_audio_delay, "", True),
+    "tv_audio_delay": SonosFunction(tv_audio_delay, "", False),
     "alarms_zone": SonosFunction(alarms.list_alarms, "", False),
     "alarms_spec": SonosFunction(alarms.list_alarms_spec, "", False),
     "alarms_spec_zone": SonosFunction(alarms.list_alarms_spec, "", False),
