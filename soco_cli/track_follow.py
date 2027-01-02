@@ -1,5 +1,4 @@
 import logging
-import re
 import time
 from datetime import datetime, timezone
 
@@ -9,6 +8,22 @@ from soco_cli.api import run_command
 
 # The time (in seconds) to wait before trying again, if there's an error
 RETRY_INTERVAL = 5
+
+# What's shown in 'compact' mode, in this order
+COMPACT_KEYS = [
+    "Channel",
+    "Radio Show",
+    "Artist",
+    "Creator(s)",
+    "Book Title",
+    "Chapter",
+    "Album",
+    "Podcast",
+    "Title",
+    "Episode",
+    "Release Date",
+    "Narrator(s)",
+]
 
 
 def track_follow(
@@ -43,14 +58,17 @@ def track_follow(
         """Report an error, unless it follows another one, and wait."""
         nonlocal counter, error_reported
         if not error_reported:
-            print("{:5d}: [{}] {}".format(counter, timestamp(short=True), error_msg))
+            print(
+                "{:5d}: [{}] {}".format(counter, timestamp(short=True), error_msg),
+                flush=True,
+            )
             counter += 1
             error_reported = True
         time.sleep(RETRY_INTERVAL)
 
     counter = 1
     error_reported = False
-    print()
+    print(flush=True)
     while True:
         # If stopped, wait for the speaker to start playback
         exit_code, state, error_msg = run_command(
@@ -68,12 +86,14 @@ def track_follow(
                     " [{}] Playback is stopped or paused at {}\n".format(
                         speaker.player_name, timestamp()
                     ),
+                    flush=True,
                 )
             else:
                 print(
                     "{:5d}: [{}] Playback is stopped or paused".format(
                         counter, timestamp(short=True)
-                    )
+                    ),
+                    flush=True,
                 )
                 counter += 1
             if break_on_pause:
@@ -94,68 +114,48 @@ def track_follow(
             speaker, "track", use_local_speaker_list=use_local_speaker_list
         )
         if exit_code == 0:
-            # Manipulate output
-            if "Using Line In" in output:
-                line_in = True
-                output = "   Playing from Line In\n"
-            else:
-                line_in = False
-                output = output.split("\n ", 1)[1]
-            if not compact:
-                # Remove some of the line entries
-                output = re.sub(".*Playback.*\\n", "", output)
-                # output = re.sub(".*Elapsed.*\\n", "", output)
-                output = re.sub(".*URI.*\\n", "", output)
-                output = re.sub(".*Uri.*\\n", "", output)
-                # Prefix speaker name and timestamp
-                output = (
-                    " [{}] Playing at ".format(speaker.player_name)
-                    + timestamp()
-                    + ":\n"
-                    + output
-                )
-            else:  # Compact (one line) output
-                if line_in:
-                    output = "{:5d}: [{}] Playing from Line In".format(
-                        counter, timestamp(short=True)
-                    )
-                else:
-                    # Ordering of keys determines output order
-                    keys = [
-                        "Channel:",
-                        "Radio Show:",
-                        "Artist:",
-                        "Creator(s):",
-                        "Book Title:",
-                        "Chapter:",
-                        "Album:",
-                        "Podcast:",
-                        "Title:",
-                        "Episode:",
-                        "Release Date:",
-                        "Narrator(s):",
-                    ]
-                    elements = {}
-                    for line in output.splitlines():
-                        for key in keys:
-                            if key in line:
-                                elements[key] = line.replace(key, "").lstrip()
-                    output = "{:5d}: [{}] ".format(counter, timestamp(short=True))
+            line_in = output.startswith("Using Line In")
+            # The first line is the playback state
+            lines = [] if line_in else output.splitlines()[1:]
+            elements = {}
+            details = []
+            for line in lines:
+                key, _, value = line.strip().partition(":")
+                if key.upper() != "URI":
+                    elements[key] = value.strip()
+                    details.append(line)
 
-                    # Prune fields for audio books
-                    if "Book Title:" in elements:
-                        elements.pop("Title:", None)
-                        elements.pop("Narrator(s):", None)
-                    first = True
-                    for key in keys:
-                        value = elements.pop(key, None)
-                        if value:
-                            if not first:
-                                output = output + "| "
-                            else:
-                                first = False
-                            output = output + key + " " + value + " "
-            print(output)
+            if not compact:
+                # Prefix speaker name and timestamp
+                print(
+                    " [{}] Playing at {}:".format(speaker.player_name, timestamp()),
+                    flush=True,
+                )
+                if line_in:
+                    output = "   Playing from Line In\n"
+                elif details:
+                    output = "\n".join(details)
+                else:
+                    output = "   No track details available"
+            else:  # Compact (one line) output
+                # Prune fields for audio books
+                if "Book Title" in elements:
+                    elements.pop("Title", None)
+                    elements.pop("Narrator(s)", None)
+                if line_in:
+                    output = "Playing from Line In"
+                else:
+                    output = " | ".join(
+                        "{}: {}".format(key, elements[key])
+                        for key in COMPACT_KEYS
+                        if elements.get(key)
+                    )
+                output = "{:5d}: [{}] {}".format(
+                    counter,
+                    timestamp(short=True),
+                    output or "No track details available",
+                )
+            print(output, flush=True)
             counter += 1
         else:
             retry_later(error_msg)

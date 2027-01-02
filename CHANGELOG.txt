@@ -80,6 +80,10 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
             documented, unless it's JSON
           - HTTP API server: 'result' is now empty if an action fails, instead of
             sometimes containing part of the output. 'error_msg' gives the reason
+          - 'track_follow' no longer leaves out details containing 'URI' or
+            'Playback', e.g., the artist 'Uriah Heep', or fails if there are none
+          - 'track_follow' output appears straight away when it's sent to a file or
+            another program
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one
