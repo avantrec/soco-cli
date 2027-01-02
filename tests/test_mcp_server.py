@@ -610,9 +610,11 @@ def playlists(monkeypatch):
 
 
 def test_play_playlist_library_flag(fake_run, playlists):
-    lengths = iter("02")
+    results = {"queue_length": iter("02"), "state": iter(["PLAYING"])}
     fake_run.side_effect = lambda dev, action, *a, **k: (
-        (0, next(lengths), "") if action == "queue_length" else (0, "", "")
+        0,
+        next(results[action]) if action in results else "",
+        "",
     )
     call(
         build_server(ServerConfig()),

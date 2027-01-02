@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_mcp_server import FakeProc, call, call_raw  # noqa: E402
 
-from soco_cli import mcp_runner, mcp_server  # noqa: E402
+from soco_cli import mcp_everyday, mcp_runner, mcp_server  # noqa: E402
 from soco_cli.async_ops import ActiveAsyncOps  # noqa: E402
 from soco_cli.mcp_server import ServerConfig, build_server  # noqa: E402
 
@@ -31,6 +31,8 @@ class FakeSpeaker:
         self.queue = list(queue)
         self.playing = None
         self.fails = ()
+        # Successive playback states; the last one is repeated
+        self.states = ["TRANSITIONING", "PLAYING"]
         self.added = ["new 1", "new 2"]
         self.actions = []
 
@@ -40,6 +42,9 @@ class FakeSpeaker:
             return 1, "", "Error: {} failed".format(action)
         if action == "queue_length":
             return 0, str(len(self.queue)), ""
+        if action == "state":
+            states = self.states
+            return 0, states.pop(0) if len(states) > 1 else states[0], ""
         if action in ("add_playlist_to_queue", "add_library_playlist_to_queue"):
             self.queue += self.added
         elif action == "play_from_queue":
@@ -95,6 +100,43 @@ def test_queue_is_kept_if_a_playlist_is_empty(speaker):
     speaker.added = []
     assert "'Zen' is empty" in error("play_playlist", PLAYLIST)
     assert speaker.queue == ["old 1", "old 2", "old 3"] and not speaker.playing
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    for name in ("STATE_INTERVAL_S", "STOPPED_LIMIT_S", "STARTING_LIMIT_S"):
+        monkeypatch.setattr(mcp_everyday, name, 0.01)
+
+
+@pytest.mark.parametrize("old", [[], ["old 1"], ["old 1", "old 2"]])
+@pytest.mark.parametrize("fails, state", [("play_from_queue", ""), ("", "STOPPED")])
+def test_queue_is_kept_if_a_playlist_cannot_be_played(
+    speaker, quick, old, fails, state
+):
+    speaker.queue = list(old)
+    speaker.fails = (fails,)
+    speaker.states = [state]
+    text = error("play_playlist", PLAYLIST)
+    assert "'Zen' can't be played" in text
+    assert speaker.queue == old
+
+
+def test_new_tracks_that_cannot_be_removed_are_reported(speaker, quick):
+    speaker.states = ["STOPPED"]
+    speaker.fails = ("remove_from_queue",)
+    text = error("play_playlist", PLAYLIST)
+    assert "can't be played" in text and "still in the queue" in text
+
+
+@pytest.mark.parametrize(
+    "states", [["STOPPED", "TRANSITIONING", "PLAYING"], ["TRANSITIONING"]]
+)
+def test_playlist_that_is_slow_to_start_is_kept(speaker, monkeypatch, states):
+    monkeypatch.setattr(mcp_everyday, "STATE_INTERVAL_S", 0.01)
+    monkeypatch.setattr(mcp_everyday, "STARTING_LIMIT_S", 0.1)
+    speaker.states = states
+    call(build_server(ServerConfig()), "play_playlist", PLAYLIST)
+    assert speaker.queue == ["new 1", "new 2"]
 
 
 def test_old_tracks_that_cannot_be_removed_are_reported(speaker):

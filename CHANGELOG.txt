@@ -32,7 +32,7 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
           - MCP server: commands that time out are interrupted instead of killed, so
             that they can, e.g., restore the volumes after an announcement
           - MCP server: 'play_playlist' no longer loses the queue if the playlist
-            can't be added
+            can't be added or played, and reports an error if it doesn't start
           - MCP server: 'run_background' no longer stops the speaker's earlier
             command if the parameters of the new one are invalid
           - MCP server: new 'list_background' tool, to show whether background

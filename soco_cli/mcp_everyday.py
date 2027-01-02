@@ -10,6 +10,7 @@ protocol. These tools are exempt from the destructive-action refusal check.
 # pyright: reportPossiblyUnboundVariable=false
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union
 
@@ -26,6 +27,12 @@ except ImportError:  # pragma: no cover - depends on the environment
 # process. Another process (the HTTP API server, or the CLI) searching at the
 # same moment can still overwrite it; that can't be prevented from here.
 _SEARCH_LOCK = threading.Lock()
+
+# When checking that playback has started: how often to check, how long it can
+# be stopped before it's taken to have failed, and how long to wait in total
+STATE_INTERVAL_S = 0.5
+STOPPED_LIMIT_S = 3.0
+STARTING_LIMIT_S = 10.0
 
 ALL_SPEAKERS_MSG = (
     "'_all_' isn't supported by this tool; use run_sequence "
@@ -58,6 +65,30 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
         if isinstance(speaker, str):
             check_speaker(speaker)
         return mcp_runner.run_action(speaker, action, list(args), config.use_local)
+
+    def check_playing(speaker: str) -> None:
+        """
+        Raise ToolError if playback doesn't start. Sonos can accept a request to
+        play tracks that it can't play, e.g., if a music service isn't authorised.
+        """
+        start = time.monotonic()
+        last_active = start
+        while True:
+            state = run(speaker, "state")["result"]
+            now = time.monotonic()
+            if state == "PLAYING":
+                return
+            if state == "TRANSITIONING":
+                # It can take a long time to buffer the first track
+                if now - start >= STARTING_LIMIT_S:
+                    return
+                last_active = now
+            elif now - last_active >= STOPPED_LIMIT_S:
+                raise ToolError(
+                    "playback didn't start; check that the music service is"
+                    " available in the Sonos app"
+                )
+            time.sleep(STATE_INTERVAL_S)
 
     def all_speakers(use_scan: bool = False) -> List[Any]:
         """Only a scan is certain to find the speakers in every Sonos system."""
@@ -248,9 +279,20 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
             "add_library_playlist_to_queue" if library else "add_playlist_to_queue",
             name,
         )
-        if queue_length() <= old_length:
+        new_length = queue_length()
+        if new_length <= old_length:
             raise ToolError("Playlist '{}' is empty; nothing was added".format(name))
-        result = run(speaker, "play_from_queue", str(old_length + 1))
+        try:
+            result = run(speaker, "play_from_queue", str(old_length + 1))
+            check_playing(speaker)
+        except ToolError as e:
+            message = "Playlist '{}' can't be played: {}".format(name, e)
+            try:
+                added = "{}-{}".format(old_length + 1, new_length)
+                run(speaker, "remove_from_queue", added)
+            except ToolError as e2:
+                message += "; its tracks are still in the queue: {}".format(e2)
+            raise ToolError(message)
         if old_length > 0:
             try:
                 run(speaker, "remove_from_queue", "1-{}".format(old_length))
