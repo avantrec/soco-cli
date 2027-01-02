@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -203,6 +204,9 @@ def test_wait_ignores_case(run):
     assert run("g a : WAIT 0 : Wait_For 0 : g b") == (0, "a b", "")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 7), reason="The output can't be reconfigured"
+)
 def test_output_can_be_any_text():
     code = (
         "from soco_cli import sonos\n"
@@ -226,6 +230,9 @@ def test_an_interrupted_program_has_not_succeeded(sig):
     for line in process.stderr:
         if "Waiting for" in line:
             break
+    # If a signal arrives just before the wait starts, Python 3.7 and earlier don't
+    # handle it until the wait ends
+    time.sleep(0.5)
     process.send_signal(sig)
     process.communicate(timeout=20)
     # Ended by the signal, so that a shell script also stops

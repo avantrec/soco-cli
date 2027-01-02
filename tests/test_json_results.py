@@ -171,15 +171,15 @@ def test_failure_does_not_affect_the_next_command(run):
 @pytest.mark.parametrize(
     "action", ["list_playlist_tracks", "list_library_playlist_tracks"]
 )
-def test_text_header_comes_before_the_tracks_are_fetched(run, action):
+def test_text_header_comes_before_the_tracks_are_fetched(run, capsys, action):
     def fails(*args, **kwargs):
         raise OSError("Timed out")
 
     speaker = make_speaker()
     speaker.music_library.browse_by_idstring = fails
     name = "Zen" if action == "list_playlist_tracks" else "Radio 3"
-    _, output, _ = api.run_command(speaker, action, name)
-    assert "Playlist: " + name in output
+    api.run_command(speaker, action, name, redirect_io=False)
+    assert "Playlist: " + name in capsys.readouterr().out
 
 
 def test_alarm_title_that_is_a_uri_is_unchanged(run, monkeypatch):

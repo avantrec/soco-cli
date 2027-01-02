@@ -579,3 +579,54 @@ def test_proxy_copy_does_not_recurse():
     bare = _ThreadLocalStream.__new__(_ThreadLocalStream)
     with pytest.raises(AttributeError):
         bare.encoding
+
+
+def test_failed_command_has_no_output():
+    def process_action(*_, **__):
+        print("Some output")
+        print("Error: It failed", file=sys.stderr)
+        return False
+
+    with patch("soco_cli.api.process_action", process_action):
+        result = run_command(_make_speaker("Kitchen"), "volume")
+    assert result == (1, "", "Error: It failed")
+
+
+LOG_LEVELS = """
+import logging, sys
+from soco_cli import api
+for step in sys.argv[1:]:
+    if step == "run":
+        api.run_command(None, "volume")
+        continue
+    try:
+        api.set_log_level(step)
+    except ValueError as e:
+        print("ValueError:", e)
+print([logging.getLevelName(n) for n in (10, 20, 30, 40, 50) if logging.getLogger().isEnabledFor(n)])
+"""
+
+
+@pytest.mark.parametrize(
+    "steps, enabled",
+    [
+        (["Info"], ["INFO", "WARNING", "ERROR", "CRITICAL"]),
+        (["run", "Info"], ["INFO", "WARNING", "ERROR", "CRITICAL"]),
+        (["None", "run", "Warn"], ["WARNING", "ERROR", "CRITICAL"]),
+        (["Debug", "Error"], ["ERROR", "CRITICAL"]),
+        (["Info", "None"], []),
+    ],
+)
+def test_log_level_can_be_changed(steps, enabled):
+    # In a new process, because this affects the whole program
+    argv = [sys.executable, "-c", LOG_LEVELS] + steps
+    output = subprocess.check_output(argv, universal_newlines=True, timeout=30)
+    assert output.strip() == str(enabled)
+
+
+def test_invalid_log_level_does_not_end_the_program():
+    argv = [sys.executable, "-c", LOG_LEVELS, "Error", "bogus"]
+    output = subprocess.check_output(argv, universal_newlines=True, timeout=30)
+    error, enabled = output.splitlines()
+    assert error.startswith("ValueError:") and "bogus" in error
+    assert enabled == str(["ERROR", "CRITICAL"])

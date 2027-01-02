@@ -18,11 +18,11 @@ from soco_cli import json_output as json_out
 from soco_cli.action_processor import process_action
 from soco_cli.speakers import Speakers
 from soco_cli.utils import (
-    configure_logging,
     create_speaker_cache,
     ensure_speaker_cache,
     get_speaker,
     set_api,
+    set_logging,
     set_speaker_list,
     sig_handler,
     speaker_cache,
@@ -293,7 +293,8 @@ def _run_command(
             if error_out == "":
                 hint = " ... missing spaces around ':'?" if ":" in action else ""
                 error_out = "Error: Action '{}' not recognised{}".format(action, hint)
-            return_tuple = (1, output_msg, error_out)
+            # Partial output could be mistaken for the whole result
+            return_tuple = (1, "", error_out)
         else:
             return_tuple = (0, output_msg, error_out)
     else:
@@ -368,8 +369,11 @@ def set_log_level(log_level: str = "None") -> None:
 
     Args:
         log_level (str): Can be one of None, Critical, Error, Warn, Info, Debug.
+
+    Raises:
+        ValueError: If 'log_level' isn't one of these.
     """
-    configure_logging(log_level)
+    set_logging(log_level)
 
 
 def handle_sigint() -> None:

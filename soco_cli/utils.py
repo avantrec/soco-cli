@@ -509,29 +509,40 @@ class RewindableList(Sequence):
 
 
 # Set up logging
-def configure_logging(log_level: str) -> None:
+LOG_LEVELS = {
+    "debug": logging.DEBUG,
+    "info": logging.INFO,
+    "warn": logging.WARNING,
+    "warning": logging.WARNING,
+    "error": logging.ERROR,
+    "critical": logging.CRITICAL,
+}
+
+
+def set_logging(log_level: str) -> None:
+    """Raises ValueError if the level isn't valid. Can be used more than once."""
     log_level = log_level.lower()
     if log_level == "none":
         # Disables all logging (i.e., CRITICAL and below)
         logging.disable(logging.CRITICAL)
-    else:
-        log_format = (
-            "%(asctime)s %(filename)s:%(lineno)s - %(funcName)s() - %(message)s"
+        return
+    if log_level not in LOG_LEVELS:
+        raise ValueError("Invalid log level: '{}'".format(log_level))
+    logging.disable(logging.NOTSET)
+    # This does nothing if logging has already been used
+    logging.basicConfig(
+        format="%(asctime)s %(filename)s:%(lineno)s - %(funcName)s() - %(message)s"
+    )
+    logging.getLogger().setLevel(LOG_LEVELS[log_level])
+
+
+def configure_logging(log_level: str) -> None:
+    try:
+        set_logging(log_level)
+    except ValueError:
+        error_report(
+            "--log takes one of: NONE, DEBUG, INFO, WARN(ING), ERROR, CRITICAL"
         )
-        if log_level == "debug":
-            logging.basicConfig(format=log_format, level=logging.DEBUG)
-        elif log_level == "info":
-            logging.basicConfig(format=log_format, level=logging.INFO)
-        elif log_level in ["warn", "warning"]:
-            logging.basicConfig(format=log_format, level=logging.WARNING)
-        elif log_level == "error":
-            logging.basicConfig(format=log_format, level=logging.ERROR)
-        elif log_level == "critical":
-            logging.basicConfig(format=log_format, level=logging.CRITICAL)
-        else:
-            error_report(
-                "--log takes one of: NONE, DEBUG, INFO, WARN(ING), ERROR, CRITICAL"
-            )
 
 
 # Local speaker list operations
