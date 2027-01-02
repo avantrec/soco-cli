@@ -62,6 +62,7 @@ FILE_ACTIONS = frozenset([
 
 # The other actions whose first parameter is a directory or a URL
 PATH_ACTIONS = frozenset([
+    "add_library_share",
     "add_sharelink_to_favorites",
     "add_sharelink_to_favourites",
     "add_sharelink_to_queue",

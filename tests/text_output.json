@@ -15,6 +15,9 @@
   "1",
   ""
  ],
+ "add_library_share //nas/a": [
+  ""
+ ],
  "alarm-specs": [
   "",
   "| Alarm ID   | Speaker   | Alarm Spec                                           |",
@@ -201,6 +204,11 @@
   "",
   ""
  ],
+ "features": [
+  "35MM_LINE_IN",
+  "WIFI",
+  ""
+ ],
  "fixed_volume": [
   "off",
   ""
@@ -257,6 +265,10 @@
   "yes",
   ""
  ],
+ "height_channel_level": [
+  "-1",
+  ""
+ ],
  "info": [
   "  balance = (100, 80)",
   "  bass = -2",
@@ -288,6 +300,14 @@
   "  uid = RINCON_1",
   "  volume = 25",
   "  zone_name = Gym",
+  ""
+ ],
+ "ir_repeater": [
+  "on",
+  ""
+ ],
+ "ir_signal_light": [
+  "off",
   ""
  ],
  "is_indexing": [
@@ -352,6 +372,29 @@
  ],
  "line-in": [
   "off (PLAYING)",
+  ""
+ ],
+ "line_in_autoplay": [
+  "off",
+  ""
+ ],
+ "line_in_autoplay_group": [
+  "on",
+  ""
+ ],
+ "line_in_autoplay_group off": [
+  ""
+ ],
+ "line_in_autoplay_volume": [
+  "off",
+  ""
+ ],
+ "line_in_level": [
+  "4 6",
+  ""
+ ],
+ "line_in_name": [
+  "CD Player",
   ""
  ],
  "loudness": [
@@ -478,6 +521,14 @@
   "Library reindex started",
   ""
  ],
+ "reindex-full": [
+  "Full library reindex started",
+  ""
+ ],
+ "reindex_time": [
+  "03:30",
+  ""
+ ],
  "reindexing": [
   "A library reindex is already in progress",
   ""
@@ -495,6 +546,9 @@
  ],
  "repeat-off": [
   "off",
+  ""
+ ],
+ "reset_eq": [
   ""
  ],
  "search-albums": [
@@ -597,6 +651,10 @@
   ""
  ],
  "sub_gain 1": [
+  ""
+ ],
+ "sub_polarity": [
+  "inverted",
   ""
  ],
  "surround_enabled": [
@@ -758,6 +816,18 @@
  "tv_audio_delay 2": [
   ""
  ],
+ "tv_autoplay": [
+  "off",
+  ""
+ ],
+ "tv_autoplay_group": [
+  "on",
+  ""
+ ],
+ "tv_autoplay_volume": [
+  "20",
+  ""
+ ],
  "update-status": [
   "Installed version: 85.0",
   "Latest version:    86.0",
@@ -769,6 +839,13 @@
   ""
  ],
  "volume 10": [
+  ""
+ ],
+ "volume_limit": [
+  "90",
+  ""
+ ],
+ "volume_limit 50": [
   ""
  ],
  "zones": [

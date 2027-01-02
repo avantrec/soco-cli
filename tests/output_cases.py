@@ -89,6 +89,7 @@ ALBUMS_JSON = [
 
 class Library:
     library_updating = False
+    daily_index_refresh_time = time(3, 30)
 
     def __init__(self, empty=False):
         self.empty = empty
@@ -116,7 +117,10 @@ class Library:
     def get_artists(self, complete_result=False):
         return self._list([item("Bach"), item("Händel")], "artists")
 
-    def start_library_update(self):
+    def start_library_update(self, full=False):
+        pass
+
+    def add_library_share(self, share):
         pass
 
     def get_music_library_information(
@@ -209,6 +213,27 @@ def make_speaker(name="Gym", ip="192.168.0.42", info=None, state="PLAYING", **ch
         surround_volume_tv=-3,
         sub_gain=5,
         sub_crossover=80,
+        volume_limit=90,
+        features={
+            "RCA_LINE_IN": False,
+            "35MM_LINE_IN": True,
+            "WIFI": True,
+            "USB_LINEIN": False,
+            "INTERNAL_LINEIN": False,
+        },
+        line_in_level=(4, 6),
+        line_in_attributes=("CD Player", "AudioComponent"),
+        get_autoplay_room_uuid=lambda source: "",
+        get_autoplay_linked_zones=lambda source: True,
+        set_autoplay_linked_zones=lambda source, enabled: None,
+        get_use_autoplay_volume=lambda source: source == "TV",
+        get_autoplay_volume=lambda source: 20,
+        height_channel_level=-1,
+        sub_polarity=True,
+        has_ht_control=True,
+        ir_repeater_enabled=True,
+        ir_signal_light=False,
+        reset_basic_eq=lambda: None,
         speech_enhance_level=2,
         audio_delay=1,
         soundbar_audio_input_format="Dolby Atmos",
@@ -543,6 +568,22 @@ for _action, _result in [
     ("balance", -20),
     ("sub_gain", 5),
     ("sub_crossover", 80),
+    ("volume_limit", 90),
+    ("line_in_level", {"left": 4, "right": 6}),
+    ("line_in_name", "CD Player"),
+    ("line_in_autoplay", None),
+    ("line_in_autoplay_group", True),
+    ("line_in_autoplay_volume", None),
+    ("tv_autoplay", None),
+    ("tv_autoplay_group", True),
+    ("tv_autoplay_volume", 20),
+    ("height_channel_level", -1),
+    ("sub_polarity", "inverted"),
+    ("ir_repeater", True),
+    ("ir_signal_light", False),
+    ("reset_eq", None),
+    ("reindex_time", "03:30"),
+    ("features", ["35MM_LINE_IN", "WIFI"]),
     ("surround_volume_music", 4),
     ("surround_volume_tv", -3),
     ("speech_enhance_level", 2),
@@ -573,6 +614,9 @@ for _args in [
     "balance 5",
     "sub_gain 1",
     "sub_crossover 90",
+    "volume_limit 50",
+    "line_in_autoplay_group off",
+    "add_library_share //nas/a",
     "surround_volume_tv 1",
     "speech_enhance_level 1",
     "tv_audio_delay 2",
@@ -819,6 +863,7 @@ _INFO.update(
     is_visible=True,
     sub_gain=5,
 )
+case("reindex-full", "reindex full", make_speaker, "started")
 case("info", "info", make_speaker, _INFO)
 case("sysinfo", "sysinfo", home_with_problems, SYSINFO_JSON)
 case("alarms", "alarms", alarm_home, ALARMS_JSON)

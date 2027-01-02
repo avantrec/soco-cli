@@ -23,7 +23,7 @@ from soco.exceptions import NotSupportedException, SoCoUPnPException  # type: ig
 from soco.plugins.sharelink import ShareLinkPlugin  # type: ignore
 from xmltodict import parse  # type: ignore
 
-from soco_cli import alarms, json_output, scenes
+from soco_cli import alarms, json_output, scenes, speaker_settings
 from soco_cli.announce import announce_file, announce_to_system, parse_announcement
 from soco_cli.json_output import collecting, hms_to_seconds, json_mode, report
 from soco_cli.play_local_file import get_uri_title_and_mime_type, play_local_file
@@ -44,6 +44,7 @@ from soco_cli.utils import (
     forget_event_sub,
     get_right_hand_speaker,
     get_speaker,
+    how_to_play_favourite,
     one_or_more_parameters,
     one_or_two_parameters,
     one_parameter,
@@ -425,7 +426,6 @@ def list_queue(speaker, action, args, soco_function, use_local_speaker_list):
 @zero_parameters
 def list_numbered_things(speaker, action, args, soco_function, use_local_speaker_list):
     if soco_function in [
-        "get_sonos_favorites",
         "get_favorite_radio_stations",
         "get_playlists",
         # "get_tracks",
@@ -435,18 +435,54 @@ def list_numbered_things(speaker, action, args, soco_function, use_local_speaker
         things = getattr(speaker, soco_function)(complete_result=True)
     things_list = [thing.title for thing in things]
     things_list.sort()
+    _print_numbered_list(enumerate(things_list, start=1))
+    return True
+
+
+def _print_numbered_list(numbered_titles):
     if json_mode():
-        report([
-            {"position": index, "title": title}
-            for index, title in enumerate(things_list, start=1)
-        ])
-        return True
+        report(
+            [{"position": number, "title": title} for number, title in numbered_titles]
+        )
+        return
     print()
-    index = 0
-    for thing in things_list:
-        index += 1
-        print("{:5d}: {}".format(index, thing))
+    for number, title in numbered_titles:
+        print("{:5d}: {}".format(number, title))
     print()
+
+
+FAVOURITE_TYPES = [
+    "stations",
+    "playlists",
+    "albums",
+    "tracks",
+    "audiobooks",
+    "shows",
+    "shortcuts",
+    "misc",
+]
+
+
+@zero_or_one_parameter
+def list_favourites(speaker, action, args, soco_function, use_local_speaker_list):
+    favourites = speaker.music_library.get_sonos_favorites(complete_result=True)
+    # The order must be the same as for the 'play_favourite_number' action
+    numbered = list(enumerate(sorted(favourites, key=lambda f: f.title), start=1))
+    if len(args) == 1:
+        favourite_type = args[0].lower()
+        if favourite_type not in FAVOURITE_TYPES:
+            parameter_type_error(action, "one of: " + ", ".join(FAVOURITE_TYPES))
+            return False
+        try:
+            wanted = speaker.music_library.get_sonos_favorites(
+                complete_result=True, category=favourite_type
+            )
+        except TypeError:
+            error_report("Listing favourites by type requires SoCo v0.34.0 or later")
+            return False
+        wanted_ids = {f.item_id for f in wanted}
+        numbered = [(n, f) for n, f in numbered if f.item_id in wanted_ids]
+    _print_numbered_list([(n, f.title) for n, f in numbered])
     return True
 
 
@@ -903,31 +939,41 @@ def play_favourite_core(speaker, favourite, favourite_number=None):
         the_fav = find_by_name(fs, favourite)
 
     if the_fav:
-        # play_uri works for some favourites
-        # TODO: this is broken and we should test for the
-        #       type of favourite
-        try:
-            uri = the_fav.get_uri()
-            metadata = the_fav.resource_meta_data
-            logging.info(
-                "Trying 'play_uri()': URI={}, Metadata={}".format(uri, metadata)
+        route = how_to_play_favourite(the_fav)
+        if route == "shortcut":
+            return False, "'{}' is a shortcut, so it can't be played".format(
+                the_fav.title
             )
-            speaker.play_uri(uri=uri, meta=metadata)
-            return True, ""
-        except Exception as e:
-            e1 = e
 
-        # Other favourites will be added to the queue, then played
-        try:
-            # Add to the end of the current queue and play
-            logging.info("Trying 'add_to_queue()'")
-            # (Speakers reject the favourite itself)
-            position = speaker.add_to_queue(the_fav.reference, as_next=True)
-            speaker.play_from_queue(position - 1, start=True)
-            return True, ""
-        except Exception as e2:
-            msg = "1: {} | 2: {}".format(str(e1), str(e2))
-            return False, msg
+        # Try both ways if the right one isn't known
+        errors = []
+        if route in ["direct", None]:
+            try:
+                uri = the_fav.get_uri()
+                metadata = the_fav.resource_meta_data
+                logging.info(
+                    "Trying 'play_uri()': URI={}, Metadata={}".format(uri, metadata)
+                )
+                speaker.play_uri(uri=uri, meta=metadata)
+                return True, ""
+            except Exception as e:
+                errors.append(str(e))
+
+        if route in ["queue", None]:
+            try:
+                # Add to the end of the current queue and play
+                logging.info("Trying 'add_to_queue()'")
+                # (Speakers reject the favourite itself)
+                position = speaker.add_to_queue(the_fav.reference, as_next=True)
+                speaker.play_from_queue(position - 1, start=True)
+                return True, ""
+            except Exception as e:
+                errors.append(str(e))
+
+        if len(errors) == 1:
+            return False, errors[0]
+        return False, "1: {} | 2: {}".format(*errors)
+
     msg = "Favourite '{}' not found".format(favourite)
     return False, msg
 
@@ -1226,9 +1272,16 @@ def add_favourite_to_queue(
     speaker, action, args, soco_function, use_local_speaker_list
 ):
     favourite = args[0]
-    fs = speaker.music_library.get_sonos_favorites()
+    fs = speaker.music_library.get_sonos_favorites(complete_result=True)
     the_fav = find_by_name(fs, favourite)
     if the_fav:
+        if how_to_play_favourite(the_fav) in ["direct", "shortcut"]:
+            error_report(
+                "'{}' can't be added to the queue: only tracks, albums and playlists can".format(
+                    the_fav.title
+                )
+            )
+            return False
         if len(args) == 2:
             position = get_queue_insertion_position(speaker, args[1], action)
         else:
@@ -2036,11 +2089,22 @@ def balance(speaker, action, args, soco_function, use_local_speaker_list):
     return True
 
 
-@zero_parameters
+@zero_or_one_parameter
 def reindex(speaker, action, args, soco_function, use_local_speaker_list):
+    full = len(args) == 1
+    if full:
+        if args[0].lower() != "full":
+            parameter_type_error(action, "full")
+            return False
+        if not speaker_settings.soco_is_supported(speaker, "reindex full"):
+            return False
     if not speaker.music_library.library_updating:
-        speaker.music_library.start_library_update()
-        report("started", "Library reindex started")
+        if full:
+            speaker.music_library.start_library_update(full=True)
+            report("started", "Full library reindex started")
+        else:
+            speaker.music_library.start_library_update()
+            report("started", "Library reindex started")
     else:
         report("in_progress", "A library reindex is already in progress")
     return True
@@ -2146,15 +2210,19 @@ def list_libraries(speaker, action, args, soco_function, use_local_speaker_list)
     return True
 
 
-@zero_parameters
+@zero_or_one_parameter
 def system_info(speaker, action, args, soco_function, use_local_speaker_list):
+    serial = len(args) == 1
+    if serial and args[0].lower() != "serial":
+        parameter_type_error(action, "serial")
+        return False
     if json_mode():
         speakers, errors = collect_speakers(speaker)
         for error in errors:
             print(error, file=sys.stderr, flush=True)
-        report([speaker_to_dict(details) for details in speakers])
+        report([speaker_to_dict(details, serial) for details in speakers])
         return True
-    print_speaker_table(speaker)
+    print_speaker_table(speaker, serial)
     return True
 
 
@@ -3752,6 +3820,34 @@ def sub_crossover(speaker, action, args, soco_function, use_local_speaker_list):
 
 
 @zero_or_one_parameter
+def volume_limit(speaker, action, args, soco_function, use_local_speaker_list):
+    try:
+        # Without the property, setting it would appear to work but do nothing
+        limit = getattr(speaker, "volume_limit", None)
+    except SoCoUPnPException as e:
+        logging.info("Reading the volume limit failed: {}".format(e))
+        error_report(
+            "Speaker '{}' doesn't support a volume limit".format(speaker.player_name)
+        )
+        return False
+    if limit is None:
+        error_report("Action '{}' requires SoCo v0.34.0 or later".format(action))
+        return False
+    if len(args) == 0:
+        report(limit)
+        return True
+    try:
+        limit = int(args[0])
+        if not 1 <= limit <= 100:
+            raise ValueError
+    except ValueError:
+        error_report("Volume limit must be an integer between 1 and 100")
+        return False
+    speaker.volume_limit = limit
+    return True
+
+
+@zero_or_one_parameter
 def speech_enhance_level(speaker, action, args, soco_function, use_local_speaker_list):
     level = speaker.speech_enhance_level
     if level is None:
@@ -3961,10 +4057,10 @@ actions = {
     "list_playlists": SonosFunction(list_numbered_things, "get_sonos_playlists"),
     "playlists": SonosFunction(list_numbered_things, "get_sonos_playlists"),
     "lp": SonosFunction(list_numbered_things, "get_sonos_playlists"),
-    "list_favourites": SonosFunction(list_numbered_things, "get_sonos_favorites"),
-    "list_favorites": SonosFunction(list_numbered_things, "get_sonos_favorites"),
-    "list_favs": SonosFunction(list_numbered_things, "get_sonos_favorites"),
-    "lf": SonosFunction(list_numbered_things, "get_sonos_favorites"),
+    "list_favourites": SonosFunction(list_favourites, ""),
+    "list_favorites": SonosFunction(list_favourites, ""),
+    "list_favs": SonosFunction(list_favourites, ""),
+    "lf": SonosFunction(list_favourites, ""),
     "volume": SonosFunction(volume_actions, "volume"),
     "vol": SonosFunction(volume_actions, "volume"),
     "v": SonosFunction(volume_actions, "volume"),
@@ -4054,6 +4150,9 @@ actions = {
     "treble": SonosFunction(eq, "treble"),
     "balance": SonosFunction(balance, "balance"),
     "reindex": SonosFunction(reindex, "start_library_update"),
+    "reindex_time": SonosFunction(speaker_settings.reindex_time, "", False),
+    "add_library_share": SonosFunction(speaker_settings.add_library_share, "", False),
+    "features": SonosFunction(speaker_settings.features, "", False),
     "info": SonosFunction(info, "get_info"),
     "groups": SonosFunction(groups, "groups"),
     "pair": SonosFunction(group_or_pair, "create_stereo_pair"),
@@ -4312,6 +4411,28 @@ actions = {
     "ungroup_all_in_group": SonosFunction(ungroup_all_in_group, "", True),
     "ugaig": SonosFunction(ungroup_all_in_group, "", True),
     "sub_crossover": SonosFunction(sub_crossover, "", False),
+    "volume_limit": SonosFunction(volume_limit, "", False),
+    "line_in_level": SonosFunction(speaker_settings.line_in_level, "", False),
+    "line_in_name": SonosFunction(speaker_settings.line_in_name, "", False),
+    "line_in_autoplay": SonosFunction(speaker_settings.autoplay, "", False),
+    "line_in_autoplay_group": SonosFunction(speaker_settings.autoplay_group, "", False),
+    "line_in_autoplay_volume": SonosFunction(
+        speaker_settings.autoplay_volume, "", False
+    ),
+    "tv_autoplay": SonosFunction(speaker_settings.autoplay, "", False),
+    "tv_autoplay_group": SonosFunction(speaker_settings.autoplay_group, "", False),
+    "tv_autoplay_volume": SonosFunction(speaker_settings.autoplay_volume, "", False),
+    "reset_eq": SonosFunction(speaker_settings.reset_eq, "", False),
+    "height_channel_level": SonosFunction(
+        speaker_settings.height_channel_level, "", False
+    ),
+    "sub_polarity": SonosFunction(speaker_settings.sub_polarity, "", False),
+    "ir_repeater": SonosFunction(
+        speaker_settings.infrared, "ir_repeater_enabled", False
+    ),
+    "ir_signal_light": SonosFunction(
+        speaker_settings.infrared, "ir_signal_light", False
+    ),
     "sub_gain": SonosFunction(sub_gain, "", False),
     "speech_enhance_level": SonosFunction(speech_enhance_level, "", False),
     "speech_level": SonosFunction(speech_enhance_level, "", False),
