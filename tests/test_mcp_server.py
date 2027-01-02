@@ -433,17 +433,6 @@ def test_stop_background(monkeypatch, fake_run):
     assert call(server, "stop_background", {"speaker": "Kitchen"})["stopped"] == 0
 
 
-def test_list_macros_missing_file_is_empty(tmp_path):
-    assert (
-        call(
-            build_server(ServerConfig(macro_file=str(tmp_path / "none.txt"))),
-            "list_macros",
-            {},
-        )
-        == []
-    )
-
-
 def test_list_macros_reloads_each_call(tmp_path):
     f = tmp_path / "m.txt"
     f.write_text("a = %1 pause\n")

@@ -1,9 +1,22 @@
 """Tracking of running async processes, shared by the HTTP API and MCP servers."""
 
-from os import kill
+from os import environ, kill
 from signal import SIGINT
 from subprocess import Popen
 from typing import Dict, Optional  # noqa: F401
+
+
+def sonos_environment(captured: bool = False) -> Dict[str, str]:
+    """
+    The environment variables for a 'sonos' command. Its output must never fail
+    because of its encoding, and output that's captured is always UTF-8.
+    """
+    environment = dict(environ)
+    if captured:
+        environment["PYTHONIOENCODING"] = "utf-8:backslashreplace"
+    else:
+        environment.setdefault("PYTHONIOENCODING", ":backslashreplace")
+    return environment
 
 
 class ActiveAsyncOps:
@@ -72,6 +85,22 @@ class ActiveAsyncOps:
             # Kill failed for another reason (e.g. permissions); leave PID tracked
             return None
         return pid
+
+    def stop_pid(self, pid: int) -> bool:
+        """Stop one tracked process. Returns False if it isn't running."""
+        if pid not in self._all_pids:
+            return False
+        running = not self._has_finished(pid)
+        if running:
+            try:
+                kill(pid, SIGINT)
+            except ProcessLookupError:
+                running = False
+            except Exception:
+                # As above, leave the PID tracked
+                return False
+        self._forget(pid)
+        return running
 
     def stop_all_processes(self) -> int:
         """

@@ -1536,7 +1536,7 @@ To serve MCP over HTTP instead (the "streamable HTTP" transport), use `--transpo
 sonos-mcp-server --transport http
 ```
 
-The server then listens on **127.0.0.1** (localhost only), port **8001**, at the URL path `/mcp`, i.e. `http://127.0.0.1:8001/mcp`. Use `--host`, `--port` and `--path` to change these. Note that the server has no authentication: only bind to a non-local address (e.g., `--host 0.0.0.0`) on a network you trust, and consider using `--read-only`.
+The server then listens on **127.0.0.1** (localhost only), port **8001**, at the URL path `/mcp`, i.e. `http://127.0.0.1:8001/mcp`. Use `--host`, `--port` and `--path` to change these. Note that the server has no authentication: only bind to a non-local address (e.g., `--host 0.0.0.0`) on a network you trust, and consider using `--read-only`. Requests from web pages are refused, unless the page is from the computer running the browser.
 
 ### Options for the `sonos-mcp-server` Command
 
@@ -1572,7 +1572,7 @@ Use `--allow-destructive` only if you want the assistant to be able to make thes
 
 ### Macros
 
-The `run_macro` and `list_macros` tools use the same macro file format as the HTTP API server: see [Macros: Defining Custom HTTP API Server Actions](#macros-defining-custom-http-api-server-actions). The default macro file is `macros.txt` in the SoCo-CLI [configuration directory](#configuration-directory) (the presence of the file is optional); use `--macros` to specify a different file. The file is re-read each time macros are listed or run.
+The `run_macro` and `list_macros` tools use the same macro file format as the HTTP API server: see [Macros: Defining Custom HTTP API Server Actions](#macros-defining-custom-http-api-server-actions). The default macro file is `macros.txt` in the SoCo-CLI [configuration directory](#configuration-directory) (the presence of the file is optional); use `--macros` to specify a different file. The macro tools report an error if the file can't be read. The file is re-read each time macros are listed or run.
 
 ### MCP Tools
 
@@ -1589,7 +1589,7 @@ Tools marked "read-only" are the only ones registered when using `--read-only`.
 | `set_volume` | Get or set a volume, or change it relative to its current value. |
 | `mute` | Mute, unmute or read the mute state of a speaker or group. |
 | `list_favourites` | (read-only) List favourites, favourite radio stations, or playlists. If you have more than one Sonos system, a speaker can be given to choose the system. |
-| `play_favourite` | Play a Sonos favourite by name or number. |
+| `play_favourite` | Play a Sonos favourite by name or number. A favourite whose name is a number has priority. |
 | `play_playlist` | Play a Sonos or music library playlist (replaces the queue). |
 | `search_library` | (read-only) Search the music library for tracks, albums or artists. If you have more than one Sonos system, a speaker can be given to choose the system. |
 | `play_from_library` | Search the music library, add the first match to the queue, and play it. |
@@ -1600,7 +1600,8 @@ Tools marked "read-only" are the only ones registered when using `--read-only`.
 | `sleep_timer` | Get, set or cancel a sleep timer. |
 | `run_action` | Run any single action on a speaker (subject to the safety rule). |
 | `run_background` | Start a blocking action, e.g. `wait_stopped_for`, in the background. A command that fails straight away (e.g. bad arguments) is reported as an error. |
-| `stop_background` | Stop the background command for a speaker, or all of them. |
+| `stop_background` | Stop the background commands that act on a speaker (including whole sequences and macros), or all of them. |
+| `list_background` | (read-only) List the background commands, and whether each is running, finished, failed (with the error) or stopped. |
 | `run_sequence` | Run a SoCo-CLI command line, with steps separated by `:`. |
 | `list_macros` | (read-only) List the macros in the macro file. |
 | `run_macro` | Run a macro by name, with arguments. |

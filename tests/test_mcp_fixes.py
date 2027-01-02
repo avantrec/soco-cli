@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_mcp_server import FakeProc, call, call_raw  # noqa: E402
 
-from soco_cli import mcp_runner  # noqa: E402
+from soco_cli import mcp_runner, mcp_server  # noqa: E402
 from soco_cli.async_ops import ActiveAsyncOps  # noqa: E402
 from soco_cli.mcp_server import ServerConfig, build_server  # noqa: E402
 
@@ -196,3 +196,205 @@ def test_valid_background_commands_are_started(speaker, monkeypatch, mp3, action
     arguments = {"speaker": "Kitchen", "action": action, "args": args}
     call(build_server(ServerConfig(), ActiveAsyncOps()), "run_background", arguments)
     assert popen.call_args[0][0][-len(args) - 2 :] == ["10.0.0.1", action] + args
+
+
+# Wrong or missing results
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("1989", ("play_fav", "1989")),
+        ("3", ("play_favourite_number", "3")),
+        ("Radio 4", ("play_fav", "Radio 4")),
+    ],
+)
+def test_favourites_with_numeric_names(speaker, name, expected):
+    favourites = [SimpleNamespace(title=t) for t in ("1989", "Radio 4")]
+    speaker.music_library = MagicMock()
+    speaker.music_library.get_sonos_favorites.return_value = favourites
+    arguments = {"speaker": "Kitchen", "name": name}
+    call(build_server(ServerConfig()), "play_favourite", arguments)
+    assert speaker.actions == [expected]
+
+
+@pytest.fixture
+def background(monkeypatch):
+    """A server with simulated processes, and speakers Kitchen and Study"""
+    addresses = {"kitchen": "10.0.0.1", "study": "10.0.0.2"}
+    addresses.update({address: address for address in addresses.values()})
+
+    def resolve(name, _):
+        if name.lower() not in addresses:
+            raise mcp_runner.ToolError("not found")
+        return addresses[name.lower()]
+
+    def popen(*_, **__):
+        processes.append(FakeProc(101 + len(processes)))
+        return processes[-1]
+
+    def kill(pid, _):
+        processes[pid - 101].returncode = 0
+
+    processes = []
+    monkeypatch.setattr(mcp_runner, "resolve_address", resolve)
+    monkeypatch.setattr(mcp_runner.subprocess, "Popen", popen)
+    monkeypatch.setattr("soco_cli.async_ops.kill", kill)
+    server = build_server(ServerConfig(), ActiveAsyncOps())
+
+    def start(line):
+        arguments = {"command_line": line, "background": True}
+        return call(server, "run_sequence", arguments)["pid"]
+
+    return SimpleNamespace(server=server, processes=processes, start=start)
+
+
+@pytest.mark.parametrize(
+    "line, stopped",
+    [
+        ("Study wait_end_track : Study stop", 1),
+        ("wait 1h : study pause", 1),
+        ("10.0.0.2 wait_stop", 1),
+        ("_all_ wait_stop", 1),
+        ("wait 1h : Kitchen pause", 0),
+        ("Nowhere pause : loop", 0),
+        # A favourite called 'Study'
+        ("Kitchen play_fav Study", 0),
+    ],
+)
+def test_stop_background_includes_sequences(background, line, stopped):
+    background.start(line)
+    arguments = {"speaker": "Study"}
+    assert call(background.server, "stop_background", arguments)["stopped"] == stopped
+    assert (background.processes[0].poll() is not None) == bool(stopped)
+
+
+def test_list_background(background):
+    server = background.server
+    assert call(server, "list_background") == []
+    for line in ("Study wait_stop", "Kitchen wait_stop", "wait 1h", "wait 2h"):
+        background.start(line)
+    background.processes[0].returncode = 0
+    background.processes[1].returncode = 3
+    call(server, "run_background", {"speaker": "Study", "action": "wait_start"})
+    call(server, "stop_background", {"speaker": "Study"})
+    rows = call(server, "list_background")
+    assert [(r["command"], r["status"]) for r in rows] == [
+        ("Study wait_stop", "finished"),
+        ("Kitchen wait_stop", "failed"),
+        ("wait 1h", "running"),
+        ("wait 2h", "running"),
+        ("10.0.0.2 wait_start", "stopped"),
+    ]
+    assert rows[1]["exit_code"] == 3 and rows[2]["exit_code"] is None
+    assert rows[0]["pid"] == 101 and rows[0]["started"]
+
+
+def test_command_that_has_not_stopped_yet(background, monkeypatch):
+    """It can take a while to clean up"""
+    monkeypatch.setattr("soco_cli.async_ops.kill", lambda *_: None)
+    background.start("Study wait_stop")
+    assert call(background.server, "stop_background")["stopped"] == 1
+    (row,) = call(background.server, "list_background")
+    assert row["status"] == "stopping"
+    background.processes[0].returncode = 0
+    (row,) = call(background.server, "list_background")
+    assert row["status"] == "stopped"
+
+
+def test_list_background_gives_the_error(monkeypatch):
+    """This really runs a command, which fails after the startup check"""
+    monkeypatch.setattr(mcp_runner, "BACKGROUND_STARTUP_CHECK_S", 0.01)
+    code = "import sys, time; time.sleep(1); sys.exit('Error: no \u65e5')"
+    monkeypatch.setattr(
+        mcp_runner, "sonos_argv", lambda t, _: [sys.executable, "-c", code, "--"] + t
+    )
+    server = build_server(ServerConfig(), ActiveAsyncOps())
+    call(server, "run_sequence", {"command_line": "wait 1", "background": True})
+    for _ in range(100):
+        (row,) = call(server, "list_background")
+        if row["status"] != "running" and row["error"]:
+            break
+        time.sleep(0.1)
+    assert (row["status"], row["error"]) == ("failed", "Error: no \u65e5")
+
+
+def test_list_background_forgets_old_commands(background):
+    for i in range(60):
+        background.start("wait {}".format(i + 1))
+        if i:
+            background.processes[i].returncode = 0
+    rows = call(background.server, "list_background")
+    assert len(rows) == 1 + mcp_runner.FINISHED_COMMANDS_KEPT
+    assert rows[0]["command"] == "wait 1" and rows[-1]["command"] == "wait 60"
+
+
+def test_macro_file_that_cannot_be_read(tmp_path):
+    server = build_server(ServerConfig(macro_file=str(tmp_path / "none.txt")))
+    for name, arguments in (("list_macros", {}), ("run_macro", {"name": "x"})):
+        assert "none.txt" in error(name, arguments, server)
+
+
+def test_foreground_output_can_be_any_text(monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+    argv = [sys.executable, "-c", r"print('K\u00fcche \u65e5')", "--", "x"]
+    assert mcp_runner.run_foreground(argv, 20)["output"] == "K\u00fcche \u65e5"
+
+
+# Smaller points
+
+
+def test_parameters_can_be_numbers(speaker, monkeypatch, tmp_path):
+    server = build_server(ServerConfig(macro_file=str(tmp_path / "m.txt")))
+    for value, text in ((30, "30"), (-5, "-5"), (2.5, "2.5"), (30.0, "30"), ("7", "7")):
+        arguments = {"speaker": "Kitchen", "action": "volume", "args": [value]}
+        call(server, "run_action", arguments)
+        assert speaker.actions[-1] == ("volume", text)
+    arguments = {"speaker": "Kitchen", "action": "mute", "args": [True]}
+    call(server, "run_action", arguments)
+    assert speaker.actions[-1] == ("mute", "on")
+
+    run = MagicMock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(mcp_runner, "run_process", run)
+    (tmp_path / "m.txt").write_text("vol = Kitchen volume %1\n")
+    call(server, "run_macro", {"name": "vol", "args": [15]})
+    assert run.call_args[0][0][-1] == "15"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("One. Two.", "One."),
+        ("Waits, e.g. 10s or 5m. Then more.", "Waits, e.g. 10s or 5m."),
+        ("Ends it, i.e. stops. More.", "Ends it, i.e. stops."),
+        ("Only one", "Only one"),
+        ("Name, port, etc. More.", "Name, port, etc."),
+    ],
+)
+def test_first_sentence(text, expected):
+    assert mcp_server._first_sentence(text) == expected
+
+
+@pytest.mark.parametrize(
+    "origin, status",
+    [
+        (None, 200),
+        ("http://localhost:3000", 200),
+        ("http://127.0.0.1", 200),
+        ("http://[::1]:80", 200),
+        ("http://evil.com", 403),
+        ("http://localhost.evil.com", 403),
+        ("null", 403),
+        ("http://[bad", 403),
+    ],
+)
+def test_requests_from_other_websites_are_refused(origin, status):
+    from starlette.applications import Starlette
+    from starlette.responses import Response
+    from starlette.routing import Route
+    from starlette.testclient import TestClient
+
+    routes = [Route("/mcp", lambda _: Response("ok"), methods=["POST"])]
+    app = mcp_server._refuse_other_origins(Starlette(routes=routes))
+    headers = {"Origin": origin} if origin else {}
+    assert TestClient(app).post("/mcp", headers=headers).status_code == status

@@ -13,7 +13,7 @@ import shlex
 import sys
 from contextlib import asynccontextmanager
 from io import TextIOWrapper
-from os import environ, scandir
+from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
@@ -38,7 +38,7 @@ from soco_cli.api import get_soco_object as get_speaker
 from soco_cli.api import rescan_speakers
 from soco_cli.api import run_command as sc_run
 from soco_cli.api import use_local_speakers
-from soco_cli.async_ops import ActiveAsyncOps
+from soco_cli.async_ops import ActiveAsyncOps, sonos_environment
 from soco_cli.json_output import refused_message
 from soco_cli.macros import (
     MAX_ARGUMENTS,
@@ -154,19 +154,6 @@ def _sonos_argv(
     )
 
 
-def _sonos_environment(captured: bool = False) -> Dict[str, str]:
-    """
-    The environment variables for a 'sonos' command. Its output must never fail
-    because of its encoding, and the output that's returned is always UTF-8.
-    """
-    environment = dict(environ)
-    if captured:
-        environment["PYTHONIOENCODING"] = "utf-8:backslashreplace"
-    else:
-        environment.setdefault("PYTHONIOENCODING", ":backslashreplace")
-    return environment
-
-
 def _allow_any_output() -> None:
     """
     Escape any characters that the server's output can't show, e.g., on Windows
@@ -233,7 +220,7 @@ def command_core(
                 )
                 with ASYNC_LOCK:
                     ASYNC_OPS.stop_async_process(address)
-                    proc = Popen(argv, env=_sonos_environment())
+                    proc = Popen(argv, env=sonos_environment())
                     ASYNC_OPS.add_async_pid(address, proc.pid, proc)
                 exit_code = 0
                 error_msg = ""
@@ -879,7 +866,7 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str, int]:
         )
         try:
             with ASYNC_LOCK:
-                proc = Popen(argv, env=_sonos_environment())
+                proc = Popen(argv, env=sonos_environment())
                 ASYNC_OPS.add_pid(proc.pid, proc)
             print(PREFIX_MACRO + "Async macro started with PID {}".format(proc.pid))
             return sonos_command_line, "", 0
@@ -890,7 +877,7 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str, int]:
         print(PREFIX_MACRO + "Executing: '" + sonos_command_line + "' in a subprocess")
         try:
             output = check_output(
-                argv, stderr=STDOUT, env=_sonos_environment(captured=True)
+                argv, stderr=STDOUT, env=sonos_environment(captured=True)
             )
             print(PREFIX_MACRO + "Exit code = 0")
             return sonos_command_line, output.decode("utf-8", "replace").rstrip(), 0

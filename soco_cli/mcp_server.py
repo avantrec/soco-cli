@@ -21,7 +21,8 @@ import re
 import shlex
 import signal
 import sys
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Union
+from urllib.parse import urlsplit
 
 from soco_cli import __version__, api
 from soco_cli.api import get_all_speakers
@@ -53,11 +54,18 @@ READ_ONLY_TOOLS = {
     "list_actions",
     "describe_action",
     "list_macros",
+    "list_background",
     "now_playing",
     "list_favourites",
     "search_library",
     "get_queue",
 }
+
+# The HTTP transport checks where requests are from if it uses one of these
+LOCAL_HOSTS = ["127.0.0.1", "localhost", "::1"]
+
+# Assistants often supply numbers as numbers, and 'on' as true
+Parameters = Optional[List[Union[str, bool, int, float]]]
 
 logger = logging.getLogger(__name__)
 
@@ -123,8 +131,20 @@ def _tool(
 
 
 def _first_sentence(text: str) -> str:
-    idx = text.find(". ")
-    return text[: idx + 1] if idx != -1 else text
+    match = re.search(r"(?<!\be\.g)(?<!\bi\.e)\. ", text)
+    return text[: match.start() + 1] if match else text
+
+
+def _to_strings(parameters: Parameters) -> List[str]:
+    """The parameters as they'd be given on the command line."""
+    strings = []
+    for value in parameters or []:
+        if isinstance(value, bool):
+            value = "on" if value else "off"
+        elif isinstance(value, float) and value.is_integer():
+            value = int(value)
+        strings.append(str(value))
+    return strings
 
 
 def _how_to_run(entry: Any) -> str:
@@ -248,16 +268,17 @@ def _register_general(
 
     if ops is None:
         ops = ActiveAsyncOps()
+    commands = mcp_runner.BackgroundCommands(ops)
 
     def known_action(action: str) -> Any:
         return action_catalogue.lookup(action)
 
     @_tool(server, config, read_only=False, destructive=True)
     def run_action(
-        speaker: str, action: str, args: Optional[List[str]] = None
+        speaker: str, action: str, args: Parameters = None
     ) -> Dict[str, Any]:
         """Run one action on one speaker (see describe_action). Not for blocking/sequence-only actions."""
-        args = list(args or [])
+        parameters = _to_strings(args)
         entry = known_action(action)
         if speaker.strip().lower() == "_all_" or (entry and entry.sequence_only):
             raise ToolError(
@@ -267,15 +288,15 @@ def _register_general(
             raise ToolError(
                 "'{}' blocks until it completes; use run_background".format(entry.name)
             )
-        check_action(action, args, config.allow_destructive)
-        return mcp_runner.run_action(speaker, action, args, config.use_local)
+        check_action(action, parameters, config.allow_destructive)
+        return mcp_runner.run_action(speaker, action, parameters, config.use_local)
 
     @_tool(server, config, read_only=False, destructive=True)
     def run_background(
-        speaker: str, action: str, args: Optional[List[str]] = None
+        speaker: str, action: str, args: Parameters = None
     ) -> Dict[str, Any]:
         """Start a blocking action (e.g. wait_stopped_for) in the background; replaces an earlier one."""
-        args = list(args or [])
+        parameters = _to_strings(args)
         entry = known_action(action)
         if entry is None:
             raise ToolError(
@@ -289,28 +310,31 @@ def _register_general(
             )
         if not entry.blocking:
             raise ToolError("'{}' doesn't block; use run_action".format(entry.name))
-        if ":" in args:
+        if ":" in parameters:
             raise ToolError(
                 "':' (the command separator) isn't allowed in args; use run_sequence"
             )
         address = mcp_runner.resolve_address(speaker, config.use_local)
-        tokens = [address, action] + args
+        tokens = [address, action] + parameters
         # Check the whole command line, as the sonos CLI will run it
         check_command_line(tokens, config.allow_destructive)
-        mcp_runner.check_background_args(entry.name, args)
+        mcp_runner.check_background_args(entry.name, parameters)
         argv = mcp_runner.sonos_argv(tokens, config.use_local)
-        return mcp_runner.run_background(argv, address, ops)
+        return mcp_runner.run_background(argv, address, ops, commands)
 
     @_tool(server, config, read_only=False, destructive=False)
     def stop_background(speaker: Optional[str] = None) -> Dict[str, Any]:
-        """Stop the background command for a speaker, or all background commands if no speaker is given."""
-        if speaker is None:
-            with mcp_runner.BACKGROUND_LOCK:
-                return {"stopped": ops.stop_all_processes()}
-        address = mcp_runner.resolve_address(speaker, config.use_local)
+        """Stop the background commands that act on a speaker, including whole sequences, or all if none is given."""
+        address = None
+        if speaker is not None:
+            address = mcp_runner.resolve_address(speaker, config.use_local)
+        return {"stopped": commands.stop(address, config.use_local)}
+
+    @_tool(server, config, read_only=True, destructive=False)
+    def list_background() -> List[Dict[str, Any]]:
+        """List the background commands and whether they're running, finished, failed (with the error) or stopped."""
         with mcp_runner.BACKGROUND_LOCK:
-            stopped = ops.stop_async_process(address)
-        return {"stopped": 0 if stopped is None else 1}
+            return commands.to_dicts()
 
     def run_tokens(
         tokens: List[str], timeout_s: int, background: bool
@@ -320,7 +344,7 @@ def _register_general(
         check_command_line(tokens, config.allow_destructive)
         argv = mcp_runner.sonos_argv(tokens, config.use_local)
         if background:
-            return mcp_runner.run_background(argv, None, ops)
+            return mcp_runner.run_background(argv, None, ops, commands)
         return mcp_runner.run_foreground(
             argv, max(1, min(timeout_s, config.timeout_cap_s))
         )
@@ -340,7 +364,14 @@ def _register_general(
 
     def load_macro_file() -> Dict[str, str]:
         found = {}  # type: Dict[str, str]
-        macros.load_macros(found, config.macro_file, log=logger.info)
+        messages = []  # type: List[str]
+
+        def log(message: str) -> None:
+            messages.append(message)
+            logger.info(message)
+
+        if not macros.load_macros(found, config.macro_file, log=log):
+            raise ToolError(messages[-1].replace(macros.PREFIX_MACRO, ""))
         return found
 
     @_tool(server, config, read_only=True, destructive=False)
@@ -361,7 +392,7 @@ def _register_general(
     @_tool(server, config, read_only=False, destructive=True)
     def run_macro(
         name: str,
-        args: Optional[List[str]] = None,
+        args: Parameters = None,
         timeout_s: int = 60,
         background: bool = False,
     ) -> Dict[str, Any]:
@@ -374,7 +405,7 @@ def _register_general(
                 )
             )
         line = macros.substitute_variables(
-            found[name], tuple(args or []), log=logger.info
+            found[name], tuple(_to_strings(args)), log=logger.info
         )
         # Check the expanded command line before any speaker lookups
         check_command_line(split_command_line(line), config.allow_destructive)
@@ -478,6 +509,43 @@ def _exit_on_signals(ops):
         signal.signal(sig, handler)
 
 
+def _refuse_other_origins(app: Any) -> Any:
+    """
+    Wrap an ASGI app to refuse requests made by web pages from other computers.
+    Otherwise, any page that's open in a browser on the network could use the
+    server. Only browsers send an 'Origin' header.
+    """
+    from starlette.responses import Response
+
+    def is_local(origin: str) -> bool:
+        try:
+            return urlsplit(origin).hostname in LOCAL_HOSTS
+        except ValueError:
+            return False
+
+    async def wrapped(scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            for name, value in scope["headers"]:
+                if name == b"origin" and not is_local(value.decode("latin-1")):
+                    response = Response("Invalid Origin header", status_code=403)
+                    await response(scope, receive, send)
+                    return
+        await app(scope, receive, send)
+
+    return wrapped
+
+
+def _run_http(server: "MCPServer", host: str, port: int, path: str) -> None:
+    if host in LOCAL_HOSTS:
+        server.run("streamable-http", host=host, port=port, streamable_http_path=path)
+        return
+    import uvicorn
+
+    app = server.streamable_http_app(streamable_http_path=path, host=host)
+    log_level = server.settings.log_level.lower()
+    uvicorn.run(_refuse_other_origins(app), host=host, port=port, log_level=log_level)
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     # Once the server is running, the signal handlers deal with CTRL-C; this
     # covers startup (e.g. speaker discovery), before they're installed
@@ -525,12 +593,7 @@ def _main(argv: Optional[List[str]]) -> None:
     _exit_on_signals(ops)
     server = build_server(config, ops)
     if args.transport == "http":
-        server.run(
-            "streamable-http",
-            host=args.host,
-            port=args.port,
-            streamable_http_path=args.path,
-        )
+        _run_http(server, args.host, args.port, args.path)
     else:
         server.run("stdio")
 

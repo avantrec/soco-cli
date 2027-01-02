@@ -10,13 +10,16 @@ import signal
 import subprocess
 import sys
 import threading
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from soco_cli import api, utils
 from soco_cli.action_processor import get_playlist
 from soco_cli.announce import check_announcement
 from soco_cli.api import get_soco_object, run_command
-from soco_cli.async_ops import ActiveAsyncOps
+from soco_cli.async_ops import ActiveAsyncOps, sonos_environment
+from soco_cli.macros import NOT_SPEAKERS
+from soco_cli.mcp_safety import split_segments
 from soco_cli.play_local_file import SUPPORTED_TYPES, is_supported_type
 from soco_cli.speakers import speaker_address
 
@@ -92,6 +95,19 @@ def playlist_exists(speaker: str, name: str, library: bool, use_local: bool) -> 
         raise ToolError("Error: {}".format(e))
 
 
+def favourite_exists(speaker: str, title: str, use_local: bool) -> bool:
+    """Return whether there's a Sonos favourite with exactly this title, ignoring case."""
+    try:
+        device, _ = get_soco_object(speaker, use_local_speaker_list=use_local)
+        if device is None:
+            return False
+        favourites = device.music_library.get_sonos_favorites(complete_result=True)
+        return any(f.title.strip().lower() == title.lower() for f in favourites)
+    except Exception:
+        # Playing the favourite will report the problem
+        return False
+
+
 def resolve_address(speaker: str, use_local: bool) -> str:
     """Return the IP address of a speaker; raise ToolError if it can't be found."""
     try:
@@ -151,7 +167,9 @@ def run_process(argv: List[str], timeout: float) -> "subprocess.CompletedProcess
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        universal_newlines=True,
+        env=sonos_environment(captured=True),
+        encoding="utf-8",
+        errors="replace",
     ) as process:
         try:
             output, error = process.communicate(timeout=timeout)
@@ -265,13 +283,113 @@ def check_background_args(action: str, args: List[str]) -> None:
         raise ToolError("Error: " + problem)
 
 
+# The number of background commands to list after they've finished
+FINISHED_COMMANDS_KEPT = 20
+
+
+class BackgroundCommand:
+    """A command that was started in the background."""
+
+    def __init__(self, argv: List[str], process: Any) -> None:
+        self.process = process
+        self.stopped = False
+        self.errors = []  # type: List[str]
+        self._argv = argv
+        self._started = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    def is_running(self) -> bool:
+        return self.process.poll() is None
+
+    def speakers(self) -> List[str]:
+        """The names or IP addresses of the speakers that the command acts on."""
+        segments = split_segments(self._argv[self._argv.index("--") + 1 :])
+        return [segment[0] for segment in segments]
+
+    def to_dict(self) -> Dict[str, Any]:
+        exit_code = self.process.poll()
+        if exit_code is None:
+            status = "stopping" if self.stopped else "running"
+        elif self.stopped:
+            status = "stopped"
+        else:
+            status = "failed" if exit_code else "finished"
+        return {
+            "command": _display(self._argv),
+            "pid": self.process.pid,
+            "started": self._started,
+            "status": status,
+            "exit_code": exit_code,
+            "error": "".join(self.errors).strip(),
+        }
+
+
+class BackgroundCommands:
+    """
+    The background commands, including some that have finished. Hold
+    BACKGROUND_LOCK to use this, except for stop(), which takes it.
+    """
+
+    def __init__(self, ops: ActiveAsyncOps) -> None:
+        self._ops = ops
+        self._commands = []  # type: List[BackgroundCommand]
+
+    def add(self, command: BackgroundCommand) -> None:
+        finished = [c for c in self._commands if not c.is_running()]
+        for old in finished[: max(0, len(finished) + 1 - FINISHED_COMMANDS_KEPT)]:
+            self._commands.remove(old)
+        self._commands.append(command)
+
+    def running(self) -> List[BackgroundCommand]:
+        return [c for c in self._commands if c.is_running()]
+
+    def to_dicts(self) -> List[Dict[str, Any]]:
+        return [c.to_dict() for c in self._commands]
+
+    def stop(self, address: Optional[str], use_local: bool) -> int:
+        """
+        Stop the commands that act on the speaker with this address, or all of
+        them. Returns how many were stopped.
+        """
+        with BACKGROUND_LOCK:
+            commands = self.running()
+        if address is not None:
+            # This can search for speakers, so don't hold the lock
+            commands = [c for c in commands if _acts_on(c, address, use_local)]
+        count = 0
+        with BACKGROUND_LOCK:
+            for command in commands:
+                # It can only finish after this check, not be replaced by
+                # another process with its PID, which is kept until it's polled
+                if command.is_running() and self._ops.stop_pid(command.process.pid):
+                    command.stopped = True
+                    count += 1
+        return count
+
+
+def _acts_on(command: BackgroundCommand, address: str, use_local: bool) -> bool:
+    for speaker in command.speakers():
+        if speaker.lower() == "_all_":
+            return True
+        if speaker.lower() in NOT_SPEAKERS:
+            continue
+        try:
+            if resolve_address(speaker, use_local) == address:
+                return True
+        except ToolError:
+            continue
+    return False
+
+
 # How long to watch a background command for an immediate failure (bad
 # arguments, speaker not found) before reporting it as started
 BACKGROUND_STARTUP_CHECK_S = 1.0
 
 
 def run_background(
-    argv: List[str], key: Optional[str], ops: ActiveAsyncOps
+    argv: List[str],
+    key: Optional[str],
+    ops: ActiveAsyncOps,
+    commands: BackgroundCommands,
 ) -> Dict[str, Any]:
     """
     Start a command line in the background and track its PID.
@@ -282,14 +400,19 @@ def run_background(
     """
     with BACKGROUND_LOCK:
         if key is not None:
-            ops.stop_async_process(key)
+            old_pid = ops.stop_async_process(key)
+            for old in commands.running():
+                if old.process.pid == old_pid:
+                    old.stopped = True
         try:
             proc = subprocess.Popen(
                 argv,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
-                universal_newlines=True,
+                env=sonos_environment(captured=True),
+                encoding="utf-8",
+                errors="replace",
             )
         except Exception as e:
             raise ToolError("Error: {}".format(e))
@@ -297,11 +420,13 @@ def run_background(
             ops.add_async_pid(key, proc.pid, proc)
         else:
             ops.add_pid(proc.pid, proc)
+        started = BackgroundCommand(argv, proc)
+        commands.add(started)
 
     command = _display(argv)
     # Drain stderr on a daemon thread for the life of the process (keeping only
     # the tail), so the pipe can never fill up and block the command
-    tail = []  # type: List[str]
+    tail = started.errors
     reader = threading.Thread(target=_drain, args=(proc.stderr, tail), daemon=True)
     reader.start()
     try:

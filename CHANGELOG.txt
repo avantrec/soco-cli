@@ -35,6 +35,18 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
             can't be added
           - MCP server: 'run_background' no longer stops the speaker's earlier
             command if the parameters of the new one are invalid
+          - MCP server: new 'list_background' tool, to show whether background
+            commands are running, finished, failed or stopped, with any error
+          - MCP server: 'stop_background' with a speaker also stops sequences and
+            macros that act on that speaker
+          - MCP server: 'play_favourite' can play favourites with numeric names
+          - MCP server: 'list_macros' and 'run_macro' report a macro file that can't
+            be read
+          - MCP server: output that the system's encoding can't show, e.g., on
+            Windows, no longer makes commands fail
+          - MCP server: parameters can be supplied as numbers
+          - MCP server: with a '--host' that isn't local, requests from web pages on
+            other computers are refused
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

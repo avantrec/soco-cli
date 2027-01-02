@@ -209,9 +209,12 @@ def register_everyday(server: Any, config: Any, tool: Callable) -> None:
 
     @tool(server, config, read_only=False, destructive=False)
     def play_favourite(speaker: str, name: str) -> Dict[str, Any]:
-        """Play a Sonos favourite by name or number (Sonos favorites) on a speaker. Wraps play_fav and
+        """Play a Sonos favourite by name or number (Sonos favorites) on a speaker. A name has priority. Wraps play_fav and
         play_favourite_number."""
-        if name.strip().isdigit():
+        check_speaker(speaker)
+        if name.strip().isdigit() and not mcp_runner.favourite_exists(
+            speaker, name.strip(), config.use_local
+        ):
             return run(speaker, "play_favourite_number", name.strip())
         return run(speaker, "play_fav", name)
 
