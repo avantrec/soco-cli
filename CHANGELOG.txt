@@ -25,6 +25,10 @@ v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and 
             stations with '&' in their names
           - 'auq' accepts a queue position, as 'add_uri_to_queue' does
           - 'multi_group' works if another speaker has the target speaker's name
+          - 'groupstatus' no longer describes a speaker as paired or bonded if it's
+            only grouped with a stereo pair
+          - 'wait_stopped_for' fails if it can't get the speaker's playback state
+          - An empty favourite or playlist name no longer matches the first one
 v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             go
           - New line-in actions: 'line_in_level', 'line_in_name', and

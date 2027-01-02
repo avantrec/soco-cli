@@ -1055,6 +1055,8 @@ def find_by_name(items, name):
         if name == item.title:
             logging.info("Strict match '{}' found".format(item.title))
             return item
+    if not name.strip():  # Would match everything
+        return None
     name_lower = name.lower()
     for item in items:
         if name_lower in item.title.lower():
@@ -1092,7 +1094,9 @@ def find_unique_by_name(items, name, description):
         if name == item.title:
             logging.info("Strict match '{}' found".format(item.title))
             return item, ""
-    matches = [item for item in items if name.lower() in item.title.lower()]
+    matches = []
+    if name.strip():  # Otherwise, it would match everything
+        matches = [item for item in items if name.lower() in item.title.lower()]
     if len(matches) == 1:
         logging.info("Fuzzy match '{}' found".format(matches[0].title))
         return matches[0], ""

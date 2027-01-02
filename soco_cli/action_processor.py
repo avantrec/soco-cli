@@ -872,7 +872,7 @@ def playback_mode(speaker, action, args, soco_function, use_local_speaker_list):
         if args[0].lower() in possible_args:
             speaker.play_mode = args[0]
         else:
-            parameter_type_error(action, possible_args)
+            parameter_type_error(action, ", ".join(possible_args))
             return False
     return True
 
@@ -930,7 +930,7 @@ def play_favourite_core(speaker, favourite, favourite_number=None):
 
     fs = speaker.music_library.get_sonos_favorites(complete_result=True)
 
-    if favourite_number:
+    if favourite_number is not None:
         err_msg = "Favourite number must be integer between 1 and {}".format(len(fs))
         try:
             favourite_number = int(favourite_number)
@@ -1019,7 +1019,7 @@ def find_favourite_to_modify(speaker, favourite, favourite_number=None):
 
     fs = speaker.music_library.get_sonos_favorites(complete_result=True)
 
-    if favourite_number:
+    if favourite_number is not None:
         err_msg = "Favourite number must be integer between 1 and {}".format(len(fs))
         try:
             favourite_number = int(favourite_number)
@@ -2330,7 +2330,8 @@ def wait_stopped_for_core(speaker, action, duration_arg, not_paused=False):
 
     logging.info("Waiting until playback stopped for {}s".format(duration))
 
-    wait_stop_core(speaker, not_paused=not_paused)
+    if not wait_stop_core(speaker, not_paused=not_paused):
+        return False
 
     playing_states = ["PLAYING", "TRANSITIONING"]
     if not_paused:
@@ -3255,18 +3256,17 @@ def groupstatus(speaker, action, args, soco_function, use_local_speaker_list):
         )
     )
 
+    members = speaker.group.members
+    # A bonded speaker is hidden, and has the name of the visible one. Hidden
+    # speakers in the group can also belong to other rooms.
+    bonded = not speaker.is_visible or any(
+        not m.is_visible and m.player_name == speaker.player_name for m in members
+    )
+
     if json_mode():
-        members = speaker.group.members
-        # A bonded speaker is hidden, and has the name of the visible one
         report({
             "grouped": len([m for m in members if m.is_visible]) > 1,
-            "bonded": (
-                not speaker.is_visible
-                or any(
-                    not m.is_visible and m.player_name == speaker.player_name
-                    for m in members
-                )
-            ),
+            "bonded": bonded,
             "is_coordinator": speaker.is_coordinator,
             "coordinator": coordinator.player_name,
             "coordinator_ip": speaker_address(coordinator),
@@ -3276,7 +3276,7 @@ def groupstatus(speaker, action, args, soco_function, use_local_speaker_list):
     if len(speaker.group.members) == 1:
         print("Standalone")
 
-    if speaker.is_visible and speaker.is_coordinator and invisible_speakers:
+    if speaker.is_visible and speaker.is_coordinator and bonded:
         print("Paired or bonded, coordinator")
 
     if not speaker.is_visible:

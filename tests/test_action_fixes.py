@@ -327,3 +327,73 @@ def test_aliases_do_the_same_as_their_actions():
             if f is not None
         }
         assert len(functions) <= 1, entry.name
+
+
+# Misleading results
+
+
+def test_grouped_with_a_stereo_pair_is_not_bonded(capsys):
+    gym = make_speaker("Gym")
+    left = make_speaker("Study")
+    right = make_speaker("Study")
+    left.is_coordinator = right.is_coordinator = right.is_visible = False
+    for speaker in (gym, left, right):
+        speaker.group = SimpleNamespace(members=[gym, left, right], coordinator=gym)
+    assert process_action(gym, "groupstatus", [])
+    assert capsys.readouterr().out == "Grouped, coordinator\n"
+
+
+def test_stereo_pair_is_bonded(capsys):
+    left = make_speaker("Study")
+    right = make_speaker("Study")
+    right.is_coordinator = right.is_visible = False
+    for speaker in (left, right):
+        speaker.group = SimpleNamespace(members=[left, right], coordinator=left)
+    assert process_action(left, "groupstatus", [])
+    assert capsys.readouterr().out == "Paired or bonded, coordinator\n"
+
+
+@pytest.mark.parametrize("action", ["wait_stopped_for", "wait_stopped_for_not_pause"])
+def test_failure_to_subscribe_is_a_failure(capsys, action):
+    speaker = make_speaker(state="STOPPED")
+    speaker.avTransport.subscribe.side_effect = OSError("No route to host")
+    assert process_action(speaker, action, ["0.01s"]) is False
+    assert "No route to host" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "action, args",
+    [
+        ("play_favourite", [""]),
+        ("play_favourite_number", [""]),
+        ("play_favourite_radio_station", [""]),
+        ("add_favourite_to_queue", [""]),
+        ("remove_favourite", [""]),
+        ("remove_favourite_number", [""]),
+        ("rename_favourite", ["", "New"]),
+        ("add_playlist_to_queue", [""]),
+        ("delete_playlist", [""]),
+    ],
+)
+def test_empty_name_matches_nothing(capsys, action, args):
+    speaker = make_speaker()
+    only = [SimpleNamespace(title="Only", item_id="1", reference=None)]
+    speaker.music_library.get_sonos_favorites.return_value = only
+    speaker.music_library.get_favorite_radio_stations.return_value = only
+    speaker.get_sonos_playlists.return_value = only
+    assert process_action(speaker, action, args) is False
+    error = capsys.readouterr().err
+    assert ("must be integer" if "number" in action else "not found") in error
+    for method in (
+        speaker.play_uri,
+        speaker.add_to_queue,
+        speaker.remove_sonos_playlist,
+        speaker.favorites.remove,
+        speaker.favorites.rename,
+    ):
+        method.assert_not_called()
+
+
+def test_play_mode_error_is_readable(capsys):
+    assert process_action(make_speaker(), "play_mode", ["x"]) is False
+    assert "parameter(s): normal, repeat_all, repeat_one" in capsys.readouterr().err
