@@ -1600,7 +1600,7 @@
       ],
       "blocking": false,
       "category": "Music Library Search Functions",
-      "description": "Prints the results of the last album, track or artist search performed, or the last use of `tracks_in_album`, `list_albums`, or `list_playlist_tracks`. Use with `queue_search_results` to add specific items to the queue.",
+      "description": "Prints the results of the last album, track or artist search performed, or the last use of `tracks_in_album`, `list_albums`, or `list_playlist_tracks`. Use with `queue_search_results` to add specific items to the queue. If the last search found nothing, there are no saved results.",
       "destructive": "never",
       "name": "last_search",
       "sequence_only": false

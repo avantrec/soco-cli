@@ -48,6 +48,7 @@ from soco_cli.utils import (
     one_or_more_parameters,
     one_or_two_parameters,
     one_parameter,
+    parameter_number_error,
     parameter_type_error,
     playback_state,
     pretty_print_values,
@@ -153,6 +154,15 @@ def print_list_header(prefix, name):
     underline = "=" * len(title)
     print(spacer + title)
     print(spacer + underline)
+
+
+def queue_is_source(speaker):
+    """
+    Whether the speaker is playing from its queue, or will when it starts. If
+    it isn't (e.g., for a radio station), it gives its queue position as 1.
+    """
+    uri = speaker.get_current_media_info()["uri"] or ""
+    return bool(uri.startswith("x-rincon-queue:"))
 
 
 def get_current_queue_position(speaker, tracks=None):
@@ -1682,7 +1692,13 @@ def remove_current_track_from_queue(
 ):
     if queue_is_empty(speaker):
         return False
+    if not queue_is_source(speaker):
+        error_report("The speaker is not using the queue, so has no current track")
+        return False
     current_track = int(speaker.get_current_track_info()["playlist_position"])
+    if current_track < 1:
+        error_report("There is no current track in the queue")
+        return False
     logging.info("Removing track {}".format(current_track))
     speaker.remove_from_queue(current_track - 1)
     return True
@@ -1800,6 +1816,14 @@ def seek_back(speaker, action, args, soco_function, use_local_speaker_list):
 @one_or_two_parameters
 def playlist_operations(speaker, action, args, soco_function, use_local_speaker_list):
     name = args[0]
+    if len(args) == 2 and soco_function in [
+        "create_sonos_playlist",
+        "clear_sonos_playlist",
+        "remove_sonos_playlist",
+    ]:
+        # E.g., a name with a space, without quotes
+        parameter_number_error(action, "1")
+        return False
     if soco_function == "create_sonos_playlist":
         getattr(speaker, soco_function)(name)
         return True
@@ -1890,6 +1914,15 @@ def remove_from_playlist(speaker, action, args, soco_function, use_local_speaker
     playlist, msg = find_playlist_to_modify(speaker, name)
     if not playlist:
         error_report(msg)
+        return False
+    size = speaker.music_library.browse(ml_item=playlist, max_items=1).total_matches
+    if size == 0:
+        error_report("Playlist '{}' is empty".format(playlist.title))
+        return False
+    if not 1 <= track_number <= size:
+        error_report(
+            "Playlist positions must be between 1 and {} (inclusive)".format(size)
+        )
         return False
     speaker.remove_from_sonos_playlist(playlist, track_number - 1)
     return True
@@ -2388,14 +2421,26 @@ def _strict_is_valid(args):
     return True
 
 
+def _save_last_found(results):
+    """
+    Save the last of these lists of search results that isn't empty. If they
+    all are, clear the saved search: using an older one would be unexpected.
+    """
+    save_search(next((found for found in reversed(results) if found), []))
+
+
 @one_or_two_parameters
 def search_artists(speaker, action, args, soco_function, use_local_speaker_list):
-    """
-    Search for albums featuring the specified artist
-    """
     if not _strict_is_valid(args):
         return False
+    _save_last_found([_search_artists(speaker, args)])
+    return True
 
+
+def _search_artists(speaker, args):
+    """
+    Report the albums featuring the specified artist, and return them
+    """
     ml = speaker.music_library
     name = args[0]
     artists = ml.get_music_library_information(
@@ -2427,7 +2472,7 @@ def search_artists(speaker, action, args, soco_function, use_local_speaker_list)
     if all_search_results is None:
         if json_mode():
             report([])
-        return True
+        return []
 
     report_list(
         "Sonos Music Library Albums including Artist(s):",
@@ -2436,9 +2481,7 @@ def search_artists(speaker, action, args, soco_function, use_local_speaker_list)
         album_to_dict,
         print_albums,
     )
-
-    save_search(all_search_results)
-    return True
+    return all_search_results
 
 
 @zero_parameters
@@ -2462,18 +2505,22 @@ def list_albums(speaker, action, args, soco_function, use_local_speaker_list):
 
 @one_or_two_parameters
 def search_albums(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _strict_is_valid(args):
+        return False
+    _save_last_found([_search_albums(speaker, args)])
+    return True
+
+
+def _search_albums(speaker, args):
+    """Report the albums that match the name, and return them"""
     ml = speaker.music_library
     name = args[0]
     albums = ml.get_music_library_information(
         "albums", search_term=name, complete_result=True
     )
 
-    if len(args) == 2:
-        if "strict" == args[1].lower():
-            albums = [album for album in albums if album.title.lower() == name.lower()]
-        else:
-            error_report("Second parameter must be 'strict' not '{}'".format(args[1]))
-            return False
+    if len(args) == 2:  # Strict
+        albums = [album for album in albums if album.title.lower() == name.lower()]
 
     if len(albums) > 0:
         report_list(
@@ -2483,26 +2530,29 @@ def search_albums(speaker, action, args, soco_function, use_local_speaker_list):
             album_to_dict,
             print_albums,
         )
-        save_search(albums)
     elif json_mode():
         report([])
-    return True
+    return albums
 
 
 @one_or_two_parameters
 def search_tracks(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _strict_is_valid(args):
+        return False
+    _save_last_found([_search_tracks(speaker, args)])
+    return True
+
+
+def _search_tracks(speaker, args):
+    """Report the tracks that match the name, and return them"""
     ml = speaker.music_library
     name = args[0]
     tracks = ml.get_music_library_information(
         "tracks", search_term=name, complete_result=True
     )
 
-    if len(args) == 2:
-        if "strict" == args[1].lower():
-            tracks = [track for track in tracks if track.title.lower() == name.lower()]
-        else:
-            error_report("Second parameter must be 'strict' not '{}'".format(args[1]))
-            return False
+    if len(args) == 2:  # Strict
+        tracks = [track for track in tracks if track.title.lower() == name.lower()]
 
     if len(tracks) > 0:
         report_list(
@@ -2512,10 +2562,9 @@ def search_tracks(speaker, action, args, soco_function, use_local_speaker_list):
             track_to_dict,
             print_tracks,
         )
-        save_search(tracks)
     elif json_mode():
         report([])
-    return True
+    return tracks
 
 
 @one_or_two_parameters
@@ -2523,17 +2572,19 @@ def search_library(speaker, action, args, soco_function, use_local_speaker_list)
     if not _strict_is_valid(args):
         return False
     results = {}
+    found = []
     for name, search in [
-        ("albums_by_artist", search_artists),
-        ("albums", search_albums),
-        ("tracks", search_tracks),
+        ("albums_by_artist", _search_artists),
+        ("albums", _search_albums),
+        ("tracks", _search_tracks),
     ]:
         if json_mode():
             with collecting() as collected:
-                search(speaker, action, args, soco_function, use_local_speaker_list)
+                found.append(search(speaker, args))
             results[name] = collected.result
         else:
-            search(speaker, action, args, soco_function, use_local_speaker_list)
+            found.append(search(speaker, args))
+    _save_last_found(found)
     if json_mode():
         report(results)
     return True
@@ -2541,22 +2592,21 @@ def search_library(speaker, action, args, soco_function, use_local_speaker_list)
 
 @one_or_two_parameters
 def tracks_in_album(speaker, action, args, soco_function, use_local_speaker_list):
+    if not _strict_is_valid(args):
+        return False
     ml = speaker.music_library
     name = args[0]
     albums = ml.get_music_library_information(
         "albums", search_term=name, complete_result=True
     )
 
-    if len(args) == 2:
-        if "strict" == args[1].lower():
-            albums = [album for album in albums if album.title.lower() == name.lower()]
-        else:
-            error_report("Second parameter must be 'strict' not '{}'".format(args[1]))
-            return False
+    if len(args) == 2:  # Strict
+        albums = [album for album in albums if album.title.lower() == name.lower()]
 
     logging.info("Found {} album(s) matching '{}'".format(len(albums), name))
 
     results = []
+    found = []
     for album in albums:
         tracks = ml.get_music_library_information(
             "artists", subcategories=["", album.title], complete_result=True
@@ -2570,7 +2620,8 @@ def tracks_in_album(speaker, action, args, soco_function, use_local_speaker_list
             print_list_header("Sonos Music Library Tracks in Album:", album.title)
             print_tracks(tracks)
             print()
-        save_search(tracks)
+        found.append(tracks)
+    _save_last_found(found)
 
     if json_mode():
         report(results)
@@ -2848,12 +2899,8 @@ def get_queue_insertion_position(speaker, insertion_point, action):
     if insertion_point.lower() in ["play_next", "next"]:
         # Check if currently playing from the queue
         # If so, add at the next track position
-        if (
-            speaker.get_current_transport_info()["current_transport_state"]
-            == "PLAYING"  # noqa: W503
-            and speaker.get_current_track_info()["position"]  # noqa: W503
-            != "NOT_IMPLEMENTED"  # noqa: W503
-        ):
+        state = speaker.get_current_transport_info()["current_transport_state"]
+        if state == "PLAYING" and queue_is_source(speaker):
             logging.info("Currently playing from queue; add as next track")
             offset = 1
         # Otherwise use the current position
@@ -2866,6 +2913,7 @@ def get_queue_insertion_position(speaker, insertion_point, action):
         if position < 1:
             # There's no current track, e.g., if the queue is empty
             position = speaker.queue_size + 1
+        position = min(position, speaker.queue_size + 1)
     elif insertion_point.lower() in ["first", "start"]:
         position = 1
     elif insertion_point.lower() in ["last", "end"]:

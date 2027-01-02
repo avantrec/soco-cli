@@ -138,6 +138,10 @@ def test_playlists_can_be_changed_using_any_group_member(
     monkeypatch.setattr(
         SoCo, "get_sonos_playlists", lambda s, complete_result=False: [playlist]
     )
+    monkeypatch.setattr(
+        "soco.music_library.MusicLibrary.browse",
+        lambda *_, **__: MagicMock(total_matches=3),
+    )
     used = []
     monkeypatch.setattr(
         SoCo, method, only_on_master(lambda s, *args, **kwargs: used.append(s))

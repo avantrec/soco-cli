@@ -5,6 +5,17 @@ v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and 
           - 'rename' updates the right speaker in the local speaker list if
             another has the same name
           - 'run_command()' gives the reason if a speaker name is ambiguous
+          - 'delete_playlist', 'clear_playlist' and 'create_playlist' refuse a
+            second parameter. Previously, 'delete_playlist Rock Classics' (without
+            quotes) could delete a playlist called 'Rock Anthems'
+          - 'remove_current_track_from_queue' is an error if the speaker isn't
+            using the queue, e.g., when playing a radio station. Previously, it
+            removed the first track in the queue
+          - Inserting at the 'next' queue position is correct when the speaker is
+            playing something else, such as a radio station
+          - A search that finds nothing clears the saved search, so that
+            'queue_search_results' can't add the results of an older search
+          - 'remove_from_playlist' checks the track number
 v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             go
           - New line-in actions: 'line_in_level', 'line_in_name', and
