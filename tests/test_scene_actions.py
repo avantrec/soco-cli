@@ -504,6 +504,20 @@ def test_damaged_file_is_reported(home):
         assert "is damaged" in error
 
 
+def test_damaged_scene_is_named(home):
+    run(home["Gym"], "save_scene", "Good")
+    with open(scenes.SCENES_FILE) as f:
+        text = f.read()
+    with open(scenes.SCENES_FILE, "w") as f:
+        f.write(text.replace('"good": {', '"bad": {}, "good": {'))
+    code, output, error = run_command(home["Gym"], "list_scenes")
+    assert code == 0 and "Good" in output
+    assert "Warning: scene 'bad'" in error
+    code, listed, error = run_json(home["Gym"], "list_scenes")
+    assert code == 0 and [s["name"] for s in listed] == ["Good"]
+    assert "Warning: scene 'bad'" in error
+
+
 def test_catalogue_flags():
     flags = {
         name: action_catalogue.lookup(name).destructive

@@ -3814,6 +3814,13 @@ def apply_scene(speaker, action, args, soco_function, use_local_speaker_list):
 @zero_parameters
 def list_scenes(speaker, action, args, soco_function, use_local_speaker_list):
     saved = scenes.load_scenes(speaker.household_id)
+    for name in scenes.damaged_scenes(speaker.household_id):
+        print(
+            "Warning: scene '{}' in the scenes file '{}' is damaged; correct it or"
+            " delete it".format(name, scenes.SCENES_FILE),
+            file=sys.stderr,
+            flush=True,
+        )
     if json_mode():
         report([scenes.scene_to_dict(scene) for scene in saved])
     elif saved:

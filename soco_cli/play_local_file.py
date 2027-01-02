@@ -8,7 +8,7 @@ import time
 import urllib.parse
 from http.server import HTTPServer
 from ipaddress import IPv4Address, IPv4Network
-from os import chdir, path
+from os import chdir, name, path
 from socketserver import ThreadingMixIn
 from threading import Thread
 from typing import List, Optional, Tuple
@@ -52,6 +52,12 @@ class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     Use the MixIn approach instead of the core ThreadingHTTPServer
     class for backwards compatibility with Python 3.5+
     """
+
+    # Downloads that are still in progress don't stop the program from exiting
+    daemon_threads = True
+
+    # On Windows, this would let two programs use the same port
+    allow_reuse_address = name != "nt"
 
     # Whether any of the file has been sent to a speaker
     file_sent = False
@@ -319,58 +325,60 @@ def play_local_file(speaker: SoCo, pathname: str, end_on_pause: bool = False) ->
         error_report("Cannot create HTTP server")
         return False
 
-    # This ensures that other running invocations of 'play_file'
-    # receive their stop events, and terminate.
-    logging.info("Stopping speaker '{}'".format(speaker.player_name))
-    speaker.stop()
-
     # Assemble the URI
     uri = "http://" + server_ip + ":" + str(httpd.server_port) + "/" + url_filename
-    logging.info("Playing file '{}' from directory '{}'".format(filename, directory))
-    logging.info("Playback URI: {}".format(uri))
-
-    # Supplying the MIME type causes SoCo to generate track metadata. This is
-    # required for the S2 app to display the track (with progress), and for
-    # Sonos to accept file types it doesn't infer from the extension (AAC).
-    title = path.splitext(filename)[0]
-    mime_type = get_mime_type(filename) or "audio/mpeg"
-
     queue_index = None
-    if is_s2(speaker):
-        # On S2, add the file to the end of the queue and play it from there.
-        # add_uri_to_queue() returns a 1-based position; play/remove are 0-based.
+    try:
+        # This ensures that other running invocations of 'play_file'
+        # receive their stop events, and terminate.
+        logging.info("Stopping speaker '{}'".format(speaker.player_name))
+        speaker.stop()
+
         logging.info(
-            "Add URI to queue for '{}' with title '{}', MIME type '{}'".format(
-                speaker.player_name, title, mime_type
+            "Playing file '{}' from directory '{}'".format(filename, directory)
+        )
+        logging.info("Playback URI: {}".format(uri))
+
+        # Supplying the MIME type causes SoCo to generate track metadata. This is
+        # required for the S2 app to display the track (with progress), and for
+        # Sonos to accept file types it doesn't infer from the extension (AAC).
+        title = path.splitext(filename)[0]
+        mime_type = get_mime_type(filename) or "audio/mpeg"
+
+        if is_s2(speaker):
+            # On S2, add the file to the end of the queue and play it from there.
+            # add_uri_to_queue() returns a 1-based position; play/remove are 0-based.
+            logging.info(
+                "Add URI to queue for '{}' with title '{}', MIME type '{}'".format(
+                    speaker.player_name, title, mime_type
+                )
             )
-        )
-        queue_index = (
-            speaker.add_uri_to_queue(uri, title=title, mime_type=mime_type) - 1
-        )
-        logging.info("Playing file from queue index {}".format(queue_index))
-        speaker.play_from_queue(queue_index)
-    else:
-        logging.info(
-            "Send URI to '{}' for playback with title '{}', MIME type '{}'".format(
-                speaker.player_name, title, mime_type
+            queue_index = (
+                speaker.add_uri_to_queue(uri, title=title, mime_type=mime_type) - 1
             )
-        )
-        speaker.play_uri(uri, title=title, mime_type=mime_type)
+            logging.info("Playing file from queue index {}".format(queue_index))
+            speaker.play_from_queue(queue_index)
+        else:
+            logging.info(
+                "Send URI to '{}' for playback with title '{}', MIME type '{}'".format(
+                    speaker.player_name, title, mime_type
+                )
+            )
+            speaker.play_uri(uri, title=title, mime_type=mime_type)
 
-    logging.info("Setting flag to stop playback on CTRL-C")
-    set_speaker_playing_local_file(speaker, queue_index, uri)
+        logging.info("Setting flag to stop playback on CTRL-C")
+        set_speaker_playing_local_file(speaker, queue_index, uri)
 
-    logging.info("Waiting 1s for playback to start")
-    time.sleep(1.0)
-    logging.info("Waiting for playback to stop")
-    wait_until_stopped(speaker, uri, end_on_pause)
-    logging.info("Playback stopped ... terminating web server")
-    httpd.shutdown()
-    logging.info("Web server terminated")
-
-    if queue_index is not None:
-        remove_queue_entry(speaker, queue_index, uri)
-
-    set_speaker_playing_local_file(None)
+        logging.info("Waiting 1s for playback to start")
+        time.sleep(1.0)
+        logging.info("Waiting for playback to stop")
+        wait_until_stopped(speaker, uri, end_on_pause)
+    finally:
+        logging.info("Playback ended ... terminating web server")
+        httpd.shutdown()
+        logging.info("Web server terminated")
+        if queue_index is not None:
+            remove_queue_entry(speaker, queue_index, uri)
+        set_speaker_playing_local_file(None)
 
     return True

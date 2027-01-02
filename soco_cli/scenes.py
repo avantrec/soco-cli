@@ -14,7 +14,7 @@ import threading
 from collections import namedtuple
 from contextlib import contextmanager
 from time import monotonic, sleep
-from typing import Any, Dict, List, Optional, Set, Tuple  # noqa: F401
+from typing import Any, Dict, List, Optional, Set, Tuple, Union  # noqa: F401
 
 from soco import SoCo  # type: ignore
 
@@ -60,6 +60,13 @@ LiveGroup = namedtuple("LiveGroup", ["leader", "members", "playing"])
 Step = namedtuple("Step", ["kind", "speaker_id", "value"])
 
 
+# A scene in the file that isn't valid, e.g., because of a mistake when editing it.
+# It's kept as it is, so that it can be corrected.
+DamagedScene = namedtuple("DamagedScene", ["data"])
+
+INVALID_DATA_ERRORS = (ValueError, KeyError, TypeError, AttributeError)
+
+
 class ScenesFileError(Exception):
     pass
 
@@ -83,7 +90,7 @@ def _from_data(data: Any) -> Scene:
         if not isinstance(room.name, str) or not isinstance(room.mute, bool):
             raise ValueError("Invalid room")
         if room.volume is not None:
-            if not isinstance(room.volume, int) or not 0 <= room.volume <= 100:
+            if type(room.volume) is not int or not 0 <= room.volume <= 100:
                 raise ValueError("Invalid volume")
         rooms[speaker_id] = room
     groups = [list(group) for group in data["groups"]]
@@ -99,22 +106,30 @@ def _key(name: str) -> str:
     return name.strip().lower()
 
 
-def _read_file() -> Dict[str, Dict[str, Scene]]:
+def _read_scene(key: str, data: Any) -> Tuple[str, Union[Scene, DamagedScene]]:
+    try:
+        scene = _from_data(data)
+    except INVALID_DATA_ERRORS as e:
+        logging.info("Invalid scene '{}': {!r}".format(key, e))
+        return _key(key), DamagedScene(data)
+    # The name is used, not the key, in case the file has been edited
+    return _key(scene.name), scene
+
+
+def _read_file() -> Dict[str, Dict[str, Union[Scene, DamagedScene]]]:
     """Returns the scenes for each system. Raises ScenesFileError if damaged."""
     try:
         with open(SCENES_FILE, encoding="utf-8") as f:
             data = json.load(f)
         if data["format"] != FILE_FORMAT:
             raise ValueError("Unknown format")
-        systems = {}
-        for system, saved in data["systems"].items():
-            # The name is used, not the key, in case the file has been edited
-            valid = [_from_data(scene) for scene in saved.values()]
-            systems[system] = {_key(scene.name): scene for scene in valid}
-        return systems
+        return {
+            system: dict(_read_scene(key, scene) for key, scene in saved.items())
+            for system, saved in data["systems"].items()
+        }
     except FileNotFoundError:
         return {}
-    except (ValueError, KeyError, TypeError, AttributeError) as e:
+    except INVALID_DATA_ERRORS as e:
         logging.info("Invalid scenes file: {!r}".format(e))
         raise ScenesFileError(
             "The scenes file '{}' is damaged; correct it or remove it".format(
@@ -123,12 +138,15 @@ def _read_file() -> Dict[str, Dict[str, Scene]]:
         )
 
 
-def _write_file(systems: Dict[str, Dict[str, Scene]]) -> None:
+def _write_file(systems: Dict[str, Dict[str, Union[Scene, DamagedScene]]]) -> None:
     """Write a new file, then swap it in, so that a failure can't damage the old one."""
     data = {
         "format": FILE_FORMAT,
         "systems": {
-            system: {key: _to_data(scene) for key, scene in saved.items()}
+            system: {
+                key: scene.data if isinstance(scene, DamagedScene) else _to_data(scene)
+                for key, scene in saved.items()
+            }
             for system, saved in systems.items()
         },
     }
@@ -146,13 +164,26 @@ def _write_file(systems: Dict[str, Dict[str, Scene]]) -> None:
 
 
 def load_scenes(household_id: str) -> List[Scene]:
-    """All of a system's scenes, sorted by name."""
+    """All of a system's valid scenes, sorted by name."""
     saved = _read_file().get(household_id, {})
-    return [saved[key] for key in sorted(saved)]
+    return [scene for _, scene in sorted(saved.items()) if isinstance(scene, Scene)]
+
+
+def damaged_scenes(household_id: str) -> List[str]:
+    """The names of any of a system's scenes that aren't valid."""
+    saved = _read_file().get(household_id, {})
+    return sorted(k for k, scene in saved.items() if isinstance(scene, DamagedScene))
 
 
 def find_scene(household_id: str, name: str) -> Optional[Scene]:
-    return _read_file().get(household_id, {}).get(_key(name))
+    """Raises ScenesFileError if the scene isn't valid."""
+    scene = _read_file().get(household_id, {}).get(_key(name))
+    if isinstance(scene, DamagedScene):
+        raise ScenesFileError(
+            "Scene '{}' in the scenes file '{}' is damaged; correct it or delete"
+            " it".format(name, SCENES_FILE)
+        )
+    return scene
 
 
 def store_scene(household_id: str, scene: Scene) -> None:

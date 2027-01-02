@@ -75,15 +75,7 @@ def test_scenes_are_listed_by_name():
         "[]",
         '{"format": 1}',
         '{"format": 2, "systems": {}}',
-        '{"format": 1, "systems": {"S1": {"x": {}}}}',
-        '{"format": 1, "systems": {"S1": {"x": {"name": "x", "groups": [["A"]],'
-        ' "rooms": {}}}}}',
-        '{"format": 1, "systems": {"S1": {"x": {"name": "x", "groups": [["A"]],'
-        ' "rooms": {"A": {"name": "a", "volume": "loud", "mute": false}}}}}}',
-        '{"format": 1, "systems": {"S1": {"x": {"name": "x", "groups": [["A"]],'
-        ' "rooms": {"A": {"name": "a", "volume": 101, "mute": false}}}}}}',
-        '{"format": 1, "systems": {"S1": {"x": {"name": "x", "groups": [["A"],'
-        ' ["A"]], "rooms": {"A": {"name": "a", "volume": 1, "mute": false}}}}}}',
+        '{"format": 1, "systems": {"S1": []}}',
     ],
 )
 def test_damaged_file_is_an_error_and_is_kept(scenes_file, content):
@@ -141,7 +133,64 @@ def test_file_can_be_edited(scenes_file):
     with open(scenes_file, "w") as f:
         f.write(text.replace('"volume": 20', '"volume": "20"'))
     with pytest.raises(ScenesFileError):
-        scenes.load_scenes("S1")
+        scenes.find_scene("S1", "evening")
+
+
+DAMAGED = [
+    {},
+    None,
+    "text",
+    {"name": "Bad", "groups": [["A"]], "rooms": {}},
+    {"name": 5, "groups": [], "rooms": {}},
+] + [
+    {
+        "name": "Bad",
+        "groups": groups,
+        "rooms": {"A": {"name": "a", "volume": volume, "mute": False}},
+    }
+    for groups, volume in [
+        ([["A"]], "loud"),
+        ([["A"]], 101),
+        ([["A"]], True),
+        ([["A"], ["A"]], 1),
+    ]
+]
+
+
+@pytest.mark.parametrize("damaged", DAMAGED)
+def test_damaged_scene_does_not_affect_the_others(scenes_file, damaged):
+    def read():
+        with open(scenes_file) as f:
+            return json.load(f)["systems"]["S1"]
+
+    scenes.store_scene("S1", make_scene("Good"))
+    with open(scenes_file) as f:
+        data = json.load(f)
+    data["systems"]["S1"]["bad"] = damaged
+    with open(scenes_file, "w") as f:
+        json.dump(data, f)
+
+    assert [s.name for s in scenes.load_scenes("S1")] == ["Good"]
+    assert scenes.damaged_scenes("S1") == ["bad"]
+    assert scenes.damaged_scenes("S2") == []
+    assert scenes.find_scene("S1", "good").name == "Good"
+    with pytest.raises(ScenesFileError) as e:
+        scenes.find_scene("S1", "Bad")
+    assert "'Bad'" in str(e.value) and scenes_file in str(e.value)
+
+    # It's kept, so that it can be corrected, until it's deleted or replaced
+    scenes.store_scene("S1", make_scene("Another"))
+    assert read()["bad"] == damaged
+    assert scenes.remove_scene("S1", "bad")
+    assert sorted(read()) == ["another", "good"]
+
+
+def test_damaged_scene_can_be_replaced(scenes_file):
+    scenes.store_scene("S1", make_scene("Bad", volume=101))
+    assert scenes.damaged_scenes("S1") == ["bad"]
+    scenes.store_scene("S1", make_scene("Bad"))
+    assert scenes.damaged_scenes("S1") == []
+    assert scenes.find_scene("S1", "bad")
 
 
 def test_file_is_readable(scenes_file):

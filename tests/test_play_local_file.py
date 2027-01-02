@@ -1,13 +1,20 @@
 """Tests for play_local_file.py — testable portions only."""
 
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from soco_cli import play_local_file
+import pytest
+
+from soco_cli import play_local_file, utils
 from soco_cli.play_local_file import (
     MIME_TYPES,
     SUPPORTED_TYPES,
     get_mime_type,
     get_uri_title_and_mime_type,
+    http_server,
     is_supported_type,
 )
 
@@ -125,3 +132,74 @@ def test_reachability_check_lets_the_system_choose_the_port(monkeypatch):
     speaker = MagicMock(ip_address="192.168.0.42", port=1400)
     assert play_local_file.get_server_ip(speaker) == "10.0.0.5"
     assert connection.call_args[1]["source_address"] == ("10.0.0.5", 0)
+
+
+# The file server
+
+
+@pytest.fixture
+def playing(monkeypatch, tmp_path):
+    """A speaker that can play a file, with the server replaced"""
+    (tmp_path / "a.mp3").write_bytes(b"sound")
+    server = MagicMock(server_port=54000)
+    monkeypatch.setattr(play_local_file, "http_server", lambda *_: server)
+    monkeypatch.setattr(play_local_file, "get_server_ip", lambda _: "10.0.0.5")
+    monkeypatch.setattr(play_local_file, "is_s2", lambda _: True)
+    monkeypatch.setattr(play_local_file, "wait_until_stopped", lambda *_: None)
+    monkeypatch.setattr(play_local_file.time, "sleep", lambda _: None)
+    remove = MagicMock()
+    monkeypatch.setattr(play_local_file, "remove_queue_entry", remove)
+    speaker = MagicMock(all_zones=set())
+    speaker.add_uri_to_queue.return_value = 5
+    return SimpleNamespace(
+        speaker=speaker, server=server, remove=remove, path=str(tmp_path / "a.mp3")
+    )
+
+
+@pytest.mark.parametrize(
+    "fails, removed",
+    [("stop", 0), ("add_uri_to_queue", 0), ("play_from_queue", 1), (None, 1)],
+)
+def test_server_is_stopped_and_queue_tidied_after_an_error(playing, fails, removed):
+    if fails:
+        getattr(playing.speaker, fails).side_effect = OSError("No")
+        with pytest.raises(OSError):
+            play_local_file.play_local_file(playing.speaker, playing.path)
+    else:
+        assert play_local_file.play_local_file(playing.speaker, playing.path)
+    playing.server.shutdown.assert_called_once_with()
+    assert playing.remove.call_count == removed
+    assert utils.speaker_playing_local_file is None
+
+
+STALLED = """
+import socket, sys
+from soco_cli.play_local_file import http_server
+server = http_server("127.0.0.1", sys.argv[1], "a.mp3", ["127.0.0.1"])
+client = socket.create_connection(("127.0.0.1", server.server_port))
+client.sendall(b"GET /a.mp3 HTTP/1.0\\r\\n\\r\\n")
+client.recv(10)
+server.shutdown()
+"""
+
+
+def test_stalled_download_does_not_prevent_exit(tmp_path):
+    (tmp_path / "a.mp3").write_bytes(b"x" * 20000000)
+    subprocess.run(
+        [sys.executable, "-c", STALLED, str(tmp_path)], timeout=15, check=True
+    )
+
+
+def test_servers_cannot_share_a_port_on_windows():
+    # There, SO_REUSEADDR lets a second program use a port that's in use
+    shares = play_local_file.ThreadedHTTPServer.allow_reuse_address
+    assert bool(shares) == (os.name != "nt")
+
+
+def test_each_server_has_its_own_port(tmp_path):
+    servers = [http_server("127.0.0.1", str(tmp_path), "a", []) for _ in range(2)]
+    try:
+        assert servers[0].server_port != servers[1].server_port
+    finally:
+        for server in servers:
+            server.shutdown()
