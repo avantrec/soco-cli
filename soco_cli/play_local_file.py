@@ -53,6 +53,9 @@ class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     class for backwards compatibility with Python 3.5+
     """
 
+    # Whether any of the file has been sent to a speaker
+    file_sent = False
+
 
 class MyHTTPHandler(RangeRequestHandler):
     # Handle the change to the SimpleHTTPRequestHandler __init__() in Python 3.7+
@@ -108,6 +111,10 @@ class MyHTTPHandler(RangeRequestHandler):
         except Exception as e:
             # It's normal to hit some exceptions with Sonos
             logging.info("Exception ignored: {}".format(e))
+
+    def copyfile(self, source, outputfile) -> None:
+        super().copyfile(source, outputfile)
+        self.server.file_sent = True  # type: ignore
 
     def guess_type(self, path):  # type: ignore
         # Use a consistent Content-Type, independent of the host's mime.types

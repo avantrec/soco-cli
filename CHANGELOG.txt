@@ -47,6 +47,12 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
           - MCP server: parameters can be supplied as numbers
           - MCP server: with a '--host' that isn't local, requests from web pages on
             other computers are refused
+          - 'announce', on speakers that can't mix in announcements: music resumes
+            from the start of the track if its position can't be restored, instead
+            of staying stopped
+          - 'announce', on the same speakers: the announcement no longer stays
+            loaded if nothing was loaded before, and very short sounds no longer
+            cause a 'didn't start' error
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

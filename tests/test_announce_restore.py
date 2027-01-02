@@ -2,11 +2,17 @@
 
 import subprocess
 import sys
+import threading
+import urllib.error
+import urllib.request
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
+from soco.exceptions import SoCoUPnPException
 
 from soco_cli import announce
+from soco_cli.play_local_file import http_server
 
 URI = "http://192.168.0.2:54000/bell.mp3"
 QUEUE = "x-rincon-queue:RINCON_1#0"
@@ -63,6 +69,8 @@ class FakeSnapshot:
     external = False
     cloud = False
     transport_state = "PLAYING"
+    is_playing_queue = False
+    track_position = None
     fail_restore = ()
 
     def __init__(self, device):
@@ -333,3 +341,108 @@ def test_announces_anyway_if_the_lock_file_cannot_be_used(home, monkeypatch, tmp
     monkeypatch.setattr(announce, "ensure_config_dir", lambda: None)
     assert run(home.coordinator) is None
     assert events(home, "play") == ["Study"]
+
+
+# Resuming when it isn't straightforward
+
+
+@pytest.mark.parametrize(
+    "error",
+    [SoCoUPnPException("No", "701", ""), ValueError("invalid timestamp")],
+)
+def test_track_restarts_if_its_position_cannot_be_restored(home, error):
+    def restore(snapshot):
+        home.log.append(("restore", snapshot.device.name, snapshot.track_position))
+        if snapshot.track_position:
+            raise error
+        snapshot.device.uri = snapshot.media_uri
+
+    announce.Snapshot.is_playing_queue = True
+    announce.Snapshot.track_position = "0:01:00"
+    announce.Snapshot.restore = restore
+    assert run(home.coordinator) is None
+    restores = [e for e in home.log if e[0] == "restore" and e[1] == "Study"]
+    assert restores == [("restore", "Study", "0:01:00"), ("restore", "Study", None)]
+    assert home.coordinator.uri == QUEUE
+
+
+def test_other_restore_errors_are_not_retried(home):
+    announce.Snapshot.fail_restore = ("Study",)
+    announce.Snapshot.is_playing_queue = True
+    announce.Snapshot.track_position = "0:01:00"
+    assert run(home.coordinator) == "Can't fully restore: Study"
+    assert home.log.count(("Study", "restore")) == 1
+
+
+def _nothing_loaded(home):
+    home.coordinator.uri = ""
+    # The real one can't unload the announcement
+    announce.Snapshot.restore = lambda _: None
+
+
+def test_announcement_does_not_stay_loaded(home):
+    _nothing_loaded(home)
+
+    def load(arguments):
+        home.coordinator.uri = dict(arguments)["CurrentURI"]
+
+    home.coordinator.avTransport.SetAVTransportURI = load
+    assert run(home.coordinator) is None
+    assert home.coordinator.uri == "x-rincon-queue:RINCON_Study#0"
+
+
+def test_failure_to_unload_the_announcement_is_not_an_error(home):
+    _nothing_loaded(home)
+    home.coordinator.avTransport.SetAVTransportURI = MagicMock(side_effect=OSError)
+    assert run(home.coordinator) is None
+
+
+def _run_with(home, sent):
+    return announce._announce_with_restore(
+        home.coordinator, URI, "bell", "audio/mpeg", None, lambda: sent
+    )
+
+
+def test_very_short_sound_can_finish_unseen(home):
+    home.coordinator.states = ["TRANSITIONING", "STOPPED"]
+    assert _run_with(home, True) is None
+    assert announce.time.monotonic() < 3
+
+
+def test_file_that_cannot_be_played_is_an_error(home):
+    status = {
+        "current_transport_state": "STOPPED",
+        "current_transport_status": "ERROR_OCCURRED",
+    }
+    home.coordinator.get_current_transport_info = lambda: status
+    assert "can't play the file" in _run_with(home, True)
+
+
+def test_file_that_is_never_fetched_did_not_play(home):
+    home.coordinator.states = ["STOPPED"]
+    assert "didn't start" in _run_with(home, False)
+
+
+def test_slow_start_is_not_taken_for_the_end(home):
+    plays = ["STOPPED"] * 3 + ["TRANSITIONING"] * 20 + ["PLAYING"] * 5
+    home.coordinator.states = plays + ["STOPPED"]
+    assert _run_with(home, True) is None
+    assert len(home.coordinator.states) == 1
+
+
+def test_server_records_that_the_file_was_sent(tmp_path):
+    (tmp_path / "a.mp3").write_bytes(b"sound")
+    server = http_server("127.0.0.1", str(tmp_path), "a.mp3", ["127.0.0.1"])
+    url = "http://127.0.0.1:{}/".format(server.server_port)
+    try:
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(url + "b.mp3", timeout=5)
+        assert not server.file_sent
+        assert urllib.request.urlopen(url + "a.mp3", timeout=5).read() == b"sound"
+        for _ in range(100):
+            if server.file_sent:
+                break
+            threading.Event().wait(0.02)
+        assert server.file_sent
+    finally:
+        server.shutdown()

@@ -9,9 +9,10 @@ import urllib.parse
 from collections import namedtuple
 from os import path
 from threading import Condition, Event, Lock, Thread
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from soco import SoCo  # type: ignore
+from soco.exceptions import SoCoUPnPException  # type: ignore
 from soco.snapshot import Snapshot  # type: ignore
 
 from soco_cli.audio_clip import START_TIMEOUT, AudioClip, ClipError, ClipUnsupported
@@ -32,6 +33,9 @@ ANNOUNCEMENT_TYPES = ["MP3", "OGG", "WAV"]
 
 POLL_INTERVAL = 0.2
 
+# A sound can be too short to be seen playing. If the speaker has fetched it, and
+# has then been stopped for this long, it has finished.
+FINISHED_WAIT = 1.0
 
 # When announcing to several speakers, how long to wait for them all to be ready
 # before starting, and for a clip that's still loading to become cancellable
@@ -95,7 +99,9 @@ def announce_file(speaker: SoCo, pathname: str, volume: Optional[int]) -> bool:
         logging.info("Audio clips not supported ... using save and restore")
         title = path.splitext(filename)[0]
         mime_type = get_mime_type(filename) or "audio/mpeg"
-        error = _announce_with_restore(speaker, uri, title, mime_type, volume)
+        error = _announce_with_restore(
+            speaker, uri, title, mime_type, volume, lambda: httpd.file_sent
+        )
     except ClipError as e:
         error = "Announcement failed on '{}': {}".format(speaker.player_name, e)
     finally:
@@ -420,8 +426,9 @@ class _SavedState:
             speaker = snapshot.device
             try:
                 if not self._replaced:
-                    # Use a copy, as a snapshot can't be restored twice
-                    copy.copy(snapshot).restore()
+                    _restore_snapshot(snapshot)
+                    if speaker is self._coordinator and not snapshot.media_uri:
+                        self._unload()
                 elif self._volume is not None and not speaker.fixed_volume:
                     speaker.volume = snapshot.volume
             except Exception as e:
@@ -429,9 +436,45 @@ class _SavedState:
                 failed.append(name)
         return failed
 
+    def _unload(self) -> None:
+        """
+        If nothing was loaded before, select the speaker's own queue. Otherwise,
+        'play' would try to play the announcement, which is no longer available.
+        """
+        queue = "x-rincon-queue:{}#0".format(self._coordinator.uid)
+        try:
+            self._coordinator.avTransport.SetAVTransportURI([
+                ("InstanceID", 0),
+                ("CurrentURI", queue),
+                ("CurrentURIMetaData", ""),
+            ])
+        except Exception as e:
+            # Nothing that was there has been lost
+            logging.info("Can't unload the announcement: {}".format(e))
+
+
+def _restore_snapshot(snapshot: Any) -> None:
+    # Use copies, as a snapshot can't be restored twice
+    try:
+        copy.copy(snapshot).restore()
+    except (SoCoUPnPException, ValueError) as e:
+        if not (snapshot.is_playing_queue and snapshot.track_position):
+            raise
+        # Some tracks don't have a position, or can't be started part of the way
+        # through, so start from the beginning
+        logging.info("Restoring without the position in the track: {}".format(e))
+        again = copy.copy(snapshot)
+        again.track_position = None
+        again.restore()
+
 
 def _announce_with_restore(
-    speaker: SoCo, uri: str, title: str, mime_type: str, volume: Optional[int]
+    speaker: SoCo,
+    uri: str,
+    title: str,
+    mime_type: str,
+    volume: Optional[int],
+    was_fetched: Callable[[], bool] = lambda: False,
 ) -> Optional[str]:
     """
     Stop what's playing, play the announcement, then restore what was playing.
@@ -447,7 +490,9 @@ def _announce_with_restore(
     except Exception as e:
         return failed + str(e)
     try:
-        return _announce_to_group(speaker, uri, title, mime_type, volume, failed)
+        return _announce_to_group(
+            speaker, uri, title, mime_type, volume, failed, was_fetched
+        )
     finally:
         lock.release()
 
@@ -459,6 +504,7 @@ def _announce_to_group(
     mime_type: str,
     volume: Optional[int],
     failed: str,
+    was_fetched: Callable[[], bool],
 ) -> Optional[str]:
     try:
         group = speaker.group  # type: Any
@@ -493,7 +539,7 @@ def _announce_to_group(
                 if not member.fixed_volume:
                     member.volume = volume
         coordinator.play()
-        _wait_until_finished(coordinator, uri)
+        _wait_until_finished(coordinator, uri, was_fetched)
     except Exception as e:
         error = failed + str(e)
     finally:
@@ -509,20 +555,33 @@ def _current_uri(speaker: SoCo) -> str:
     return speaker.avTransport.GetMediaInfo([("InstanceID", 0)])["CurrentURI"]
 
 
-def _wait_until_finished(coordinator: SoCo, uri: str) -> None:
+def _wait_until_finished(
+    coordinator: SoCo, uri: str, was_fetched: Callable[[], bool]
+) -> None:
     """
     Return when the announcement ends, is stopped or paused, or is replaced.
     Polls, because play_local_file.wait_until_stopped() can exit the program.
     """
     deadline = time.monotonic() + START_TIMEOUT
     started = False
+    stopped_since = None  # type: Optional[float]
     while _current_uri(coordinator) == uri:
-        state = coordinator.get_current_transport_info()["current_transport_state"]
+        info = coordinator.get_current_transport_info()
+        state = info["current_transport_state"]
         if state == "PLAYING":
             started = True
         elif started and state != "TRANSITIONING":
             return
-        elif not started and time.monotonic() > deadline:
+        elif state == "STOPPED" and was_fetched():
+            if stopped_since is None:
+                stopped_since = time.monotonic()
+            elif time.monotonic() - stopped_since >= FINISHED_WAIT:
+                if info.get("current_transport_status", "OK") != "OK":
+                    raise RuntimeError("the speaker can't play the file")
+                return
+        else:
+            stopped_since = None
+        if not started and time.monotonic() > deadline:
             raise RuntimeError(
                 "it didn't start within {:.0f} seconds".format(START_TIMEOUT)
             )

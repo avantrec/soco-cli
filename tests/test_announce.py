@@ -96,13 +96,14 @@ def test_falls_back_if_clips_are_unsupported(
     env.play.side_effect = ClipUnsupported("x")
 
     def fallback(*args):
-        assert args == (
+        assert args[:-1] == (
             speaker,
             "http://192.168.0.2:54000/bell.mp3",
             "bell",
             "audio/mpeg",
             30,
         )
+        assert args[-1]() is env.server.file_sent
         env.server.shutdown.assert_not_called()
         return error
 
