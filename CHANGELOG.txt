@@ -1,3 +1,4 @@
+v0.8.1    -
 v0.8.0    - New 'volume_limit [<limit>]' action, to limit how loud a speaker can
             go
           - New line-in actions: 'line_in_level', 'line_in_name', and
