@@ -1,13 +1,16 @@
 """Tests for bug fixes in the HTTP API server."""
 
+import itertools
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
 
-from soco_cli import http_api
+from soco_cli import async_ops, http_api
 
 
 @pytest.fixture
@@ -86,3 +89,118 @@ def test_sonos_does_not_see_options(monkeypatch):
     client = TestClient(http_api.sc_app)
     result = client.get("/macro/any/--version").json()["result"]
     assert "Error" in result and sys.version.split()[0] not in result
+
+
+# Wrong or missing results
+
+
+def options(command):
+    return command[: command.index("--")]
+
+
+@pytest.mark.parametrize("url", ["/Kitchen/async_mute/on", "/macro/vol/5"])
+@pytest.mark.parametrize("use_local", [False, True])
+def test_commands_use_the_options_of_the_server(server, monkeypatch, url, use_local):
+    """$SPKR is ignored, and the local speaker list is used if the server does"""
+    monkeypatch.setattr(http_api, "USE_LOCAL", use_local)
+    server.get(url)
+    (command,) = server.commands
+    assert options(command) == ["--no-env"] + (["-l"] if use_local else [])
+
+
+def test_one_async_action_at_a_time(server, monkeypatch):
+    """However close together the requests are"""
+    running = set()
+
+    class Process:
+        def __init__(self, *_, **__):
+            time.sleep(0.02)
+            self.pid = next(pids)
+            running.add(self.pid)
+
+        def poll(self):
+            return None if self.pid in running else 0
+
+    pids = itertools.count(1)
+    monkeypatch.setattr(http_api, "Popen", Process)
+    monkeypatch.setattr(async_ops, "kill", lambda pid, _: running.discard(pid))
+    with ThreadPoolExecutor(8) as pool:
+        list(
+            pool.map(
+                lambda _: http_api.command_core("Kitchen", "async_play_file", "a.mp3"),
+                range(8),
+            )
+        )
+    assert len(running) == 1
+    assert server.get("/cancel_async").json() == {"cancelled": 1}
+
+
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        ("/macro/fav/AC%2FDC", ["AC/DC"]),
+        ("/macro/fav/AC%2FDC/Rock%2FPop", ["AC/DC", "Rock/Pop"]),
+        ("/macro/fav/AC%252FDC", ["AC%2FDC"]),
+        ("/macro/fav/_/b", ["b"]),
+    ],
+)
+def test_macro_arguments_can_contain_slashes(server, url, expected):
+    http_api.MACROS["fav"] = "Kitchen play_fav %1 %2"
+    response = server.get(url).json()
+    assert response["result"] == "done"
+    assert after_options(server.commands[0]) == ["10.0.0.1", "play_fav"] + expected
+
+
+def test_speaker_names_can_contain_slashes(server):
+    response = server.get("/Kitchen%2FDiner/play_fav/AC%2FDC").json()
+    assert (response["exit_code"], response["args"]) == (0, ["AC/DC"])
+    assert server.lookups == ["Kitchen/Diner"]
+    assert server.actions == [["play_fav", "AC/DC"]]
+
+
+def test_reload_forgets_deleted_macros(server, monkeypatch, tmp_path):
+    path = tmp_path / "macros.txt"
+    monkeypatch.setattr(http_api, "MACRO_FILE", str(path))
+    path.write_text("old = Kitchen pause\nkeep = Kitchen volume 1\n")
+    assert set(server.get("/macros/reload").json()) == {"__", "old", "keep"}
+    path.write_text("keep = Kitchen volume 2\n")
+    macros = server.get("/macros/reload").json()
+    assert set(macros) == {"__", "keep"} and macros["keep"] == "Kitchen volume 2"
+    assert server.get("/macros/list").json() == macros
+
+
+def test_reload_failure_is_reported(server, monkeypatch, tmp_path):
+    """The macros are then kept"""
+    monkeypatch.setattr(http_api, "MACRO_FILE", str(tmp_path / "missing.txt"))
+    macros = server.get("/macros/reload").json()
+    assert macros["vol"] == "Kitchen volume %1"
+    assert "missing.txt" in macros["error_msg"]
+    assert "error_msg" not in server.get("/macros/list").json()
+
+
+def test_empty_macro_parameters_are_kept(server):
+    http_api.MACROS["scene"] = 'Kitchen some_action "" %1'
+    server.get("/macro/scene/b")
+    assert after_options(server.commands[0]) == ["10.0.0.1", "some_action", "", "b"]
+
+
+TRACK = "https://music.apple.com/gb/album/x/123?i=456"
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("sharelink/" + TRACK, [TRACK]),
+        ("play_uri/http://h/a.mp3?a=1&b=x%26y", ["http://h/a.mp3?a=1&b=x%26y"]),
+        # The '?json=true' option isn't part of the link
+        ("sharelink/" + TRACK + "&json=false", [TRACK]),
+        ("sharelink/https://h/x/1?json=false", ["https://h/x/1"]),
+        # Only links have queries
+        ("volume/10?x=1", ["10"]),
+        ("play_directory//home/me?x=1", ["/home/me"]),
+        ("auq/http%3A%2F%2Fh%2Fa.mp3%3Fi=4/1?json=false", ["http://h/a.mp3?i=4", "1"]),
+    ],
+)
+def test_links_keep_their_queries(server, path, expected):
+    server.get("/Kitchen/" + path)
+    assert server.actions == [[path.split("/")[0]] + expected]

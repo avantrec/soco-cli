@@ -86,7 +86,9 @@ def test_async_commands_do_not_need_sonos_on_the_path(
     popen = MagicMock(return_value=MagicMock(pid=1))
     monkeypatch.setattr(http_api, "Popen", popen)
     get(client, url)
-    popen.assert_called_once_with([sys.executable, "-m", "soco_cli", "--"] + parameters)
+    popen.assert_called_once_with(
+        [sys.executable, "-m", "soco_cli", "--no-env", "--"] + parameters
+    )
 
 
 # Listing speakers

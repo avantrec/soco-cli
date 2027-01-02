@@ -3,6 +3,19 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
             that overwrite files or replace the shell aliases. Options are now only
             used at the start of a macro's definition, and an option that takes a
             value must use '=', e.g., '--log=info'
+          - HTTP API server: 'async_' actions and macros work if the 'SPKR'
+            environment variable is set. They now ignore 'SPKR' and
+            'USE_LOCAL_CACHE', as other requests do
+          - HTTP API server: 'async_' actions use the local speaker list with '-l'
+          - HTTP API server: simultaneous 'async_' requests for a speaker no longer
+            leave more than one action running
+          - HTTP API server: macro arguments and speaker names can contain '/', as
+            '%2F'
+          - HTTP API server: links with a query, e.g., '?i=123', are no longer
+            shortened if they aren't encoded
+          - HTTP API server: '/macros/reload' removes deleted macros, and returns an
+            'error_msg' if the macros can't be loaded
+          - Empty parameters ("") in macros are no longer dropped
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

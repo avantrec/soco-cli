@@ -1261,7 +1261,7 @@ http://<server>:<port>/<speaker_name>/<action>[/parameter_1/parameter_2/...]
 
 Strings with characters that are invalid within URLs should be substituted by their URL-friendly replacements  (e.g., space should be replaced by `%20`, comma by `%2C`, apostrophe by `%27`, and colon by `%3A`).
 
-Each `/` starts a new parameter, so use `%2F` for a slash that's part of a parameter (e.g., `play_favourite/AC%2FDC`).
+Each `/` starts a new parameter, so use `%2F` for a slash that's part of a parameter (e.g., `play_favourite/AC%2FDC`), a macro argument, or a speaker's name.
 
 Actions that take a file, directory or URL (e.g., `play_file`, `play_directory`, `play_uri`, `add_uri_to_queue`, `sharelink`) also accept it with ordinary slashes. In that case it takes up the rest of the request, so if you need to add another parameter, replace every `/` in the path or URL with `%2F`. There's no need to do this for one parameter that follows an audio or M3U filename, such as the volume for `announce`.
 

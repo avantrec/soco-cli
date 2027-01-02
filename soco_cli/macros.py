@@ -24,7 +24,7 @@ SPEAKER_ACTIONS = [
 def quote_if_contains_space(text: str) -> str:
     """Quote if necessary, so that shlex.split() returns the original text."""
     try:
-        if text == "" or shlex.split(text) == [text]:
+        if shlex.split(text) == [text]:
             return text
     except ValueError:  # E.g., an apostrophe
         pass

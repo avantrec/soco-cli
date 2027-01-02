@@ -231,7 +231,7 @@ class TestQuoteIfContainsSpace:
         assert _quote_if_contains_space("Living Room") == '"Living Room"'
 
     def test_empty_string(self):
-        assert _quote_if_contains_space("") == ""
+        assert _quote_if_contains_space("") == '""'
 
     def test_multiple_spaces(self):
         assert _quote_if_contains_space("a b c") == '"a b c"'
@@ -408,7 +408,7 @@ class TestProcessMacroSync:
         with patch("soco_cli.http_api.check_output", return_value=b"") as mock_co:
             command, _ = _process_macro("morning")
         args = mock_co.call_args[0][0]
-        assert args[args.index("soco_cli") + 1] == "-l"
+        assert "-l" in args[: args.index("--")]
 
     def test_command_contains_substituted_arg(self, loaded_macros):
         with patch("soco_cli.http_api.check_output", return_value=b""):

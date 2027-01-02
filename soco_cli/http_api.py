@@ -15,6 +15,7 @@ from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
 from sys import exit
+from threading import Lock
 from typing import Any, Dict, List, Mapping, Optional, Tuple  # noqa: F401
 from urllib.parse import unquote
 
@@ -90,6 +91,10 @@ SPEAKER_LIST = Speakers(network_timeout=1.0)
 
 ASYNC_OPS = ActiveAsyncOps()
 
+# Requests run on several threads, so stopping one process and starting another
+# must be done together
+ASYNC_LOCK = Lock()
+
 
 sc_app = FastAPI(
     title="SoCo-CLI HTTP API Server",
@@ -111,9 +116,15 @@ def _sonos_argv(
     because 'sonos' might not be on the PATH, e.g., when run as a service.
 
     Parameters can come from a request, so they follow '--'. None of them can
-    then be taken as an option, some of which write files.
+    then be taken as an option, some of which write files. '--no-env' ignores
+    $SPKR, because the parameters include the speaker.
     """
-    return [sys.executable, "-m", "soco_cli"] + (options or []) + ["--"] + parameters
+    return (
+        [sys.executable, "-m", "soco_cli", "--no-env"]
+        + (options or [])
+        + ["--"]
+        + parameters
+    )
 
 
 def _count_options(macro: str) -> int:
@@ -164,12 +175,16 @@ def command_core(
             if json_output:
                 result = json.loads(result)["result"] if result else None
         else:
-            action = action.replace(ASYNC_PREFIX, "")
+            action = action[len(ASYNC_PREFIX) :]
             try:
                 address = speaker_address(device)
-                ASYNC_OPS.stop_async_process(address)
-                proc = Popen(_sonos_argv([address, action, *args]))
-                ASYNC_OPS.add_async_pid(address, proc.pid, proc)
+                argv = _sonos_argv(
+                    [address, action, *args], options=["-l"] if use_local else []
+                )
+                with ASYNC_LOCK:
+                    ASYNC_OPS.stop_async_process(address)
+                    proc = Popen(argv)
+                    ASYNC_OPS.add_async_pid(address, proc.pid, proc)
                 exit_code = 0
                 error_msg = ""
                 result = ""
@@ -288,54 +303,76 @@ def macros_list() -> Dict:
 
 @sc_app.get("/macros/reload")
 def macros_reload() -> Dict:
-    _load_macros(MACROS, filename=MACRO_FILE)
+    macros = {}  # type: Dict[str, str]
+    if not _load_macros(macros, filename=MACRO_FILE):
+        # Keep the present macros
+        return {
+            **MACROS,
+            "error_msg": "Error: can't load macros from '{}'".format(MACRO_FILE),
+        }
+    # Requests on other threads can be using the macros, so don't clear them
+    MACROS.update(macros)
+    for name in set(MACROS) - set(macros):
+        del MACROS[name]
     return MACROS
 
 
 @sc_app.get("/cancel_async")
 def cancel_async() -> Dict:
-    count = ASYNC_OPS.stop_all_processes()
+    with ASYNC_LOCK:
+        count = ASYNC_OPS.stop_all_processes()
     return {"cancelled": count}
 
 
-@sc_app.get("/macro/{macro_name}")
-def run_macro(macro_name: str) -> Dict:
-    command, result = _process_macro(macro_name)
+def _run_macro(request: Request) -> Dict:
+    # The URL is '/macro/name/arguments'
+    _, macro_name, *args = _url_parts(request.scope)
+    command, result = _process_macro(macro_name, *args)
     return {"command": command, "result": result}
+
+
+# As for actions, the arguments are taken from the undecoded URL, and the separate
+# endpoints are for the documentation at '/docs'.
+@sc_app.get("/macro/{macro_name}")
+def run_macro(macro_name: str, request: Request) -> Dict:
+    return _run_macro(request)
 
 
 @sc_app.get("/macro/{macro_name}/{arg_1}")
-def run_macro_1(macro_name: str, arg_1: str) -> Dict:
-    command, result = _process_macro(macro_name, arg_1)
-    return {"command": command, "result": result}
+def run_macro_1(macro_name: str, arg_1: str, request: Request) -> Dict:
+    return _run_macro(request)
 
 
 @sc_app.get("/macro/{macro_name}/{arg_1}/{arg_2}")
-def run_macro_2(macro_name: str, arg_1: str, arg_2: str) -> Dict:
-    command, result = _process_macro(macro_name, arg_1, arg_2)
-    return {"command": command, "result": result}
+def run_macro_2(macro_name: str, arg_1: str, arg_2: str, request: Request) -> Dict:
+    return _run_macro(request)
 
 
 @sc_app.get("/macro/{macro_name}/{arg_1}/{arg_2}/{arg_3}")
-def run_macro_3(macro_name: str, arg_1: str, arg_2: str, arg_3: str) -> Dict:
-    command, result = _process_macro(macro_name, arg_1, arg_2, arg_3)
-    return {"command": command, "result": result}
+def run_macro_3(
+    macro_name: str, arg_1: str, arg_2: str, arg_3: str, request: Request
+) -> Dict:
+    return _run_macro(request)
 
 
 @sc_app.get("/macro/{macro_name}/{arg_1}/{arg_2}/{arg_3}/{arg_4}")
 def run_macro_4(
-    macro_name: str, arg_1: str, arg_2: str, arg_3: str, arg_4: str
+    macro_name: str, arg_1: str, arg_2: str, arg_3: str, arg_4: str, request: Request
 ) -> Dict:
-    command, result = _process_macro(macro_name, arg_1, arg_2, arg_3, arg_4)
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get("/macro/{macro_name}/{arg_1}/{arg_2}/{arg_3}/{arg_4}/{arg_5}")
 def run_macro_5(
-    macro_name: str, arg_1: str, arg_2: str, arg_3: str, arg_4: str, arg_5: str
+    macro_name: str,
+    arg_1: str,
+    arg_2: str,
+    arg_3: str,
+    arg_4: str,
+    arg_5: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(macro_name, arg_1, arg_2, arg_3, arg_4, arg_5)
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get("/macro/{macro_name}/{arg_1}/{arg_2}/{arg_3}/{arg_4}/{arg_5}/{arg_6}")
@@ -347,11 +384,9 @@ def run_macro_6(
     arg_4: str,
     arg_5: str,
     arg_6: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get(
@@ -366,11 +401,9 @@ def run_macro_7(
     arg_5: str,
     arg_6: str,
     arg_7: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get(
@@ -386,11 +419,9 @@ def run_macro_8(
     arg_6: str,
     arg_7: str,
     arg_8: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7, arg_8
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get(
@@ -407,11 +438,9 @@ def run_macro_9(
     arg_7: str,
     arg_8: str,
     arg_9: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7, arg_8, arg_9
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get(
@@ -430,21 +459,9 @@ def run_macro_10(
     arg_8: str,
     arg_9: str,
     arg_10: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name,
-        arg_1,
-        arg_2,
-        arg_3,
-        arg_4,
-        arg_5,
-        arg_6,
-        arg_7,
-        arg_8,
-        arg_9,
-        arg_10,
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get(
@@ -464,22 +481,9 @@ def run_macro_11(
     arg_9: str,
     arg_10: str,
     arg_11: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name,
-        arg_1,
-        arg_2,
-        arg_3,
-        arg_4,
-        arg_5,
-        arg_6,
-        arg_7,
-        arg_8,
-        arg_9,
-        arg_10,
-        arg_11,
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
 
 
 @sc_app.get(
@@ -500,42 +504,47 @@ def run_macro_12(
     arg_10: str,
     arg_11: str,
     arg_12: str,
+    request: Request,
 ) -> Dict:
-    command, result = _process_macro(
-        macro_name,
-        arg_1,
-        arg_2,
-        arg_3,
-        arg_4,
-        arg_5,
-        arg_6,
-        arg_7,
-        arg_8,
-        arg_9,
-        arg_10,
-        arg_11,
-        arg_12,
-    )
-    return {"command": command, "result": result}
+    return _run_macro(request)
+
+
+def _url_parts(scope: Mapping[str, Any]) -> List[str]:
+    """
+    The parts of a request's URL, given its ASGI scope.
+
+    '%2F' is a slash within a part. This needs the undecoded URL, in which it
+    still differs from the slashes between the parts.
+    """
+    raw_path = scope.get("raw_path")
+    if not raw_path:
+        return scope["path"].split("/")[1:]
+    # Some test clients include the query
+    path = raw_path.decode("latin-1").split("?")[0]
+    return [unquote(part) for part in path.split("/")[1:]]
+
+
+def _link_query(scope: Mapping[str, Any]) -> str:
+    """
+    The part of a link that follows '?', if the link wasn't encoded. The '?json='
+    option isn't part of it.
+    """
+    query = scope.get("query_string", b"").decode("latin-1")
+    parts = [part for part in query.split("&") if part.split("=")[0] != "json"]
+    return "?" + "&".join(parts) if any(parts) else ""
 
 
 def _split_parameters(action: str, scope: Mapping[str, Any]) -> List[str]:
     """
     Get an action's parameters from the URL of a request, given its ASGI scope.
 
-    Each part of the URL is a parameter, and '%2F' is a slash within one. This
-    needs the undecoded URL, in which they're still different.
+    Each part of the URL is a parameter, and '%2F' is a slash within one.
 
     The actions that take a path or a URL also accept one with plain slashes.
     Its parts are joined, except for a parameter that follows a filename.
     """
     # The URL is '/speaker/action/parameters'
-    parts = scope.get("raw_path", b"").decode("latin-1").split("/", 3)
-    if len(parts) == 4:
-        parameters = [unquote(part) for part in parts[3].split("/")]
-    else:
-        parts = scope["path"].split("/", 3)
-        parameters = parts[3].split("/") if len(parts) == 4 else []
+    parameters = _url_parts(scope)[2:]
 
     if action.startswith(ASYNC_PREFIX):
         action = action[len(ASYNC_PREFIX) :]
@@ -551,14 +560,16 @@ def _split_parameters(action: str, scope: Mapping[str, Any]) -> List[str]:
         or ("." not in last and _is_audio_or_m3u_file(parameters[-2]))
     ):
         return ["/".join(parameters[:-1]), last]
-    return ["/".join(parameters)]
+    path = "/".join(parameters)
+    return [path + _link_query(scope) if "://" in path else path]
 
 
 def _is_audio_or_m3u_file(name: str) -> bool:
     return is_supported_type(name) or name.lower().endswith((".m3u", ".m3u8"))
 
 
-def _run_action(speaker: str, action: str, request: Request, json_output: bool) -> Dict:
+def _run_action(request: Request, json_output: bool) -> Dict:
+    speaker, action = _url_parts(request.scope)[:2]
     return command_core(
         speaker,
         action,
@@ -568,13 +579,13 @@ def _run_action(speaker: str, action: str, request: Request, json_output: bool) 
     )
 
 
-# The parameters are taken from the undecoded URL, whichever of these endpoints
+# Everything is taken from the undecoded URL, whichever of these endpoints
 # matches. The separate endpoints are for the documentation at '/docs'.
 @sc_app.get("/{speaker}/{action}")
 def action_0(
     speaker: str, action: str, request: Request, json_output: bool = JSON_OPTION
 ) -> Dict:
-    return _run_action(speaker, action, request, json_output)
+    return _run_action(request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}")
@@ -585,7 +596,7 @@ def action_1(
     request: Request,
     json_output: bool = JSON_OPTION,
 ) -> Dict:
-    return _run_action(speaker, action, request, json_output)
+    return _run_action(request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}/{arg_2}")
@@ -597,7 +608,7 @@ def action_2(
     request: Request,
     json_output: bool = JSON_OPTION,
 ) -> Dict:
-    return _run_action(speaker, action, request, json_output)
+    return _run_action(request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{arg_1}/{arg_2}/{arg_3}")
@@ -610,7 +621,7 @@ def action_3(
     request: Request,
     json_output: bool = JSON_OPTION,
 ) -> Dict:
-    return _run_action(speaker, action, request, json_output)
+    return _run_action(request, json_output)
 
 
 @sc_app.get("/{speaker}/{action}/{args:path}")
@@ -624,7 +635,7 @@ def action_any(
     """
     Handle more parameters, and paths and URLs with plain slashes.
     """
-    return _run_action(speaker, action, request, json_output)
+    return _run_action(request, json_output)
 
 
 def args_processor() -> None:
@@ -791,8 +802,9 @@ def _process_macro(macro_name: str, *args) -> Tuple[str, str]:
             + "' in a background subprocess"
         )
         try:
-            proc = Popen(argv)
-            ASYNC_OPS.add_pid(proc.pid, proc)
+            with ASYNC_LOCK:
+                proc = Popen(argv)
+                ASYNC_OPS.add_pid(proc.pid, proc)
             print(PREFIX_MACRO + "Async macro started with PID {}".format(proc.pid))
             return sonos_command_line, ""
         except Exception as e:
