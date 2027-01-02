@@ -63,6 +63,17 @@ v0.8.2    - Security fix for the HTTP API server: a request for an 'async_' acti
             longer use the same port
           - Playing local files and announcements no longer starts late if the
             computer's own name is slow to look up
+          - CTRL-C and SIGTERM no longer give an exit code of 0. Shells report 130
+            and 143, and CTRL-C also stops a shell script that's running 'sonos'
+          - '_all_' carries on if a speaker can't be reached, and it's an error if no
+            speakers are found
+          - Output that the system's encoding can't show, e.g., on Windows, no longer
+            causes an error
+          - Error messages always go to standard error. With '_all_', this includes
+            the name of the speaker
+          - Empty commands and missing actions in a sequence are reported clearly
+          - Having 256 errors no longer gives an exit code of 0
+          - The 'wait' actions ignore case
 v0.8.1    - Using a name that belongs to more than one speaker, e.g., in S1 and S2
             systems, is now an error that lists their IP addresses, instead of
             using the first one found. Without the '-l' option, usually only one

@@ -126,7 +126,7 @@ def check_sequences(
     """
     for sequence in sequences:
         if sequence and (
-            sequence[0] in WAIT_ACTIONS or sequence[0].lower() in LOOP_ACTIONS
+            sequence[0].lower() in WAIT_ACTIONS or sequence[0].lower() in LOOP_ACTIONS
         ):
             continue
         words = sequence if env_speaker else sequence[1:]

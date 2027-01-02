@@ -367,14 +367,14 @@ def test_unexpected_exception_goes_to_stderr(cli, monkeypatch):
 
 
 def test_ctrl_c_prints_nothing_on_stdout(monkeypatch, capsys):
-    monkeypatch.setattr(utils.os, "_exit", lambda code: None)
+    monkeypatch.setattr(utils, "_end_program", lambda sig: None)
     monkeypatch.setattr(utils, "INTERACTIVE", False)
     monkeypatch.setattr(json_output, "_command_line", True)
     utils.sig_handler(signal.SIGINT, None)
     assert capsys.readouterr().out == ""
 
 
-def test_text_exception_still_goes_to_stdout(cli, monkeypatch, capsys):
+def test_text_exception_goes_to_stderr(cli, monkeypatch, capsys):
     def fails(name, local):
         raise OSError("No network")
 
@@ -382,4 +382,4 @@ def test_text_exception_still_goes_to_stdout(cli, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["sonos", "--no-env", "gym", "pause"])
     with pytest.raises(SystemExit):
         sonos.main()
-    assert capsys.readouterr().out == "Error: No network\n"
+    assert capsys.readouterr() == ("", "Error: No network\n")

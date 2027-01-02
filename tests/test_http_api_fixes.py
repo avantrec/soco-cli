@@ -215,7 +215,7 @@ def test_output_that_cannot_be_encoded(server, monkeypatch):
     """E.g., on Windows, if the output goes to a file"""
     output = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
     monkeypatch.setattr(sys, "stdout", output)
-    http_api._allow_any_output()
+    utils.allow_any_output()
     response = server.get("/Kitchen/play_fav/%E6%97%A5%E6%9C%AC")
     assert response.status_code == 200
     output.flush()
@@ -225,7 +225,7 @@ def test_output_that_cannot_be_encoded(server, monkeypatch):
 def test_output_that_cannot_be_configured(monkeypatch):
     monkeypatch.setattr(sys, "stdout", io.StringIO())
     monkeypatch.setattr(sys, "stderr", None)
-    http_api._allow_any_output()
+    utils.allow_any_output()
 
 
 def test_macro_output_is_utf_8(monkeypatch):

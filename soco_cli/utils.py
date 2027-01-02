@@ -366,6 +366,31 @@ def remove_queue_entry(speaker, queue_index, uri):
         logging.info("Exception ignored: {}".format(e))
 
 
+def _end_program(signal_received):
+    """
+    End the program as the signal would have done without a handler. This is how
+    a shell knows that a script should also stop. It gives the exit code as 130
+    for CTRL-C, or 143 for SIGTERM.
+    """
+    logging.info("Ending the program due to signal {}".format(signal_received))
+    if os.name != "nt":
+        signal.signal(signal_received, signal.SIG_DFL)
+        os.kill(os.getpid(), signal_received)
+    os._exit(128 + signal_received)
+
+
+def allow_any_output():
+    """
+    Escape any characters that the output can't show, e.g., on Windows if it goes
+    to a file. Otherwise, printing them is an error.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        # Not possible with Python 3.6 and earlier
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure and getattr(stream, "errors", None) == "strict":
+            reconfigure(errors="backslashreplace")
+
+
 def sig_handler(signal_received, frame):
     logging.info("Caught signal: {}".format(signal_received))
 
@@ -422,9 +447,8 @@ def sig_handler(signal_received, frame):
     logging.info("Unsubscribing from event notifications")
     unsub_all_remembered_event_subs()
 
-    logging.info("Exiting program using 'os._exit(0)'")
     print("", file=json_output.message_stream(), flush=True)
-    os._exit(0)
+    _end_program(signal_received)
 
 
 class RewindableList(Sequence):

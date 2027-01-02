@@ -9,7 +9,8 @@ from soco_cli.utils import convert_to_seconds, error_report, seconds_until
 
 def process_wait(sequence: List) -> bool:
     """Wait as requested. Returns False, without waiting, if there's an error."""
-    if sequence[0] in ["wait", "wait_for"]:
+    wait_action = sequence[0].lower()
+    if wait_action in ["wait", "wait_for"]:
         if len(sequence) != 2:
             error_report(
                 "Action 'wait' requires 1 parameter (check spaces around the ':'"
@@ -31,7 +32,7 @@ def process_wait(sequence: List) -> bool:
         time.sleep(duration)
 
     # Special case: the 'wait_until' action
-    elif sequence[0] in ["wait_until"]:
+    elif wait_action == "wait_until":
         if len(sequence) != 2:
             error_report(
                 "'wait_until' requires 1 parameter (check spaces around the ':'"

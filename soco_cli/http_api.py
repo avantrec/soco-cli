@@ -12,7 +12,6 @@ import logging
 import shlex
 import sys
 from contextlib import asynccontextmanager
-from io import TextIOWrapper
 from os import scandir
 from os.path import abspath
 from subprocess import STDOUT, CalledProcessError, Popen, check_output
@@ -49,6 +48,7 @@ from soco_cli.macros import (
 )
 from soco_cli.play_local_file import is_supported_type
 from soco_cli.speakers import Speakers, speaker_address
+from soco_cli.utils import allow_any_output
 from soco_cli.utils import version as print_version
 
 # Globals
@@ -152,16 +152,6 @@ def _sonos_argv(
         + ["--"]
         + parameters
     )
-
-
-def _allow_any_output() -> None:
-    """
-    Escape any characters that the server's output can't show, e.g., on Windows
-    if it goes to a file. Otherwise, printing them makes a request fail.
-    """
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, TextIOWrapper):
-            stream.reconfigure(errors="backslashreplace")
 
 
 def _count_options(macro: str) -> int:
@@ -766,7 +756,7 @@ def args_processor() -> None:
 
 
 def main() -> None:
-    _allow_any_output()
+    allow_any_output()
     args_processor()
     print(PREFIX + "Starting " + INFO)
 

@@ -174,7 +174,7 @@ As usual, command line arguments containing spaces must be surrounded by quotes:
 
 The `soco` command is also added to the PATH, and can be used as an alias for the `sonos` command if preferred.
 
-Actions that make changes to speakers do not generally provide return values. Instead, the program exit code can be inspected to test for successful operation (exit code 0). If an error is encountered, an error message will be printed to `stderr`, and the program will return a non-zero exit code. Note that `sonos` actions are executed without seeking user confirmation; please bear this in mind when manipulating the queue, playlists, etc.
+Actions that make changes to speakers do not generally provide return values. Instead, the program exit code can be inspected to test for successful operation (exit code 0). If an error is encountered, an error message will be printed to `stderr`, and the program will return a non-zero exit code. If the program is stopped using CTRL-C, the exit code is 130 on most systems, and a shell script that's running it will also stop. Note that `sonos` actions are executed without seeking user confirmation; please bear this in mind when manipulating the queue, playlists, etc.
 
 ### Speaker Discovery by Name
 
@@ -271,7 +271,7 @@ If using the HTTP API Server functionality, its listen port must be open to inco
 
 ### Operating on All Speakers: Using `_all_`
 
-There is a limited set of operations where it can be desirable to operate on all speakers, e.g., muting every speaker in the house. This is done by using **`_all_`** as the speaker name. Operations will be performed on all visible devices.
+There is a limited set of operations where it can be desirable to operate on all speakers, e.g., muting every speaker in the house. This is done by using **`_all_`** as the speaker name. Operations will be performed on all visible devices. If a speaker can't be reached, the error is reported and the operation continues with the others.
 
 **Examples**: `sonos _all_ mute on` and `sonos _all_ relative_volume -10`.
 
@@ -798,7 +798,7 @@ loop_until <time>
 loop_to_start
 ```
 
-The **`loop`** action loops back to the beginning of a sequence of commands and executes the sequence again. Do not supply a speaker name. In the absence of errors, `loop` will continue indefinitely until manually stopped.
+The **`loop`** action loops back to the beginning of a sequence of commands and executes the sequence again. Do not supply a speaker name. `loop` will continue indefinitely until manually stopped. It continues even if the commands fail, e.g., due to a brief network problem, but a mistake in a `loop` or `wait` action ends the program.
 
 To loop a specific number of times, use **`loop <iterations>`**, giving an integer number of iterations to perform before command processing continues. The number of iterations includes the one just performed, i.e., in the sequence `sonos <speaker> vol 25: wait 1h : loop 2`, the commands preceding the `loop 2` action will be performed twice in total.
 

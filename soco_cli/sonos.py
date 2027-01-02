@@ -21,6 +21,7 @@ from soco_cli.speakers import Speakers
 from soco_cli.track_follow import track_follow
 from soco_cli.utils import (
     RewindableList,
+    allow_any_output,
     check_args,
     configure_common_args,
     configure_logging,
@@ -62,6 +63,12 @@ def loop_error(message: str) -> SystemExit:
     """
     error_report(message)
     return SystemExit(1)
+
+
+def print_error(message: object, speaker_name: str = "") -> None:
+    """Print an error without ending the program, as error_report() can."""
+    prefix = speaker_name + ": " if speaker_name else ""
+    print("{}Error: {}".format(prefix, message), file=sys.stderr, flush=True)
 
 
 def main():
@@ -157,6 +164,7 @@ def main():
     # Parse the command line
     args = parser.parse_args()
 
+    allow_any_output()
     configure_logging(args.log)
     use_json = args.json
     json_output.set_command_line_json(use_json)
@@ -238,7 +246,7 @@ def main():
     if len(args.parameters) == 0 and not args.interactive:
         print(
             "No parameters supplied. Use 'sonos --help' for usage information.",
-            file=json_output.message_stream(),
+            file=sys.stderr,
             flush=True,
         )
         exit(1)
@@ -329,6 +337,10 @@ def main():
     for sequence in rewindable_sequences:
         sequence_pointer = rewindable_sequences.index() - 1
         try:
+            if not sequence:
+                print_error("Empty command: check the ':' separators")
+                cumulative_exit_code += 1
+                continue
             speaker_name = sequence[0]
 
             # Special case: the 'loop_to_start' action
@@ -448,7 +460,7 @@ def main():
                 continue
 
             # Special case: the 'wait' actions
-            if speaker_name in ["wait", "wait_for", "wait_until"]:
+            if speaker_name.lower() in ["wait", "wait_for", "wait_until"]:
                 if not process_wait(sequence):
                     # Don't perform the next action without waiting
                     raise SystemExit(1)
@@ -468,10 +480,12 @@ def main():
 
             # General action processing
             if len(sequence) < 2:
-                error_report(
+                print_error(
                     "At least 2 parameters required in action sequence '{}'; did you"
                     " supply a speaker name?".format(sequence)
                 )
+                cumulative_exit_code += 1
+                continue
             action = sequence[1].lower()
             args = sequence[2:]
             if speaker_name.lower() == "_all_":
@@ -498,15 +512,26 @@ def main():
                 if action in SCENE_ACTIONS:
                     # These act on a whole Sonos system
                     speakers = one_speaker_per_system(speakers)
+                if not speakers:
+                    print_error("No speakers found")
+                    cumulative_exit_code += 1
                 logging.info(
                     "Performing action '{}' on all visible speakers".format(action)
                 )
                 last_line_was_single_line = False
                 for speaker in speakers:
-                    if speaker.is_visible:
+                    try:
+                        visible = speaker.is_visible
+                        name = speaker.player_name
+                    except Exception as e:
+                        # Carry on with the other speakers
+                        print_error(e, speaker.ip_address)
+                        cumulative_exit_code += 1
+                        continue
+                    if visible:
                         logging.info(
                             "Performing action '{}' on speaker '{}'".format(
-                                action, speaker.player_name
+                                action, name
                             )
                         )
                         exit_code, output_msg, error_msg = run_command(
@@ -519,12 +544,6 @@ def main():
                         if use_json:
                             if output_msg:
                                 json_output.print_line(output_msg)
-                            if error_msg:
-                                print(
-                                    "{}: {}".format(speaker.player_name, error_msg),
-                                    file=sys.stderr,
-                                    flush=True,
-                                )
                         elif exit_code == 0:
                             if len(output_msg) != 0:
                                 num_lines = len(output_msg.splitlines())
@@ -536,11 +555,13 @@ def main():
                             elif len(error_msg) == 0:
                                 output_msg = "OK"
                             if len(output_msg) != 0:
-                                print(speaker.player_name + ": ", end="", flush=True)
-                                print(output_msg, flush=True)
-                        if not use_json and len(error_msg) != 0:
-                            print(speaker.player_name + ": ", end="", flush=True)
-                            print(error_msg, file=sys.stderr, flush=True)
+                                print("{}: {}".format(name, output_msg), flush=True)
+                        if error_msg:
+                            print(
+                                "{}: {}".format(name, error_msg),
+                                file=sys.stderr,
+                                flush=True,
+                            )
                         cumulative_exit_code += exit_code
             else:
                 speaker = get_speaker(speaker_name, use_local_speaker_list)
@@ -596,10 +617,11 @@ def main():
                     cumulative_exit_code += exit_code
 
         except Exception as e:
-            print("Error:", str(e), file=json_output.message_stream(), flush=True)
+            print_error(e)
             cumulative_exit_code += 1
 
-    exit(cumulative_exit_code)
+    # Larger exit codes wrap around, so 256 would become 0
+    exit(min(cumulative_exit_code, 255))
 
 
 if __name__ == "__main__":

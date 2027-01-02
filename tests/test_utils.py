@@ -29,7 +29,7 @@ class TestExitCleanup:
         monkeypatch.setattr(utils, "SINGLE_KEYSTROKE", False)
         monkeypatch.setattr(utils, "suspend_sighandling", False)
         monkeypatch.setattr(
-            utils.os, "_exit", lambda code: self.calls.append("exit {}".format(code))
+            utils, "_end_program", lambda sig: self.calls.append("exit")
         )
         yield
         utils.set_exit_cleanup(None)
@@ -38,18 +38,18 @@ class TestExitCleanup:
     def test_runs_before_exit(self, sig):
         utils.set_exit_cleanup(lambda: self.calls.append("cleanup"))
         utils.sig_handler(sig, None)
-        assert self.calls == ["cleanup", "exit 0"]
+        assert self.calls == ["cleanup", "exit"]
 
     def test_runs_only_once(self):
         utils.set_exit_cleanup(lambda: self.calls.append("cleanup"))
         utils.sig_handler(signal.SIGINT, None)
         utils.sig_handler(signal.SIGINT, None)
-        assert self.calls == ["cleanup", "exit 0", "exit 0"]
+        assert self.calls == ["cleanup", "exit", "exit"]
 
     def test_second_ctrl_c_during_cleanup_exits(self):
         utils.set_exit_cleanup(lambda: utils.sig_handler(signal.SIGINT, None))
         utils.sig_handler(signal.SIGINT, None)
-        assert self.calls == ["exit 0", "exit 0"]
+        assert self.calls == ["exit", "exit"]
 
     def test_failing_cleanup_still_exits(self):
         def fail():
@@ -57,13 +57,13 @@ class TestExitCleanup:
 
         utils.set_exit_cleanup(fail)
         utils.sig_handler(signal.SIGINT, None)
-        assert self.calls == ["exit 0"]
+        assert self.calls == ["exit"]
 
     def test_none_clears_it(self):
         utils.set_exit_cleanup(lambda: self.calls.append("cleanup"))
         utils.set_exit_cleanup(None)
         utils.sig_handler(signal.SIGINT, None)
-        assert self.calls == ["exit 0"]
+        assert self.calls == ["exit"]
 
 
 if __name__ == "__main__":
