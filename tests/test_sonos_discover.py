@@ -30,7 +30,9 @@ sonos_discover.main()
 def discover(tmp_path):
     def _discover(*args, found="yes", setup="", **env):
         process = subprocess.Popen(
-            [sys.executable, "-c", setup + DISCOVER, found] + list(args),
+            # Libraries can issue warnings, e.g., urllib3 on macOS with Python 3.9
+            [sys.executable, "-W", "ignore", "-c", setup + DISCOVER, found]
+            + list(args),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
